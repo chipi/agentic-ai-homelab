@@ -261,6 +261,12 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
       async vmVec(e, tt) {
         seen.vmVec.push([e, tt]);
         const cur = tt === NOW;
+        if (/langfuse_generation/.test(e)) {
+          const kg = { stage: 'kg', model: 'hosted_vllm/NVFP4/Qwen3-30B' }, cl = { stage: 'cleaning', model: 'hosted_vllm/NVFP4/Qwen3-30B' };
+          if (/langfuse_generation_calls/.test(e)) return [{ metric: kg, value: [tt, '100'] }, { metric: cl, value: [tt, '50'] }];
+          const v = /quantile="0.5"/.test(e) ? [20, 37] : (cur ? [27, 46] : [30, 40]);
+          return [{ metric: kg, value: [tt, String(v[0])] }, { metric: cl, value: [tt, String(v[1])] }];
+        }
         if (/container_start_time_seconds/.test(e)) return [{ metric: { name: 'player-api-1', id: 'x' }, value: [tt, String(NOW - 2 * DAY)] }, { metric: { name: 'compose-api-1', id: 'y' }, value: [tt, String(NOW - 30 * DAY)] }];
         const routes = [{ service: 'player-api', handler: '/api/app/slow' }, { service: 'podcast-api', handler: '/api/search' }];
         const tools = [{ job: 'player_mcp', tool: 'search_corpus' }, { job: 'player_obs', tool: 'obs_metrics' }];
@@ -312,6 +318,15 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     assert.ok(!/\/ask/.test(m('or_req').expr) && /\/mcp\|/.test(m('or_req').expr), m('or_req').expr);
     assert.ok(/route="\/ask"/.test(m('or_ask').expr) && m('or_ask_p95').cap === 60);
     for (const r of ['/health', '/jwks', '.well-known', 'other']) assert.ok(!m('or_req').expr.includes(r), r + ' is not an app request');
+  });
+
+  await t('LLM calls: the window that matches the period, the largest total time first, p95 against one window back', async () => {
+    const { html, seen } = await tables('cl', 'LLM calls');
+    const rows = html.split('<tbody>').pop().split('<tr>').slice(1);
+    assert.ok(/<code>kg<\/code> Qwen3-30B<\/td><td class=u>100<\/td><td class=u>20\.0 s<\/td><td class=u>27\.0 s<\/td><td class=u><span class="pdelta good">30\.0 s/.test(rows[0]), rows[0]);
+    assert.ok(/<code>cleaning<\/code>/.test(rows[1]), 'kg 100 x 20 s before cleaning 50 x 37 s');
+    const lq = seen.vmVec.filter(([e]) => /langfuse_generation/.test(e));
+    assert.ok(lq.every(([e]) => /window="7d"/.test(e)) && lq.some(([, tt]) => tt === NOW - 7 * DAY), 'a 7-day page reads the 7d window, its comparison 7 days back');
   });
 
   await t('jobs: the stage times are means of the per-feed averages (sum / count of the night)', () => {

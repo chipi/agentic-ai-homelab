@@ -459,6 +459,24 @@
   const stage = (id, label, m, chart) => ({ id, label, unit: 's', up: false, kind: 'ratio', chart: !!chart,
     help: 'Mean over the night\'s feeds of each feed\'s average per episode (one value per feed per run). Empty after the corpus cut-over until the exporter reads ingestion_runs.summary.',
     num: 'sum(increase(' + m + '_sum{' + CL + '}[$W]))', den: 'sum(increase(' + m + '_count{' + CL + '}[$W]))' });
+  // LLM calls per stage and model, from Langfuse (infra/mini-metrics/langfuse-latency.py, every 10 min):
+  // gauges over fixed windows, so the page reads the window that matches its period (Today: the last
+  // 24 h) and the comparison is the same window one period back.
+  const LLM_WIN = { today: ['24h', DAY], '7d': ['7d', 7 * DAY], '30d': ['30d', 30 * DAY] };
+  const llmRows = async (src, br) => {
+    const [win_, len] = LLM_WIN[br.period] || LLM_WIN['7d'], b = Math.min(src.now(), br.w.end);
+    const sel = 'project="podcast-prod",window="' + win_ + '"', key = m => m.stage + '|' + m.model;
+    const at = (name, q, t) => src.vmVec('max by (stage, model) (last_over_time(' + name + '{' + sel + (q ? ',quantile="' + q + '"' : '') + '}[30m]))', t);
+    const calls = vecMap(await at('langfuse_generation_calls', null, b), key);
+    const p50 = vecMap(await at('langfuse_generation_latency_seconds', '0.5', b), key), p95 = vecMap(await at('langfuse_generation_latency_seconds', '0.95', b), key);
+    const before = vecMap(await at('langfuse_generation_latency_seconds', '0.95', b - len), key);
+    const short = m => m.replace(/^hosted_vllm\//, '').replace(/^NVFP4\//, '');
+    return { foot: 'Langfuse, project podcast-prod, the last ' + win_ + ' (not the page\'s UTC days); "p95 before" is the ' + win_ + ' before that. The /tokenize pass-throughs are not model calls and are left out.',
+      rows: Object.keys(calls).filter(k => calls[k] >= 1).sort((x, y) => (calls[y] * (p50[y] || 0)) - (calls[x] * (p50[x] || 0))).slice(0, 15).map(k => {
+        const [s, m] = k.split('|');
+        return ['<code>' + esc(s) + '</code> ' + esc(short(m)), fmt(calls[k]), fmt(p50[k], 's'), fmt(p95[k], 's'), vsCell(p95[k], before[k], 's')];
+      }) };
+  };
   const summaryRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:prod-podcast "Multi-feed run summary" | extract "episodes_processed=<n>" | fields _time, n'))
     .map(r => [Date.parse(r._time) / 1000, +r.n || 0]);
   const enrichFailRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:prod-podcast event_type:"enrichment.enricher.completed" -status:ok | fields _time'))
@@ -528,6 +546,12 @@
               note: 'From the APIs\' own traces (psycopg spans in VictoriaTraces): the statement\'s parameterised text, never its values. Hover a statement for all of it.' },
             { title: 'Time in SQL per route (traces)', cols: ['Route', 'Requests', 'Total', 'Mean', 'In SQL', 'SQL share'], rows: dbShareRows,
               note: 'Each route\'s requests with the SQL they ran (by trace id). A low share means the time goes elsewhere: Python, outbound calls, rendering. Background routes such as /metrics included: they cost the same.' }] },
+        { title: 'LLM calls', link: 'https://langfuse.tail6d0ed4.ts.net',
+          note: 'Every model call the prod gateway made (the pipeline\'s stages, the Player\'s summaries), traced in Langfuse: how many and how long, per stage and model, the largest total time first.',
+          metrics: [
+            { id: 'llm_calls', label: 'LLM calls, last 24 h', link: 'https://langfuse.tail6d0ed4.ts.net', help: 'Langfuse generations in the 24 h before the end of the period (a rolling gauge); the comparison is the same 24 h one period back',
+              fetch: async (src, ranges) => ({ points: [], ranges: await Promise.all(ranges.map(([, b]) => src.vmAt('sum(max by (stage, model) (last_over_time(langfuse_generation_calls{project="podcast-prod",window="24h"}[30m])))', b))) }) }],
+          tables: [{ title: 'Stages', cols: ['Stage and model', 'Calls', 'p50', 'p95', 'p95 before'], rows: llmRows }] },
         { title: 'Assistant tools (MCP)', link: G + '/d/podcast-player-overview',
           note: 'Tool calls to the Close Listening MCP (corpus tools) and the Obs MCP (observability tools), from their own histograms (buckets to 10 s).',
           metrics: [

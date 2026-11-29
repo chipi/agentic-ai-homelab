@@ -89,6 +89,15 @@ balance API that takes a key we already hold are read (checked 2026-11-29):
 `python3 infra/mini-metrics/test_vendor_balance.py` tests the parsers on the docs' response shapes. A vendor whose call fails is
 skipped, so VictoriaMetrics keeps the last sample (the Hub reads a 2 h window).
 
+The same loop runs `langfuse-latency.py`: Langfuse's metrics API (`GET /api/public/metrics`, Langfuse 3.225)
+over the `podcast-prod` project's generations, per model and stage, for the last 24 h, 7 days and 30 days:
+`langfuse_generation_calls` and `langfuse_generation_latency_seconds{quantile="0.5|0.95"}` with labels
+`project, model, stage, window`. The keys are the project's env file on the mini (`~/podcast-langfuse-prod.env`,
+agent-access.md section 8). The `/tokenize` pass-throughs are left out, because they are not model calls.
+The Hub's Close Listening page reads it in its "LLM calls" band. `python3 infra/mini-metrics/test_langfuse_latency.py`
+tests it on rows shaped like the live API's. A change to either script takes effect when the loop restarts:
+`sudo launchctl kickstart -k system/com.homelab.openrouter-spend` (a system LaunchDaemon that runs as `markodragoljevic`).
+
 ## Related
 
 - Systems index: [`infra/README.md`](../README.md)

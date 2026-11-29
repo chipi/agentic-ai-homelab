@@ -32,6 +32,8 @@
 #     delete keys, so it lives in its own file). GET /workspaces, then GET /keys per workspace:
 #     a provisioning key lists only its own workspace without workspace_id. The $94 was
 #     pi-key $72.75, photo-key $15.12, opencode-key $6.35 (2026-11-02).
+#   langfuse_generation_calls / _latency_seconds{project, model, stage, window, quantile}   LLM call
+#     latency from Langfuse, from langfuse-latency.py next to this script.
 #   vendor_balance_amount{vendor, currency, kind}   credit left at the direct vendors (DeepSeek,
 #     Kimi), from vendor-balance.py next to this script.
 VM=http://localhost:8428/api/v1/import/prometheus
@@ -154,6 +156,9 @@ PY
   # Credit left at DeepSeek and Kimi (vendor-balance.py: their own balance endpoints, keys from
   # ../litellm/.env); Z.ai and Alibaba have no balance API for the key we hold.
   LINES+=$'\n'$(/usr/bin/python3 "$HERE/vendor-balance.py")
+  # LLM call latency per model and stage (langfuse-latency.py: Langfuse's metrics API over the podcast-prod
+  # generations, 24h / 7d / 30d); the Hub's Close Listening page reads it
+  LINES+=$'\n'$(/usr/bin/python3 "$HERE/langfuse-latency.py")
   [ -n "$LINES" ] && printf '%s' "$LINES" | curl -s -o /dev/null --data-binary @- "$VM"
 }
 
