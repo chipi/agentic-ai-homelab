@@ -889,7 +889,7 @@ const SVCS={
   ['Close Listening','MCP',['player-mcp-1'],['mcp.closelistening.app']],
   ['Close Listening','Obs',['player-obs-1'],['obs.closelistening.app']],
   ['Close Listening','Operator',['operator-api-1','operator-viewer-1'],[]],
-  ['Close Listening','Control plane',['compose-api-1','compose-viewer-1'],[]],
+  ['Close Listening','Control plane',['compose-api-1','compose-workbench-1'],[]],
   ['Close Listening','Learning app',['player-learning-app-1'],[]],
   ['Close Listening','Background jobs',['player-board-summarizer-1','player-digest-scheduler-1'],[],'JOBS'],
   ['Close Listening','Database',['postgres-postgres-1','postgres-exporter-1'],[],'PG'],
