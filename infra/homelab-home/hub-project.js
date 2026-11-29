@@ -64,16 +64,17 @@
     if (unit === 's') return v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(v < 10 ? 2 : 1) + ' s';
     if (unit === 'h') return v.toFixed(1) + ' h';
     if (unit === 'ms') return v.toFixed(v < 10 ? 2 : 0) + ' ms';
+    if (unit === 'cls') return v.toFixed(3);
     if (unit === 'B') return v >= 1e9 ? (v / 1e9).toFixed(2) + ' GB' : v >= 1e6 ? (v / 1e6).toFixed(1) + ' MB' : Math.round(v / 1e3) + ' kB';
     if (unit === '%') return (v * 100).toFixed(v < 0.001 || v > 0.999 ? 2 : 1) + '%';
     return v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(1) + 'k' : String(Math.round(v * 10) / 10);
   }
   function delta(cur, cmp, unit, up) {
     if (cur == null || cmp == null) return { text: 'no comparison', cls: 'flat' };
-    const d = cur - cmp, eps = unit === 's' ? 0.005 : unit === '%' ? 0.0005 : unit === 'h' ? 0.05 : unit === 'B' ? 1e5 : unit === 'ms' ? 0.005 : 0.5;
+    const d = cur - cmp, eps = unit === 's' ? 0.005 : unit === '%' ? 0.0005 : unit === 'h' ? 0.05 : unit === 'B' ? 1e5 : unit === 'ms' ? 0.005 : unit === 'cls' ? 0.0005 : 0.5;
     if (Math.abs(d) < eps) return { text: '= ' + fmt(cmp, unit), cls: 'flat' };
     const better = up === false ? d < 0 : d > 0;
-    const mag = unit === 's' || unit === 'h' || unit === '%' || unit === 'B' || unit === 'ms' ? fmt(Math.abs(d), unit) : fmt(Math.abs(d));
+    const mag = unit === 's' || unit === 'h' || unit === '%' || unit === 'B' || unit === 'ms' || unit === 'cls' ? fmt(Math.abs(d), unit) : fmt(Math.abs(d));
     return { text: (d > 0 ? '&#9650; ' : '&#9660; ') + mag + ' vs ' + fmt(cmp, unit), cls: better ? 'good' : 'bad' };
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -499,7 +500,7 @@
     metrics: [
       { id: 'ps_lcp_m', label: 'LCP, phone', unit: 's', up: false, chart: true, expr: psMed('pagespeed_lcp_seconds', pr, 'mobile') },
       { id: 'ps_lcp_d', label: 'LCP, desktop', unit: 's', up: false, expr: psMed('pagespeed_lcp_seconds', pr, 'desktop') },
-      { id: 'ps_cls', label: 'Layout shift (CLS), phone', up: false, expr: psMed('pagespeed_cls', pr, 'mobile'), help: 'Good under 0.1, poor over 0.25' },
+      { id: 'ps_cls', label: 'Layout shift (CLS), phone', unit: 'cls', up: false, expr: psMed('pagespeed_cls', pr, 'mobile'), help: 'Good under 0.1, poor over 0.25' },
       { id: 'ps_ttfb', label: 'First byte, phone', unit: 's', up: false, expr: psMed('pagespeed_ttfb_seconds', pr, 'mobile') },
       { id: 'ps_bytes', label: 'Page weight', unit: 'B', up: false, chart: true, expr: psMed('pagespeed_bytes', pr, 'mobile') },
       { id: 'ps_ok', label: 'Loads that worked', unit: '%', expr: 'avg(avg_over_time(pagespeed_success{' + psSel(pr) + '}[$W]))' }],

@@ -81,6 +81,7 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     assert.strictEqual(P.fmt(0.366, 'ms'), '0.37 ms', 'a statement time keeps two decimals under 10 ms');
     assert.strictEqual(P.fmt(19895999, 'B'), '19.9 MB');
     assert.strictEqual(P.fmt(2.5e9, 'B'), '2.50 GB');
+    assert.strictEqual(P.fmt(0.0172, 'cls'), '0.017', 'a layout shift keeps three decimals');
     assert.strictEqual(P.delta(0.40, 0.36, 'ms', false).cls, 'bad', 'a slower statement is bad');
     assert.ok(P.delta(21e6, 20e6, 'B', false).text.includes('1.0 MB vs 20.0 MB'));
   });
