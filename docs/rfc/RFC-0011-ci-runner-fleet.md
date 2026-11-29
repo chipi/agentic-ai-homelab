@@ -399,6 +399,14 @@ live. The X3-side files are in [`infra/x3/ci-runner/`](https://github.com/chipi/
       - Sync no longer restarts when every runner is offline at once.
       - A trivial job sent to an X3 runner at 03:15Z tests whether the runners take work while GitHub shows
         them offline.
+      - **Answered 2026-11-29.** At 03:15Z GitHub's API showed x3-infra-1 to -3 offline and VictoriaMetrics 0 of
+        16 online. chipi/infra's delivery tests (run 46219485949) were created at 03:15:04Z, started on
+        x3-infra-1 at 03:15:06Z and passed at 03:15:40Z; the API still showed the runner offline afterwards.
+        The runners take work through the window: it is GitHub's status, not an outage.
+      - So every runner of a machine offline at once in 02:55-03:45Z counts as up: in `gh-runner-offline`, in
+        the runner-availability SLO, and on the hub (amber, "GitHub's nightly view", not red). It took the
+        SLO's 7 days to 2026-11-29 from 97.3% to 99.1%. Outside that window, or with some runners still online,
+        an offline runner is red as before.
 
 ## Non-goals
 

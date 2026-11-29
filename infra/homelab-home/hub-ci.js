@@ -19,6 +19,11 @@
     if (r.status === 'online') return 'ok';
     return r.offlineSince != null && now - r.offlineSince < OFFLINE_BAD ? 'warn' : 'bad';
   };
+  // GitHub shows every X3 runner offline from about 03:05 to 03:30Z each night while the runners take jobs: a job sent at
+  // 03:15Z on 2026-11-29 started on x3-infra-1 in 2 s and passed, the API showing it offline before and after (RFC-0011
+  // item 28). Every runner of a machine offline at once in 02:55-03:45Z is that view, amber, not red; the alert and the
+  // SLO read the same window.
+  const githubNight = now => { const d = new Date(now * 1000), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return m >= 175 && m < 225; };
   const queueState = s => s >= QUEUE_BAD ? 'bad' : s >= QUEUE_WARN ? 'warn' : 'ok';
   // success is ok; cancelled is amber (someone or a newer push stopped it); failure and timeout are red;
   // anything else (neutral, action_required, skipped) is left unjudged
@@ -46,6 +51,7 @@
       if (r.status === 'online') { m.online++; if (r.busy) m.busy++; } else m.offline++;
     }
     const ms = Object.values(machines).sort((a, b) => a.machine < b.machine ? -1 : 1);
+    ms.forEach(m => { m.githubNight = m.runners.length > 1 && m.online === 0 && githubNight(now); if (m.githubNight) m.runners.forEach(r => { r.state = 'warn'; r.githubNight = true; }); });
     ms.forEach(m => { m.runners.sort((a, b) => a.repo < b.repo ? -1 : a.repo > b.repo ? 1 : a.name < b.name ? -1 : 1); m.state = worst(m.runners.map(r => r.state)); });
     const queued = doc.queued.map(j => { const w = Math.max(0, now - Date.parse(j.createdAt) / 1000); return Object.assign({}, j, { waitS: w, state: queueState(w) }); })
       .sort((a, b) => b.waitS - a.waitS);
@@ -304,7 +310,7 @@
   }
 
   function runnerCard(r, now, stale) {
-    const what = r.status !== 'online' ? 'offline' + (r.offlineSince != null ? ' ' + dur(now - r.offlineSince) : '') : r.busy ? 'busy' : 'idle';
+    const what = r.status !== 'online' ? 'offline' + (r.offlineSince != null ? ' ' + dur(now - r.offlineSince) : '') + (r.githubNight ? ' <span class=muted style="font-size:11px" title="GitHub shows every X3 runner offline about 03:05-03:30Z each night while they take jobs (RFC-0011 item 28)">GitHub\'s nightly view</span>' : '') : r.busy ? 'busy' : 'idle';
     const cur = r.now ? '<a href="' + runHref(r.repo, r.now.runId) + '" target=_self title="' + esc(r.now.workflow + ' / ' + r.now.job) + '">' + esc(r.now.job) + '</a>'
       : r.status !== 'online' ? '&mdash;' : r.busy ? 'a job (not in the runs read)' : 'nothing';
     return '<div class="card ci"><h3>' + esc(short(r.repo)) + '</h3><div class=cv style="font-size:15px">' + dot(r.state, stale) + what + '</div>'
@@ -435,7 +441,7 @@
     return h + (route.kind === 'run' ? runHtml(v, route, ctx) : listHtml(v, now, route, ctx && ctx.slots));
   }
 
-  const api = { QUEUE_WARN, QUEUE_BAD, OFFLINE_BAD, STALE_AFTER, PER_PAGE, runnerState, queueState, jobState, runState, repoState, view, html, dur, parseRoute, runHref, listHref, filterRuns, pageRuns, delta, deltaText, deltaPP, rate, slotStats, logLines, logHtml, runSummary, whereLabel };
+  const api = { QUEUE_WARN, QUEUE_BAD, OFFLINE_BAD, STALE_AFTER, PER_PAGE, runnerState, githubNight, queueState, jobState, runState, repoState, view, html, dur, parseRoute, runHref, listHref, filterRuns, pageRuns, delta, deltaText, deltaPP, rate, slotStats, logLines, logHtml, runSummary, whereLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HubCi = api;
 })(typeof window !== 'undefined' ? window : globalThis);

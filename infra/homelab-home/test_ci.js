@@ -23,6 +23,14 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
   // semantics
   check('queue: under 5 min ok, 5 to 30 amber, 30 or more red', CI.queueState(299) === 'ok' && CI.queueState(300) === 'warn' && CI.queueState(1799) === 'warn' && CI.queueState(1800) === 'bad');
   check('job: success ok, cancelled amber, failure and timeout red, skipped unjudged', CI.jobState('success') === 'ok' && CI.jobState('cancelled') === 'warn' && CI.jobState('failure') === 'bad' && CI.jobState('timed_out') === 'bad' && CI.jobState('skipped') === 'none');
+  {
+    const at = iso => Date.parse(iso) / 1000, all = t => CI.view({ takenAt: new Date(t * 1000).toISOString(), queued: [], runners: [1, 2].map(i => ({ repo: 'chipi/a', name: 'x3-a-' + i, machine: 'x3', status: 'offline', offlineSince: t - 1200 })) }, t);
+    const one = t => CI.view({ takenAt: new Date(t * 1000).toISOString(), queued: [], runners: [{ repo: 'chipi/a', name: 'x3-a-1', machine: 'x3', status: 'offline', offlineSince: t - 1200 }, { repo: 'chipi/a', name: 'x3-a-2', machine: 'x3', status: 'online' }] }, t);
+    check('night: every runner offline at once in 02:55-03:45Z is amber, flagged; outside it, or one of two, red',
+      CI.githubNight(at('2026-11-29T02:55:00Z')) && CI.githubNight(at('2026-11-29T03:44:59Z')) && !CI.githubNight(at('2026-11-29T03:45:00Z')) && !CI.githubNight(at('2026-11-29T02:54:59Z'))
+      && all(at('2026-11-29T03:15:00Z')).machines[0].runners.every(r => r.state === 'warn' && r.githubNight) && all(at('2026-11-29T03:15:00Z')).machines[0].githubNight
+      && all(at('2026-11-29T07:00:00Z')).machines[0].runners.every(r => r.state === 'bad') && one(at('2026-11-29T03:15:00Z')).machines[0].runners[0].state === 'bad');
+  }
   check('runner: online ok; offline under 15 min amber, 15 min or more red, unknown since red', CI.runnerState({ status: 'online' }, NOW) === 'ok'
     && CI.runnerState({ status: 'offline', offlineSince: NOW - 600 }, NOW) === 'warn' && CI.runnerState({ status: 'offline', offlineSince: NOW - 900 }, NOW) === 'bad' && CI.runnerState({ status: 'offline' }, NOW) === 'bad');
   check('repo: no failure ok; one amber; half of 3 or more red; 2 of 2 only amber', CI.repoState({ failed: 0, finished: 9 }) === 'ok' && CI.repoState({ failed: 1, finished: 9 }) === 'warn'

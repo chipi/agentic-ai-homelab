@@ -1030,6 +1030,9 @@ groups:
 
       # --- CI runners (RFC-0011): the collector (infra/homelab-home/ci-job.js) pushes gh_* every 5 minutes ---
       # A runner GitHub reports offline for 15 minutes (gh_runner_up 0); one alert per repo and runner.
+      # Not while every runner of a machine is offline at once in 02:55-03:45Z: GitHub shows all X3 runners
+      # offline about 03:05-03:30Z each night while they take jobs (a job sent at 03:15Z on 2026-11-29 started
+      # on x3-infra-1 in 2 s and passed; RFC-0011 item 28). The added term is 1 then, so the runner reads up.
       - uid: gh-runner-offline
         title: "CI runner offline"
         condition: threshold
@@ -1043,7 +1046,7 @@ groups:
             relativeTimeRange: { from: 1800, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (repo, runner, machine) (last_over_time(gh_runner_up[10m]))'
+              expr: 'min by (repo, runner, machine) (last_over_time(gh_runner_up[10m])) + on(machine) group_left() ((max by (machine) (last_over_time(gh_runner_up[10m])) == bool 0) * on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55))))'
               instant: true
               queryType: instant
           - refId: threshold
