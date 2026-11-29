@@ -5,8 +5,10 @@
 //   pagespeed_lcp_seconds, pagespeed_fcp_seconds, pagespeed_ttfb_seconds, pagespeed_load_seconds,
 //   pagespeed_cls, pagespeed_bytes, pagespeed_requests, pagespeed_success
 //   {project, site, page, profile="desktop|mobile"}
-// Analytics (Umami's script and its collect calls, Cloudflare's beacon) are blocked, so the loads are
-// never counted as visitors; the user agent ends in "homelab-pagespeed". INP needs a real person's taps,
+// Analytics and error reporting are blocked (Umami's script and collect calls, GlitchTip's telemetry.*
+// hosts, Cloudflare's beacon), so the loads are never counted as visitors and a headless-only error
+// never files a prod issue. The user agent ends in "homelab-pagespeed-bot": Orrery's bot filter matches
+// "bot" and switches its own Umami and GlitchTip off too (the orrery session, 2026-11-29). INP needs a real person's taps,
 // so it is not measured here (real-user Web Vitals are a separate, per-app change).
 //   node pagespeed.js            measure and push
 //   node pagespeed.js --print    measure and print, push nothing
@@ -23,7 +25,7 @@ const PROFILES = {
   mobile: { viewport: { width: 412, height: 823 }, mobile: true, scale: 1.75, cpu: 4,
     net: { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 } },
 };
-const BLOCK = /(^|\.)analytics\.|umami|cloudflareinsights\.com|\/cdn-cgi\/rum/;
+const BLOCK = /(^|\.)(analytics|telemetry)\.|umami|cloudflareinsights\.com|\/cdn-cgi\/rum/;
 const SETTLE_MS = 3000;   // after load: late layout shifts and a late LCP candidate still count
 
 // Runs in the page before any of its own script: the buffered observers keep what the browser reports.
@@ -49,7 +51,7 @@ async function baseUA(browser) {
 async function measure(browser, ua, p, name) {
   const prof = PROFILES[name];
   const ctx = await browser.newContext({ viewport: prof.viewport, isMobile: prof.mobile, hasTouch: prof.mobile, deviceScaleFactor: prof.scale || 1,
-    userAgent: ua + (prof.mobile ? ' Mobile' : '') + ' homelab-pagespeed' });
+    userAgent: ua + (prof.mobile ? ' Mobile' : '') + ' homelab-pagespeed-bot' });
   try {
     await ctx.route(u => BLOCK.test(u.hostname + u.pathname), r => r.abort());
     const page = await ctx.newPage();

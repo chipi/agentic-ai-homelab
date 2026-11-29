@@ -261,6 +261,11 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
       async vmVec(e, tt) {
         seen.vmVec.push([e, tt]);
         const cur = tt === NOW;
+        if (/pagespeed_/.test(e)) {
+          const pg = p => ({ site: 'www.orrerylearn.com', page: 'home', profile: p });
+          const v = /success/.test(e) ? [1, 0.5] : /lcp/.test(e) ? (cur ? [2.7, 0.33] : [2.0, 0.3]) : /cls/.test(e) ? [0.017, 0.02] : /ttfb/.test(e) ? [0.14, 0.05] : [414000, 477000];
+          return [{ metric: pg('mobile'), value: [tt, String(v[0])] }, { metric: pg('desktop'), value: [tt, String(v[1])] }];
+        }
         if (/langfuse_generation/.test(e)) {
           const kg = { stage: 'kg', model: 'hosted_vllm/NVFP4/Qwen3-30B' }, cl = { stage: 'cleaning', model: 'hosted_vllm/NVFP4/Qwen3-30B' };
           if (/langfuse_generation_calls/.test(e)) return [{ metric: kg, value: [tt, '100'] }, { metric: cl, value: [tt, '50'] }];
@@ -327,6 +332,15 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     assert.ok(/<code>cleaning<\/code>/.test(rows[1]), 'kg 100 x 20 s before cleaning 50 x 37 s');
     const lq = seen.vmVec.filter(([e]) => /langfuse_generation/.test(e));
     assert.ok(lq.every(([e]) => /window="7d"/.test(e)) && lq.some(([, tt]) => tt === NOW - 7 * DAY), 'a 7-day page reads the 7d window, its comparison 7 days back');
+  });
+
+  await t('page speed: per page and profile, medians of the period, loads that worked, LCP against the comparison', async () => {
+    const { html, seen } = await tables('orrery', 'Page speed');
+    const rows = html.split('<tbody>').pop().split('<tr>').slice(1);
+    assert.ok(/www\.orrerylearn\.com <code>home<\/code> desktop<\/td><td class=u>330 ms<\/td><td class=u>0\.020<\/td><td class=u>50 ms<\/td><td class=u>477 kB<\/td><td class=u>50\.0%<\/td>/.test(rows[0]), rows[0]);
+    assert.ok(/mobile<\/td><td class=u>2\.70 s<\/td>.*<span class="pdelta bad">2\.00 s/.test(rows[1]), 'a slower LCP than before is bad: ' + rows[1]);
+    assert.ok(seen.vmVec.filter(([e]) => /pagespeed_/.test(e)).every(([e]) => /project="orrery"/.test(e)), 'only the project\'s pages');
+    for (const id of ['cl', 'orrery', 'evals', 'web']) assert.ok(P.APPS[id].bands.some(b => b.title === 'Page speed'), id + ' has the band');
   });
 
   await t('jobs: the stage times are means of the per-feed averages (sum / count of the night)', () => {

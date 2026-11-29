@@ -1,8 +1,11 @@
 {
-  "_comment": "The pages the hourly page-speed check loads (pagespeed.js). project = the Hub project id (hub-project.js APPS). Public pages only: nothing behind a login.",
+  "_comment": "The pages the hourly page-speed check loads (pagespeed.js). project = the Hub project id (hub-project.js APPS). Public pages only: nothing behind a login. Close Listening serves its coming-soon splash on every path today (the player session, 2026-11-29); /welcome and /login are its logged-out pages once the splash is down.",
   "pages": [
-    { "project": "cl", "site": "closelistening.app", "page": "home", "url": "https://closelistening.app/" },
+    { "project": "cl", "site": "closelistening.app", "page": "splash", "url": "https://closelistening.app/" },
     { "project": "orrery", "site": "www.orrerylearn.com", "page": "home", "url": "https://www.orrerylearn.com/" },
+    { "project": "orrery", "site": "www.orrerylearn.com", "page": "mission", "url": "https://www.orrerylearn.com/missions/apollo11" },
+    { "project": "orrery", "site": "www.orrerylearn.com", "page": "explore-3d", "url": "https://www.orrerylearn.com/explore" },
+    { "project": "orrery", "site": "www.orrerylearn.com", "page": "fly-3d", "url": "https://www.orrerylearn.com/fly?mission=apollo11" },
     { "project": "evals", "site": "evals.humancopilot.eu", "page": "home", "url": "https://evals.humancopilot.eu/" },
     { "project": "web", "site": "www.humancopilot.eu", "page": "home", "url": "https://www.humancopilot.eu/" },
     { "project": "web", "site": "www.markodragoljevic.com", "page": "home", "url": "https://www.markodragoljevic.com/" },

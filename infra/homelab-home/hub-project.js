@@ -477,6 +477,33 @@
         return ['<code>' + esc(s) + '</code> ' + esc(short(m)), fmt(calls[k]), fmt(p50[k], 's'), fmt(p95[k], 's'), vsCell(p95[k], before[k], 's')];
       }) };
   };
+  // Page speed: the hourly synthetic loads from the mini (infra/pagespeed: headless Chromium, cold cache,
+  // a desktop and a throttled phone, analytics blocked). A card is the median of the period's hourly
+  // samples, averaged over the project's pages; Google's "good" is LCP under 2.5 s and CLS under 0.1.
+  const psSel = (pr, prof) => 'project="' + pr + '"' + (prof ? ',profile="' + prof + '"' : '');
+  const psMed = (m, pr, prof) => 'avg(quantile_over_time(0.5, ' + m + '{' + psSel(pr, prof) + '}[$W]))';
+  const psRows = pr => async (src, br) => {
+    const [a, b] = br.ranges[0], w = win(a, b), key = m => m.site + '|' + m.page + '|' + m.profile;
+    const med = m => 'max by (site, page, profile) (quantile_over_time(0.5, ' + m + '{' + psSel(pr) + '}[$W]))';
+    const get = async m => vecMap(await src.vmVec(med(m).split('$W').join(w), b), key);
+    const [lcp, cls, ttfb, bytes] = await Promise.all(['pagespeed_lcp_seconds', 'pagespeed_cls', 'pagespeed_ttfb_seconds', 'pagespeed_bytes'].map(get));
+    const okr = vecMap(await src.vmVec('max by (site, page, profile) (avg_over_time(pagespeed_success{' + psSel(pr) + '}[' + w + ']))', b), key);
+    const cmp = await cmpMap(src, br, med('pagespeed_lcp_seconds'), key);
+    return { rows: Object.keys(okr).sort().map(k => {
+      const [s, p, prof] = k.split('|');
+      return [esc(s) + ' <code>' + esc(p) + '</code> ' + esc(prof), fmt(lcp[k], 's'), cls[k] == null ? '&mdash;' : cls[k].toFixed(3), fmt(ttfb[k], 's'), fmt(bytes[k], 'B'), fmt(okr[k], '%'), vsCell(lcp[k], cmp[k], 's')];
+    }) };
+  };
+  const pageSpeed = pr => ({ title: 'Page speed', link: G + '/explore',
+    note: 'Hourly loads from the mini (headless Chromium, cold cache, analytics blocked): a desktop and a phone throttled like Lighthouse\'s mobile (4x CPU, 150 ms, 1.6 Mbit/s). Each number is the median of the period\'s loads. Good: LCP under 2.5 s, CLS under 0.1. Real visitors\' taps (INP) are not measured here.',
+    metrics: [
+      { id: 'ps_lcp_m', label: 'LCP, phone', unit: 's', up: false, chart: true, expr: psMed('pagespeed_lcp_seconds', pr, 'mobile') },
+      { id: 'ps_lcp_d', label: 'LCP, desktop', unit: 's', up: false, expr: psMed('pagespeed_lcp_seconds', pr, 'desktop') },
+      { id: 'ps_cls', label: 'Layout shift (CLS), phone', up: false, expr: psMed('pagespeed_cls', pr, 'mobile'), help: 'Good under 0.1, poor over 0.25' },
+      { id: 'ps_ttfb', label: 'First byte, phone', unit: 's', up: false, expr: psMed('pagespeed_ttfb_seconds', pr, 'mobile') },
+      { id: 'ps_bytes', label: 'Page weight', unit: 'B', up: false, chart: true, expr: psMed('pagespeed_bytes', pr, 'mobile') },
+      { id: 'ps_ok', label: 'Loads that worked', unit: '%', expr: 'avg(avg_over_time(pagespeed_success{' + psSel(pr) + '}[$W]))' }],
+    tables: [{ title: 'Pages', cols: ['Page', 'LCP', 'CLS', 'First byte', 'Weight', 'Loads OK', 'LCP before'], rows: psRows(pr) }] });
   const summaryRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:prod-podcast "Multi-feed run summary" | extract "episodes_processed=<n>" | fields _time, n'))
     .map(r => [Date.parse(r._time) / 1000, +r.n || 0]);
   const enrichFailRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:prod-podcast event_type:"enrichment.enricher.completed" -status:ok | fields _time'))
@@ -562,6 +589,7 @@
               expr: '(sum(increase(mcp_tool_duration_seconds_count{' + MCPJ + '}[$W])) - sum(increase(mcp_tool_duration_seconds_bucket{' + MCPJ + ',le="5.0"}[$W]))) or vector(0)' }],
           tables: [{ title: 'Tools', cols: ['Tool', 'Calls', 'Mean', 'p95', 'p95 before'], rows: toolRows({ sel: MCPJ, calls: 'mcp_tool_calls_total', dur: 'mcp_tool_duration_seconds', cap: 10, server: m => m.job === 'player_obs' ? 'obs' : 'mcp' }),
             note: 'Per tool, the most called first. With a few calls a week a p95 is the slowest call or close to it.' }] },
+        pageSpeed('cl'),
         { title: 'Edge and uptime', link: G + '/d/prod-uptime', note: 'From outside: Cloudflare for closelistening.app and its subdomains, and the uptime probes from the mini.',
           metrics: edge(['closelistening.app', 'mcp.closelistening.app', 'obs.closelistening.app', 'operator.closelistening.app']) },
         { title: 'Jobs', daily: true, link: G + '/d/podcast-jobs',
@@ -602,6 +630,7 @@
               expr: 'sum(increase(http_server_requests_total{job="orrery",route="other"}[$W])) or vector(0)' }],
           tables: [{ title: 'Routes', cols: ['Route', 'Requests', 'Mean', 'p95', 'p95 before'], rows: orreryRoutes,
             note: 'User routes of both services, the most requested first.' }] },
+        pageSpeed('orrery'),
         { title: 'Edge and uptime', link: G + '/d/prod-uptime', note: 'Cloudflare for orrerylearn.com, the lab API and the MCP host, and the uptime probes.',
           metrics: edge(['orrerylearn.com', 'www.orrerylearn.com', 'lab-api.orrerylearn.com', 'mcp.orrerylearn.com']) }] },
     evals: {
@@ -632,6 +661,7 @@
               expr: 'histogram_quantile(0.95, sum by (le) (increase(evals_inspector_request_seconds_bucket{route!~"/api/health|/metrics"}[$W])))' }],
           tables: [{ title: 'MCP tools', cols: ['Tool', 'Calls', 'Mean', 'p95', 'p95 before'], rows: toolRows({ sel: 'job="evals-mcp"', calls: 'evals_mcp_calls_total', dur: 'evals_mcp_call_seconds', cap: 10 }),
             note: 'Per tool, the most called first (no fixed list of slow tools: the statistics reads are slow by design). Refused calls are in the times.' }] },
+        pageSpeed('evals'),
         { title: 'Edge and uptime', link: G + '/d/prod-uptime', metrics: edge(['evals.humancopilot.eu']) }] },
     web: {
       id: 'web', name: 'Websites', umamiDomains: ['humancopilot.eu', 'markodragoljevic.com', 'airandspacehistory.com', 'devwhateverops.com'],
@@ -640,6 +670,7 @@
           metrics: [visitors, visits, views,
             ev('outbound', 'Outbound clicks', "event_name like 'outbound%'"),
             ev('cta', 'Email clicks', "event_name like 'cta-email%'")] },
+        pageSpeed('web'),
         { title: 'Edge and uptime', link: G + '/d/prod-uptime',
           metrics: edge(['humancopilot.eu', 'www.humancopilot.eu', 'markodragoljevic.com', 'www.markodragoljevic.com', 'airandspacehistory.com', 'devwhateverops.com', 'www.devwhateverops.com']) }] },
   };

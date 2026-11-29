@@ -20,7 +20,7 @@ console.log('ok a failed load pushes only success 0 (no stale-looking numbers)')
 assert.ok(!lines(P, 'desktop', { ok: true, lcp: null, cls: 0, bytes: 10, requests: 1 }).some(l => /lcp/.test(l)));
 console.log('ok a page with no LCP entry pushes none');
 
-for (const u of ['analytics.orrerylearn.com/script.js', 'analytics.closelistening.app/api/send', 'static.cloudflareinsights.com/beacon.min.js', 'www.humancopilot.eu/cdn-cgi/rum'])
+for (const u of ['analytics.orrerylearn.com/script.js', 'analytics.closelistening.app/api/send', 'telemetry.orrerylearn.com/api/1/envelope/', 'static.cloudflareinsights.com/beacon.min.js', 'www.humancopilot.eu/cdn-cgi/rum'])
   assert.ok(BLOCK.test(u), u);
 for (const u of ['www.orrerylearn.com/assets/app.js', 'closelistening.app/', 'fonts.gstatic.com/x.woff2'])
   assert.ok(!BLOCK.test(u), u);

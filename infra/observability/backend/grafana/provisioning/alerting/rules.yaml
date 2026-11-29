@@ -1343,6 +1343,62 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: gt, params: [0.01] } }]
 
+      # --- Page speed regressed (infra/pagespeed, hourly synthetic loads from the mini) ---------
+      # A page's LCP over the last 3 loads (median) is double its 7-day median and past Google's
+      # 2.5 s "good" line. One slow load is noise (the mini's network, a cold CDN edge), so it is the
+      # median of three, an hour apart; the 2.5 s floor keeps a 0.3 -> 0.7 s change from paging.
+      # Orrery's /explore and /fly render WebGL in software in headless Chromium: compared only with
+      # their own history, which this does.
+      - uid: pagespeed-lcp-regressed
+        title: "A page's LCP doubled against its week"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        labels: { severity: warning, kind: app }
+        annotations:
+          summary: "{{ $labels.site }} {{ $labels.page }} ({{ $labels.profile }}): LCP {{ printf `%.1f` $values.q.Value }}x its 7-day median over the last 3 hourly loads, above 2.5 s. The Hub's project page, Page speed band; a deploy in the period is the first suspect. Measure by hand: cd infra/pagespeed && node pagespeed.js --print (on the mini)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 10800, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: '(quantile_over_time(0.5, pagespeed_lcp_seconds[3h]) / quantile_over_time(0.5, pagespeed_lcp_seconds[7d])) and (quantile_over_time(0.5, pagespeed_lcp_seconds[3h]) > 2.5)'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [2] } }]
+
+      # --- The page-speed check itself failing ---------------------------------------------------
+      # No load of a page worked for 3 hours (a 4xx/5xx, a timeout, the page gone), or the job stopped
+      # pushing at all (no sample in 3 h). A site that is down already pages through the probes; this
+      # catches a page the probes do not watch (Orrery's /fly, /explore) and the job dying.
+      - uid: pagespeed-loads-failing
+        title: "Page-speed check: no successful load for 3h"
+        condition: threshold
+        for: 0s
+        noDataState: Alerting
+        labels: { severity: warning, kind: app }
+        annotations:
+          summary: "{{ if $labels.site }}{{ $labels.site }} {{ $labels.page }} ({{ $labels.profile }}): no load worked in 3 h{{ else }}The page-speed check pushed nothing for 3 h{{ end }}. On the mini: tail /tmp/com.homelab.pagespeed.log; sudo launchctl print system/com.homelab.pagespeed."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 10800, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'max by (site, page, profile) (max_over_time(pagespeed_success[3h]))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+
   - orgId: 1
     name: security-common
     folder: "Alerts"

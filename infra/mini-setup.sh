@@ -58,6 +58,7 @@ for rel in \
   infra/ci-ops-poller/com.homelab.ci-ops-poller.plist \
   infra/hetzner-status/com.homelab.hetzner-status.plist \
   infra/cloudflare-edge/com.homelab.cloudflare-edge.plist \
+  infra/pagespeed/com.homelab.pagespeed.plist \
   infra/docker-maintenance/com.homelab.docker-prune.plist \
   infra/caffeinate/com.homelab.caffeinate.plist \
   infra/node-exporter/homebrew.mxcl.node_exporter.plist \
