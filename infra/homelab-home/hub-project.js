@@ -271,6 +271,22 @@
   const capped = (v, cap, unit) => v == null || !isFinite(v) ? (v === Infinity && cap ? '&gt; ' + fmt(cap, unit) : '&mdash;') : cap && v >= cap ? '&gt; ' + fmt(cap, unit) : fmt(v, unit);
   const win = (a, b) => Math.max(60, Math.round(b - a)) + 's';
   const vecMap = (rs, key) => { const o = {}; (rs || []).forEach(r => { o[key(r.metric)] = +r.value[1]; }); return o; };
+  // per key {v, over} from cumulative buckets: calls past the last finite bound count at that bound (over: v is a floor)
+  const bucketMean = (rs, key) => {
+    const g = {}, o = {};
+    (rs || []).forEach(r => { (g[key(r.metric)] = g[key(r.metric)] || []).push([r.metric.le === '+Inf' ? Infinity : +r.metric.le, +r.value[1]]); });
+    for (const [k, bs] of Object.entries(g)) {
+      bs.sort((x, y) => x[0] - y[0]);
+      let lo = 0, prev = 0, s = 0, n = 0, over = false;
+      for (const [le, c] of bs) {
+        const d = Math.max(0, c - prev);
+        if (d) { s += d * (le === Infinity ? lo : (lo + le) / 2); n += d; if (le === Infinity) over = true; }
+        prev = Math.max(prev, c); if (le !== Infinity) lo = le;
+      }
+      if (n >= 0.5) o[k] = { v: s / n, over };
+    }
+    return o;
+  };
   // the mean of a per-key value over the comparison ranges (the "Average" compare has several)
   async function cmpMap(src, br, expr, key) {
     const ms = [];
@@ -430,12 +446,14 @@
     const by = o.server ? 'job, tool' : 'tool';
     const P95 = 'histogram_quantile(0.95, sum by (' + by + ', le) (increase(' + o.dur + '_bucket{' + o.sel + '}[$W])))';
     const calls = vecMap(await src.vmVec('sum by (' + by + ') (increase(' + o.calls + '{' + o.sel + '}[' + w + ']))', b), key);
-    const sum = vecMap(await src.vmVec('sum by (' + by + ') (increase(' + o.dur + '_sum{' + o.sel + '}[' + w + ']))', b), key);
-    const cnt = vecMap(await src.vmVec('sum by (' + by + ') (increase(' + o.dur + '_count{' + o.sel + '}[' + w + ']))', b), key);
+    // the mean from the buckets, each call at its bucket's midpoint: increase() on _sum read 0 for evals goal-list
+    // (2026-11-29), whose total came back after each restart a little under the old one (25.0, 23.3, 22.8), and
+    // VictoriaMetrics takes a drop that small for jitter, not a reset
+    const mean = bucketMean(await src.vmVec('sum by (' + by + ', le) (increase(' + o.dur + '_bucket{' + o.sel + '}[' + w + ']))', b), key);
     const p95 = vecMap(await src.vmVec(P95.split('$W').join(w), b), key), cmp = await cmpMap(src, br, P95, key);
     const rows = Object.keys(calls).filter(k => Math.round(calls[k]) >= 1).sort((x, y) => calls[y] - calls[x]).slice(0, 15).map(k => {
       const [s, t] = k.split('|');
-      return [(s ? esc(s) + ' ' : '') + '<code>' + esc(t) + '</code>', fmt(calls[k]), cnt[k] ? fmt(sum[k] / cnt[k], 's') : '&mdash;', capped(p95[k], o.cap, 's'), vsCell(p95[k], cmp[k], 's', o.cap)];
+      return [(s ? esc(s) + ' ' : '') + '<code>' + esc(t) + '</code>', fmt(calls[k]), mean[k] ? (mean[k].over ? '&ge; ' : '') + fmt(mean[k].v, 's') : '&mdash;', capped(p95[k], o.cap, 's'), vsCell(p95[k], cmp[k], 's', o.cap)];
     });
     return { rows };
   };

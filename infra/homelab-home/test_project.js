@@ -277,6 +277,10 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
         const routes = [{ service: 'player-api', handler: '/api/app/slow' }, { service: 'podcast-api', handler: '/api/search' }];
         const tools = [{ job: 'player_mcp', tool: 'search_corpus' }, { job: 'player_obs', tool: 'obs_metrics' }];
         const orr = [{ service: 'orrery-mcp', route: '/mcp' }];
+        if (/tool, le\) \(increase\(/.test(e) && !/histogram_quantile/.test(e)) {
+          const b = (m, le, n) => ({ metric: Object.assign({ le }, m), value: [tt, String(n)] });
+          return [b(tools[0], '0.5', 2), b(tools[0], '1.0', 4), b(tools[0], '+Inf', 4), b(tools[1], '10.0', 1), b(tools[1], '+Inf', 3)];
+        }
         const set = /route=~/.test(e) ? orr : /tool/.test(e) ? tools : routes;
         const v = /histogram_quantile/.test(e) ? (cur ? [2.5, 70] : [1.0, 0.2]) : /_sum/.test(e) ? [40, 6] : [20, 3];
         return set.map((m, i) => ({ metric: m, value: [tt, String(v[i] != null ? v[i] : v[0])] }));
@@ -316,7 +320,13 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
   await t('MCP tools: per server and tool, the p95 capped at the histogram\'s last bucket (10 s)', async () => {
     const { html } = await tables('cl', 'Assistant tools (MCP)');
     assert.ok(/mcp <code>search_corpus<\/code>/.test(html) && /obs <code>obs_metrics<\/code>/.test(html), html);
-    assert.ok(/obs <code>obs_metrics<\/code><\/td><td class=u>3<\/td><td class=u>2\.00 s<\/td><td class=u>&gt; 10\.0 s/.test(html), 'over 10 s, not an interpolated number');
+    assert.ok(/obs <code>obs_metrics<\/code><\/td><td class=u>3<\/td><td class=u>&ge; 8\.33 s<\/td><td class=u>&gt; 10\.0 s/.test(html), 'over 10 s, not an interpolated number; the mean a floor');
+  });
+
+  await t('MCP tools: the mean from the buckets (bucket midpoints), not _sum, which VictoriaMetrics reads as 0 when a restart lands near the old total', async () => {
+    const { html, seen } = await tables('cl', 'Assistant tools (MCP)');
+    assert.ok(/mcp <code>search_corpus<\/code><\/td><td class=u>20<\/td><td class=u>500 ms<\/td>/.test(html), html);
+    assert.ok(!seen.vmVec.some(([e]) => /_sum/.test(e) && /mcp/.test(e)), 'no _sum query');
   });
 
   await t('orrery: app requests leave out /ask, /health, discovery, /jwks and unknown paths; /ask has its own cards', () => {
