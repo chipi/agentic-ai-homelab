@@ -73,7 +73,27 @@ def fetch(project, keyfile, days, now):
         return json.load(r)["data"]
 
 
+def backfill(step_min=10):
+    """The samples the live loop would have written, one per step_min, timestamped (ms) for
+    /api/v1/import/prometheus: each window over its own length back, the span the Hub's "p95 before"
+    reads (b - len). Langfuse holds podcast-prod generations from early October 2026."""
+    end = datetime.datetime.now(datetime.timezone.utc).replace(second=0, microsecond=0)
+    for project, keyfile in PROJECTS.items():
+        for window, days in WINDOWS.items():
+            t = end - datetime.timedelta(days=days)
+            while t < end:
+                try:
+                    ms = int(t.timestamp() * 1000)
+                    for line in lines(project, window, fetch(project, keyfile, days, t)):
+                        print("%s %d" % (line, ms))
+                except Exception as e:
+                    print("langfuse-latency: backfill %s %s %s: %s" % (project, window, t.isoformat(), type(e).__name__), file=sys.stderr)
+                t += datetime.timedelta(minutes=step_min)
+
+
 def main():
+    if sys.argv[1:2] == ["--backfill"]:
+        return backfill()
     now = datetime.datetime.now(datetime.timezone.utc)
     out = []
     for project, keyfile in PROJECTS.items():

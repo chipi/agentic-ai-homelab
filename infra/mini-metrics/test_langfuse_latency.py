@@ -33,6 +33,23 @@ class T(unittest.TestCase):
         self.assertEqual(len(out), 2, out)  # calls and p50, no p95
         self.assertTrue(all('model="m\\"x"' in l for l in out), out)
 
+    def test_backfill_timestamps_each_window_over_its_length(self):
+        calls, real = [], ll.fetch
+        ll.fetch = lambda p, k, days, t: calls.append((days, t)) or ROWS[:1]
+        import io, contextlib
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                ll.backfill(step_min=60)
+        finally:
+            ll.fetch = real
+        per = {d: sum(1 for x, _ in calls if x == d) for d in ll.WINDOWS.values()}
+        self.assertEqual(per, {1: 24, 7: 168, 30: 720})
+        first = buf.getvalue().splitlines()[0]
+        ts = int(first.rsplit(" ", 1)[1])
+        self.assertEqual(ts, int(calls[0][1].timestamp() * 1000))
+        self.assertTrue(first.startswith("langfuse_generation_calls{"), first)
+
     def test_query_window_and_generation_filter(self):
         now = datetime.datetime(2026, 11, 29, 12, 0, tzinfo=datetime.timezone.utc)
         q = ll.query(7, now)

@@ -167,7 +167,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   table.proj td{border:none;padding:0}table.proj td:first-child{grid-column:1/-1;font-weight:600}
   table.proj td[data-l]::before{content:attr(data-l);display:block;font-size:10px;color:#9a9ac2;text-transform:uppercase;letter-spacing:.05em}
   .strip{gap:6px 12px;font-size:12.5px}
-  .tabs a{flex:1 1 auto;text-align:center;padding:8px 3px;font-size:13.5px}
+  .tabs{flex-wrap:wrap}.tabs a{flex:1 1 auto;text-align:center;padding:8px 3px;font-size:13.5px}
   .subtabs{flex-wrap:nowrap;gap:4px}
   .subtabs a{flex:1;text-align:center;white-space:nowrap;padding:5px 4px;font-size:12.5px}
   .subtabs.pctl{flex-wrap:wrap}.subtabs.pctl>span{display:none}

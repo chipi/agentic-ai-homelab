@@ -95,7 +95,10 @@ over the `podcast-prod` project's generations, per model and stage, for the last
 `project, model, stage, window`. The keys are the project's env file on the mini (`~/podcast-langfuse-prod.env`,
 agent-access.md section 8). The `/tokenize` pass-throughs are left out, because they are not model calls.
 The Hub's Close Listening page reads it in its "LLM calls" band. `python3 infra/mini-metrics/test_langfuse_latency.py`
-tests it on rows shaped like the live API's. A change to either script takes effect when the loop restarts:
+tests it on rows shaped like the live API's. `--backfill` prints the samples the loop would have written over each
+window's length back (every 10 min, timestamped), so the Hub's "p95 before" works from the first day; run once,
+after the first deploy: `python3 langfuse-latency.py --backfill | curl -s --data-binary @- http://localhost:8428/api/v1/import/prometheus`.
+A change to either script takes effect when the loop restarts:
 `sudo launchctl kickstart -k system/com.homelab.openrouter-spend` (a system LaunchDaemon that runs as `markodragoljevic`).
 
 ## Related
