@@ -1,6 +1,6 @@
 # RFC-0011 — A self-hosted CI runner fleet across the homelab, with a CI view in the hub
 
-**Status:** Accepted (2026-11-26, operator); phase A being built.
+**Status:** Accepted (2026-11-26, operator). Phase A done (2026-11-29, operator); phases B and C not started.
 **Relates to:** [ADR-0015](../adr/ADR-0015-x3-github-actions-runners.md) (the X3 runners, the current
 design), [`infra/x3/ci-runner/`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/x3/ci-runner)
 and [`infra/x3/x3-ci-runner-setup.sh`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/x3-ci-runner-setup.sh),
@@ -60,6 +60,21 @@ x3]` names a machine, so every workflow would need editing when the runners move
 Three phases, in order. Each stands alone.
 
 ### A. Observability: a collector, alerts, a CI tab, an X3 column
+
+**Done (2026-11-29, operator).**
+- The collector `infra/homelab-home/ci-job.js` runs on the mini every 5 minutes with the read-only token.
+  Open question 1 is answered in `docs/recipes/agent-access.md`: Actions read and Administration read.
+- Its metrics are gauges, not the counters below: `gh_runner_up`, `gh_runner_busy`, `gh_jobs_queued`,
+  `gh_job_queue_seconds_max`, `gh_jobs_finished_24h`, `gh_minutes_24h` and
+  `gh_ci_collector_last_success_timestamp`. The cards' history comes from its `ci.json`.
+- Alerts:
+  - a runner offline (`gh-runner-offline`);
+  - a job queued over 30 minutes (`gh-job-queued-long`);
+  - a stale collector (`gh-ci-collector-stale`);
+  - the slice's CPU and memory (`x3-ci-cpu-throttled`, `x3-ci-memory-limit`);
+  - and, beyond this phase, `x3-ci-disk-low`, `x3-ci-runner-over-budget` and `x3-ci-slot-wait-long`.
+- The Hub has the CI tab and the X3 column. The Grafana board is `ci-runners`.
+- Runner health, items 21-28 below, went past this phase.
 
 1. **A collector job on the mini**, built like `status-job.js`: launchd, every few minutes (5), no
    daemon. It reads the GitHub API for the private repos and writes metrics to VictoriaMetrics. It reads
