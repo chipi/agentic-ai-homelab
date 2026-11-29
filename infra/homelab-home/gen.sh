@@ -472,7 +472,7 @@ cat <<MID2
   </details>
   <details class=sect><summary class=sectitle>Database statements (24h)</summary>
   <table class=ctbl><thead><tr><th>Role</th><th>Statement</th><th>Calls</th><th>Total</th><th>Mean</th></tr></thead><tbody id=pgtop></tbody></table>
-  <p class=sec>The prod Postgres's slowest statements by total time, from pg_stat_statements. The exporter sends a query id, never the statement text (<code>include_query</code> is off in chipi/infra's postgres compose), so a row names the role and the id: find the text with <code>select query from pg_stat_statements where queryid = &hellip;</code>.</p>
+  <p class=sec>The apps' slowest statements on the prod Postgres by total time, from pg_stat_statements; the exporter's own (role monitor) are summed on the last line. The exporter sends a query id, never the statement text (<code>include_query</code> is off in chipi/infra's postgres compose), so a row names the role and the id: find the text with <code>select query from pg_stat_statements where queryid = &hellip;</code>.</p>
   </details>
   <div class=dock><a href="$DASH_PCON" style=color:inherit;text-decoration:none><span id=pdocker>&hellip;</span></a></div>
   <details class=sect><summary class=sectitle>Services</summary>
@@ -934,11 +934,15 @@ function fmtAge(s){s=+s;return s<3600?Math.round(s/60)+'m':(s<48*3600?(s/3600).t
 const PGS='instance="prod-podcast",job="postgres"',PGD=PGS+',datname="closelistening"';
 async function pgTop(){
   const el=document.getElementById('pgtop');if(!el)return;
-  const S=await q('topk(5, sum by (queryid, user) (increase(pg_stat_statements_seconds_total{'+PGD+'}[24h])))');
-  const C={};(await q('sum by (queryid, user) (increase(pg_stat_statements_calls_total{'+PGD+'}[24h]))')).forEach(r=>C[r.metric.queryid+'|'+r.metric.user]=+r.value[1]);
+  // the apps' statements: the exporter's own (role monitor) were the top 5 of 24h on 2026-11-29, about 33 s of
+  // the 46 s, so they are summed on one line instead
+  const S=await q('topk(5, sum by (queryid, user) (increase(pg_stat_statements_seconds_total{'+PGD+',user!="monitor"}[24h])))');
+  const C={};(await q('sum by (queryid, user) (increase(pg_stat_statements_calls_total{'+PGD+',user!="monitor"}[24h]))')).forEach(r=>C[r.metric.queryid+'|'+r.metric.user]=+r.value[1]);
+  const mon=await pg1('sum(increase(pg_stat_statements_seconds_total{'+PGD+',user="monitor"}[24h]))'),all=await pg1('sum(increase(pg_stat_statements_seconds_total{'+PGD+'}[24h]))');
   if(!S.length){el.innerHTML='<tr><td class=muted colspan=5>no data</td></tr>';return;}
   el.innerHTML=S.sort((a,b)=>b.value[1]-a.value[1]).map(r=>{const t=+r.value[1],n=C[r.metric.queryid+'|'+r.metric.user]||0;
-    return '<tr><td>'+r.metric.user+'</td><td><code>'+r.metric.queryid+'</code></td><td class=u>'+Math.round(n)+'</td><td class=u>'+t.toFixed(1)+' s</td><td class=u>'+(n?(t/n*1000).toFixed(2)+' ms':'&mdash;')+'</td></tr>';}).join('');
+    return '<tr><td>'+r.metric.user+'</td><td><code>'+r.metric.queryid+'</code></td><td class=u>'+Math.round(n)+'</td><td class=u>'+t.toFixed(1)+' s</td><td class=u>'+(n?(t/n*1000).toFixed(2)+' ms':'&mdash;')+'</td></tr>';}).join('')
+    +(mon!=null&&all?'<tr><td class=muted colspan=5>the exporter\'s own statements (role monitor): '+mon.toFixed(1)+' s of '+all.toFixed(1)+' s</td></tr>':'');
 }
 async function pg1(e){const r=(await q(e))[0];return r?+r.value[1]:null;}
 // The prod Postgres now (postgres-exporter): the Database card's lines and lamp.

@@ -23,7 +23,8 @@ chart/badge deep-links to the matching Grafana dashboard or service.
       `prod_oom_kill` from prod-oom-classify). Amber after a restart in 24 h or an OOM kill in
       the week.
     - **Prod summary row:** the box's OOM kills over 7 days (`node_vmstat_oom_kill`).
-    - **"Database statements (24h)":** the top 5 statements by total time, by role and query id.
+    - **"Database statements (24h)":** the apps' top 5 statements by total time, by role and query id;
+      the exporter's own (role monitor, most of the time on 2026-11-29) summed on one line.
       The exporter sends no statement text.
 - `docker-compose.yml` — `nginx:alpine` serving `www/`, bound to the **tailnet
   IP** (`100.87.33.61:8888`), joined to `backend_default` so it can proxy VM.

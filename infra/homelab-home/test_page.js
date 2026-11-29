@@ -336,6 +336,23 @@ const check = (name, cond, detail) => {
     check('OOM kills: the classifier\'s named kills on the card, amber for the week', v.lamp('Player app') === 'mid' && /OOM kills 7d 3/.test(v.card('Player app')) && /OOM kill this week/.test(v.card('Player app')), v.card('Player app'));
     v = await run({ pgUp: 1, r7: 2 });
     check('restarts: older than 24 h only counted, the lamp stays green', v.lamp('Player app') === 'up' && /restarts 7d 2/.test(v.card('Player app')), v.card('Player app'));
+
+    // the statements table: the apps' statements only, the exporter's (role monitor) on one line
+    const seen = [];
+    const qT = async (e) => {
+      seen.push(e);
+      if (/user="monitor"/.test(e)) return [{ metric: {}, value: [0, '33.2'] }];
+      if (/topk\(5/.test(e)) return [{ metric: { queryid: '11', user: 'player_rw' }, value: [0, '2.5'] }, { metric: { queryid: '12', user: 'operator_rw' }, value: [0, '4.0'] }];
+      if (/calls_total/.test(e)) return [{ metric: { queryid: '11', user: 'player_rw' }, value: [0, '1000'] }, { metric: { queryid: '12', user: 'operator_rw' }, value: [0, '2000'] }];
+      if (/seconds_total/.test(e)) return [{ metric: {}, value: [0, '46.1'] }];
+      return [];
+    };
+    const tEl = { innerHTML: '' };
+    const fT = new Function('q', 'document', mS[0] + '\nreturn pgTop;');
+    await fT(qT, { getElementById: id => id === 'pgtop' ? tEl : null })();
+    const rows = tEl.innerHTML.split('<tr>').slice(1);
+    check('statements table: the monitor role left out of the top 5, sorted by total time, mean per call', seen.filter(e => /topk|calls_total/.test(e)).every(e => /user!="monitor"/.test(e)) && /operator_rw<\/td><td><code>12<\/code><\/td><td class=u>2000<\/td><td class=u>4\.0 s<\/td><td class=u>2\.00 ms/.test(rows[0]) && /player_rw/.test(rows[1]), tEl.innerHTML);
+    check('statements table: the exporter\'s share on the last line', /role monitor\): 33\.2 s of 46\.1 s/.test(rows[2]), rows[2]);
   }
 
   if (failures) { console.log('TEST_PAGE FAIL (' + failures + ')'); process.exit(1); }
