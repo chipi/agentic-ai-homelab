@@ -236,7 +236,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   - **Try it without a token:** `HUB_CI_FIXTURES=fixtures-ci HUB_CI_NOW=1795730580 HUB_CI_OUT=/tmp/ci/ci.json
     HUB_VM=http://127.0.0.1:1 node ci-job.js` (the push fails and is reported; the file is written).
   - **Install** on the mini: add `com.homelab.hub-ci` to the install loop below, after putting the token's
-    new permissions in place; check `/tmp/hub-ci.log` and `www/ci.json`, then `./gen.sh` for the tab.
+    new permissions in place; check `/tmp/hub-ci.log` and `www/ci.json`, then `bash gen.sh` for the tab.
     **Rollback:** `sudo launchctl bootout system/com.homelab.hub-ci; sudo rm /Library/LaunchDaemons/com.homelab.hub-ci.plist`,
     delete the three `gh-*` rules and the CI tab from `gen.sh`; the `gh_*` series age out of VictoriaMetrics,
     `www/ci.json` and `www/ci-state.json` can be deleted.
@@ -276,7 +276,7 @@ and the compose mounts it. `www/` is gitignored
 (generated / secret, staged here on the mini).
 ```sh
 # on the mini, in this dir (…/agentic-ai-homelab/infra/homelab-home)
-./gen.sh                       # rebuild www/index.html
+bash gen.sh                    # rebuild www/index.html (not run by mini-deploy.sh: run it after a gen.sh or hub-*.js change)
 docker compose up -d           # (re)start nginx
 ```
 Reachable at `https://hub.tail6d0ed4.ts.net` (HTTPS via Tailscale certificate node/Caddy).
