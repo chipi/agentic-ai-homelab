@@ -130,8 +130,8 @@ the file keeps one line) · **doc** (moved to `docs/reference/operator-rules.md`
 - **B5** on the mini only: a PreToolUse check that refuses `docker` commands that would reach
   `/var/run/docker.sock` from an agent session that is not the operator's (rule A26). Done 2026-11-29:
   `prod-docker-guard.sh`, a deny for a docker command that names no engine and for any named
-  `/var/run/docker.sock`; `--context default` stays allowed (the deliberate production form). Install on
-  the mini pending.
+  `/var/run/docker.sock`; `--context default` stays allowed (the deliberate production form). Installed on
+  the mini for the `claude` account the same day.
 - **B6** later and optional: a Stop hook that scans the final message for the banned words (should,
   probably, likely, seems, I think) and a missing first-word answer. It is deterministic but may be
   noisy; try it in one session first.

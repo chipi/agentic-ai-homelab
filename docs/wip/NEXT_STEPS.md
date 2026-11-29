@@ -43,9 +43,16 @@ Small:
 
 Agent hooks (operator's call after the 2026-11-23 guard reversal):
 
-- [x] **B5** (2026-11-29, on the branch; not yet installed on the mini): `workstation/claude/hooks/prod-docker-guard.sh`
+- [x] **B5** (2026-11-29, installed on the mini the same day): `workstation/claude/hooks/prod-docker-guard.sh`
       denies, on the mini only, a docker command that names no engine and any use of `/var/run/docker.sock`;
-      `--context default` stays allowed. Left: pull + `bash workstation/install.sh` on the mini, restart Claude Code.
+      `--context default` stays allowed. Installed for the `claude` account (the one Claude Code runs as on the
+      mini; checkout `/Users/claude/projects/agentic-ai-homelab`, pulled to fbc4b87): the hook linked and its one
+      PreToolUse entry added by hand (settings.json backed up beside it), not a full `install.sh`. Checked there:
+      113 tests passed; `docker ps` denied, `docker --context default ps` allowed. Running sessions get it when
+      restarted.
+- [ ] **The mini's `claude` account lacks three newer hooks** that `install.sh` would wire: lean-ctx-rewrite-gate,
+      session-tmpdir, tmp-sweep, plus `CLAUDE_CODE_TMPDIR` (its dry run, 2026-11-29). Operator's call; then
+      `bash workstation/install.sh --dry-run` and the real run as `claude`.
       `agent-instructions-refactor-plan.md`, section B.
 - [ ] **B6**: a Stop hook checking final messages for hedge words and a missing first-word answer.
       Recommendation: skip, or report-only, so it never blocks.
