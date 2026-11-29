@@ -1,0 +1,12 @@
+{
+  "_comment": "The pages the hourly page-speed check loads (pagespeed.js). project = the Hub project id (hub-project.js APPS). Public pages only: nothing behind a login.",
+  "pages": [
+    { "project": "cl", "site": "closelistening.app", "page": "home", "url": "https://closelistening.app/" },
+    { "project": "orrery", "site": "www.orrerylearn.com", "page": "home", "url": "https://www.orrerylearn.com/" },
+    { "project": "evals", "site": "evals.humancopilot.eu", "page": "home", "url": "https://evals.humancopilot.eu/" },
+    { "project": "web", "site": "www.humancopilot.eu", "page": "home", "url": "https://www.humancopilot.eu/" },
+    { "project": "web", "site": "www.markodragoljevic.com", "page": "home", "url": "https://www.markodragoljevic.com/" },
+    { "project": "web", "site": "airandspacehistory.com", "page": "home", "url": "https://airandspacehistory.com/" },
+    { "project": "web", "site": "www.devwhateverops.com", "page": "home", "url": "https://www.devwhateverops.com/" }
+  ]
+}

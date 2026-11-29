@@ -1,0 +1,13 @@
+{
+  "name": "homelab-pagespeed",
+  "private": true,
+  "description": "The hourly page-speed check: Playwright's Chromium loads the public pages, pushes LCP, CLS, FCP, TTFB and weight to VictoriaMetrics",
+  "scripts": {
+    "measure": "node pagespeed.js",
+    "print": "node pagespeed.js --print",
+    "test": "node test_pagespeed.js"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}
