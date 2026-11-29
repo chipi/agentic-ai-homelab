@@ -85,6 +85,13 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   c = await HS.credit(src([]));
   check('credit: no data is null and not low', c.leftUsd === null && c.low === false, c);
 
+  // vendor balances (DeepSeek, Kimi: their own balance APIs; Z and Qwen have none)
+  let vb = await HS.vendorBalances(src([['vendor_balance_amount', [vec(49.59, { vendor: 'moonshotai', currency: 'USD' }), vec(110, { vendor: 'deepseek', currency: 'CNY' })]]]));
+  check('vendorBalances: one row per vendor and currency, sorted, in the vendor currency',
+    vb.length === 2 && vb[0].vendor === 'deepseek' && vb[0].currency === 'CNY' && vb[0].left === 110 && vb[1].vendor === 'moonshotai' && vb[1].left === 49.59, vb);
+  vb = await HS.vendorBalances(src([]));
+  check('vendorBalances: no data is an empty list', Array.isArray(vb) && vb.length === 0, vb);
+
   // errors: GlitchTip issues first seen in the last 24 h, newest first; the page (no source) gets ok:false
   const iso = sec => new Date(sec * 1000).toISOString();
   const issues = [

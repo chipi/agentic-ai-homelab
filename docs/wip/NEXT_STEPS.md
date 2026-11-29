@@ -29,8 +29,15 @@ Small:
 
 - [ ] **Hook tests on the laptop**: the Maintenance item "Test secrets-guard.sh on a Mac (bash 3.2)" below.
       (command-ask-guard's tests already pass on the mini's bash 3.2, 2026-11-23.)
-- [ ] **Vendor balances on the Hub**: credit left for each direct vendor next to OpenRouter's. First check
-      which vendors have a balance API.
+- [ ] **Vendor balances on the Hub**: built 2026-11-29, not yet seen live. Checked against the vendors' docs:
+      DeepSeek (`GET /user/balance`) and Kimi (`GET /v1/users/me/balance`) take the API key we hold, so
+      `infra/mini-metrics/vendor-balance.py` (run by `openrouter-spend.sh`, keys from `infra/litellm/.env`)
+      pushes `vendor_balance_amount` and the Spend tab has a "Direct vendor credit left" card. Z.ai documents no
+      balance endpoint; Alibaba's (BSS `QueryAccountBalance`) needs an AccessKey, not our DashScope key, and the
+      Qwen aliases are on a token plan with no cash balance. Left: after the next pull on the mini, restart
+      `com.homelab.openrouter-spend` and check the card shows both amounts (the keys are not run from the dev
+      machine); then decide whether DeepSeek and Kimi get a low-credit alert like OpenRouter's. Table of
+      endpoints: `infra/mini-metrics/README.md`.
 - [ ] **Which n8n feature calls `api.n8n.io`** (a few times a day, refused by the proxy, left out of the
       refused alert) with diagnostics, version notifications, templates and personalization all off. Low value.
 

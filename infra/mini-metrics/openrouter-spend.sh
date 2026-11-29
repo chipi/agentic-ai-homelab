@@ -32,6 +32,8 @@
 #     delete keys, so it lives in its own file). GET /workspaces, then GET /keys per workspace:
 #     a provisioning key lists only its own workspace without workspace_id. The $94 was
 #     pi-key $72.75, photo-key $15.12, opencode-key $6.35 (2026-11-02).
+#   vendor_balance_amount{vendor, currency, kind}   credit left at the direct vendors (DeepSeek,
+#     Kimi), from vendor-balance.py next to this script.
 VM=http://localhost:8428/api/v1/import/prometheus
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ENVF="$HERE/openrouter-verticals.env"
@@ -149,6 +151,9 @@ PY
 )
     LINES+=$'\n'
   fi
+  # Credit left at DeepSeek and Kimi (vendor-balance.py: their own balance endpoints, keys from
+  # ../litellm/.env); Z.ai and Alibaba have no balance API for the key we hold.
+  LINES+=$'\n'$(/usr/bin/python3 "$HERE/vendor-balance.py")
   [ -n "$LINES" ] && printf '%s' "$LINES" | curl -s -o /dev/null --data-binary @- "$VM"
 }
 

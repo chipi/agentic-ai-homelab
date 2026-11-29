@@ -113,6 +113,15 @@
     return { leftUsd: left, low: left != null && left < 1 };
   }
 
+  // Credit left at the vendors paid directly (vendor_balance_amount, mini-metrics/vendor-balance.py), in each
+  // vendor's own currency (DeepSeek reports CNY or USD). Only DeepSeek and Kimi have a balance API; a vendor
+  // with no sample is absent here and the page says so. No alert reads it yet.
+  async function vendorBalances(src) {
+    const rows = await src.q('last_over_time(vendor_balance_amount{kind="available"}[2h])');
+    return rows.map(r => ({ vendor: r.metric.vendor, currency: r.metric.currency, left: +r.value[1] }))
+      .sort((a, b) => (a.vendor + a.currency).localeCompare(b.vendor + b.currency));
+  }
+
   // OpenRouter spend: per key x model series with a key (key!="": the old collector's keyless series
   // double-count), as the Spend tab sums them. Completed UTC days, as the collector windows them.
   async function spend(src) {
@@ -366,7 +375,7 @@
     return out;
   }
 
-  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, reminders, all, AREAS };
+  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, reminders, all, AREAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HubStatus = api;
 })(typeof window !== 'undefined' ? window : globalThis);

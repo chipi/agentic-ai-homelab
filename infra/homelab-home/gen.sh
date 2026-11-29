@@ -1195,6 +1195,7 @@ const CALLERPROJ=[[/^eval-harness$/,'Evals'],[/^fleet-/,'Fleets'],[/^(proj-podca
 const DIRECTKEYS=['pi-key','photo-key','opencode-key','Default key'];
 // the gateway's direct-provider models (DIRECTMODELS, from the mini LiteLLM's config) as a SQL list
 const DIRECT_IN=Object.keys(DIRECTMODELS).map(m=>"'"+m.replace(/'/g,"''")+"'").join(',')||"''";
+const VB_NONE={qwen:'no balance API (token plan)','z-ai':'no balance API'};
 const DIRECT_NAME={deepseek:'DeepSeek',qwen:'Qwen (Alibaba)','z-ai':'Z (GLM)',moonshotai:'Kimi (Moonshot)'};
 async function gatewayCallers(p){
   gatewayCallers.c=gatewayCallers.c||{};const c=gatewayCallers.c[p];if(c&&Date.now()-c.t<300000)return c.v;
@@ -1306,6 +1307,9 @@ async function spendModels(){
   const today=await one('sum(last_over_time(openrouter_key_usd{window="day"}'+L+'))');
   const fl=rg.R?await one(vm('sum(sum_over_time(signal_fleet_cost_usd{service="triage-fleet"}[R]))'))+await one(vm('sum(sum_over_time(bugfix_fleet_cost_usd[R]))')):0;
   const cr=await one('max(last_over_time(openrouter_account_usd{kind="credits"}'+L+')) - max(last_over_time(openrouter_account_usd{kind="usage"}'+L+'))');
+  // credit left per direct vendor from their balance APIs (DeepSeek, Kimi); Z and Qwen have none for our keys
+  const vb=await HubStatus.vendorBalances(HS),vbHave=[...new Set(vb.map(x=>x.vendor))],SYM={USD:'$',CNY:'&yen;'};
+  const vbFmt=v=>{const r=vb.filter(x=>x.vendor===v);return r.length?r.map(x=>(x.left<0?'-':'')+(SYM[x.currency]||x.currency+' ')+Math.abs(x.left).toFixed(2)).join(' + '):(v in VB_NONE?VB_NONE[v]:'no data');};
   const t=n=>sum(src(n),'i')+sum(src(n),'o'),card=(ti,v,sub,ms)=>'<a class=card'+(ms!=null?' data-msrc="'+ms+'"':'')+'><h3>'+ti+'</h3><div class=cv>'+v+'</div>'
     +(Array.isArray(sub)?'<div class=subkv>'+sub.filter(Boolean).map(([l,x])=>'<span>'+l+'</span><b>'+x+'</b>').join('')+'</div>':(sub?'<span class=muted>'+sub+'</span>':''))+'</a>';
   const allT=t('OpenRouter')+t('Direct')+t('vLLM')+t('Ollama');
@@ -1337,7 +1341,8 @@ async function spendModels(){
     +card('OpenRouter spend',usd(orU)+sparkT(orLine),[['Requests',Math.round(sum(src('OpenRouter'),'req')).toLocaleString()],['Today (live)',usd(today)]],'OpenRouter')
     +card('Direct to vendors',usd(dU)+sparkT(dvDay._||null),[...dRows,['Requests',Math.round(sum(src('Direct'),'req')).toLocaleString()],['With OpenRouter',usd(orU+dU)]],'Direct')
     +card('OpenRouter fleets',usd(fl),[['Share',orU?(fl/orU*100).toFixed(1)+'%':'&mdash;'],['Fleets','triage + bug-fix']])
-    +card('OpenRouter credit left','<span style="'+(cr<1?'color:#f85149':'')+'">'+usd(cr)+'</span>',[['Top up','openrouter.ai']]));
+    +card('OpenRouter credit left','<span style="'+(cr<1?'color:#f85149':'')+'">'+usd(cr)+'</span>',[['Top up','openrouter.ai']])
+    +card('Direct vendor credit left',vbHave.length+' of '+Object.keys(DIRECT_NAME).length,Object.keys(DIRECT_NAME).map(v=>[DIRECT_NAME[v],vbFmt(v)])));
   // ---- By caller ----
   const cl=await gatewayCallers(p),dKeys={};
   // mini callers' daily tokens over 14 days, one query (prod's gateway pushes period totals only)

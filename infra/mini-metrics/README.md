@@ -71,6 +71,24 @@ sudo chmod 644 /Library/LaunchDaemons/com.homelab.forward-watchdog.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/com.homelab.forward-watchdog.plist
 ```
 
+## OpenRouter spend and vendor credit: `openrouter-spend.sh`
+
+A 10-minute loop (`com.homelab.openrouter-spend`) that pushes OpenRouter's spend and credit (see the script's header)
+and, through `vendor-balance.py`, the credit left at the vendors paid directly:
+`vendor_balance_amount{vendor,currency,kind}` (`kind="available"` is the headline). Only vendors with a documented
+balance API that takes a key we already hold are read (checked 2026-11-29):
+
+| Vendor | Endpoint | Key | Result |
+| --- | --- | --- | --- |
+| DeepSeek | `GET https://api.deepseek.com/user/balance` ([docs](https://api-docs.deepseek.com/api/get-user-balance)) | the API key | read (`DEEPSEEK_API_KEY_BAKEOFF`, else `DEEPSEEK_API_KEY`, in `infra/litellm/.env`) |
+| Kimi (Moonshot) | `GET https://api.moonshot.ai/v1/users/me/balance` ([docs](https://platform.moonshot.ai/docs/api/balance)) | the API key | read (`MOONSHOT_API_KEY_BAKEOFF`, else `MOONSHOT_API_KEY`) |
+| Z.ai | none in [docs.z.ai's API reference](https://docs.z.ai/llms.txt) | n/a | not read |
+| Alibaba (Qwen) | BSS `QueryAccountBalance` ([schema](https://api.alibabacloud.com/meta/v1/products/BssOpenApi/versions/2017-12-14/apis/QueryAccountBalance/api.json)) | an Alibaba Cloud AccessKey (signed), not the DashScope key | not read; the aliases use a token plan |
+| Anthropic, OpenAI | no balance endpoint; usage and cost reports need an Admin key and report spend, not credit | n/a | not direct vendors here |
+
+`python3 infra/mini-metrics/test_vendor_balance.py` tests the parsers on the docs' response shapes. A vendor whose call fails is
+skipped, so VictoriaMetrics keeps the last sample (the Hub reads a 2 h window).
+
 ## Related
 
 - Systems index: [`infra/README.md`](../README.md)
