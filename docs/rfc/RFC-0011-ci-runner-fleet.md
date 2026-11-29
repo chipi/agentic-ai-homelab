@@ -1,6 +1,6 @@
 # RFC-0011 — A self-hosted CI runner fleet across the homelab, with a CI view in the hub
 
-**Status:** Accepted (2026-11-26, operator). Phase A done (2026-11-29, operator); phases B and C not started.
+**Status:** Accepted (2026-11-26, operator). Phase A done (2026-11-29, operator); phase B: the CI box chosen (section B2, 2026-11-29), not bought; phase C not started.
 **Relates to:** [ADR-0015](../adr/ADR-0015-x3-github-actions-runners.md) (the X3 runners, the current
 design), [`infra/x3/ci-runner/`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/x3/ci-runner)
 and [`infra/x3/x3-ci-runner-setup.sh`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/x3-ci-runner-setup.sh),
@@ -119,7 +119,7 @@ Three phases, in order. Each stands alone.
 ### B. Capability labels instead of machine labels
 
 7. Workflows ask for what a job needs, not which box has it. Proposed labels (exact names to decide):
-   `linux-x64`, `gpu`, `macos-arm64`. A runner carries the labels its machine can honour; a workflow says
+   `linux-x64`, `gpu`, `macos-x64`. A runner carries the labels its machine can honour; a workflow says
    `runs-on: [self-hosted, linux-x64]`. When the CI box arrives, its runners register with the same
    labels and no workflow changes. The X3 runners lose their machine label only when the X3 stops running
    them.
@@ -127,9 +127,49 @@ Three phases, in order. Each stands alone.
    change one repo's `runs-on` at a time (one line per job, as ADR-0015 rule 6), then drop `x3` from the
    runners when no workflow names it. A repo that still says `x3` keeps working throughout.
 9. **ADR-0015 is amended** (decision 6 and the "moves to the CI box" sentence) when this phase is accepted;
-   until then it is unchanged. The `gpu` and `macos-arm64` labels are not registered on any runner until phase C.
+   until then it is unchanged. The `gpu` and `macos-x64` labels are not registered on any runner until phase C.
 10. **Rollback:** workflows go back to `[self-hosted, x3]`; the runners still carry that label until the
     last step of item 8.
+
+### B2. The CI box, and CI off the X3 (operator, 2026-11-29)
+
+The X3 is the operator's development machine and runs local LLMs, which the operator plans to use more.
+CI leaves it entirely; it is not kept as overflow. The CI box is a used tiny PC (no desktop or SFF case,
+for space and power), not a current-generation one.
+
+- **What it has to carry**, measured on the X3 runners over 2026-11-26 to 11-29:
+
+  | | Measured | Sizing |
+  |---|---|---|
+  | CPU | 1.4 cores on average; 11.9 in the busiest 5% of 5-minute windows; up to the 20-CPU cap, with some task waiting for a CPU up to 91% of a 5-minute window | bursts set the size, the average is idle |
+  | Jobs at once | 6 at most of 8 slots, 0.6 on average; a job waited for a slot in 101 of 4,320 minutes, the longest 617 s | 6 |
+  | Memory | peak 26.9 GiB of the 48 GiB cap (6 jobs), no OOM kill | 32 GB |
+  | Disk | 148 GiB of runner engines and caches, against item 21's 288 GB budget | 1 TB NVMe |
+  | Jobs | about 280 a day on the private repos | |
+
+  podcast_scraper's 1,163 jobs a day are a public repo's, on GitHub's free runners; they are not counted.
+- **The machine:** a used tiny PC with an i7-12700T (8 performance and 4 efficiency cores, 20 threads,
+  35 W sustained), e.g. Dell OptiPlex 7000 Micro or Lenovo M70q Gen 3; second choice an 8-core
+  i7-11700T or Ryzen 7 PRO 5750GE. It takes the operator's spare 2×16 GB DDR4 SO-DIMM, so it must have
+  DDR4 SO-DIMM slots (not a DDR5 model such as the HP 800 G9 Mini): check the listing's spec sheet. Also
+  check the BIOS is not password-locked, the power adapter is included, and whether the BIOS allows a
+  sustained power limit above 35 W.
+- **Expected speed, not measured:** from public benchmark figures recalled, not run here, a job alone
+  should be about 10-20% slower than on the X3 (single-thread about 85%, and a short job runs on turbo),
+  and a burst of 5-6 jobs about twice as slow (sustained multi-core about 40-45% of the 20 CPUs CI has on
+  the X3; memory bandwidth about 51 GB/s against 256). The box starts with **5 slots** instead of 8;
+  the slot waits and the CPU-wait level of its first week set the number.
+- **Before the box arrives:** record per-job durations on the X3 from the CI collector, so the same jobs
+  can be compared on the box in its first week.
+- **Moving the runners:** a setup script for the box, built from `infra/x3/x3-ci-runner-setup.sh` and
+  `infra/x3/ci-runner/` (the slot hook, the caches of items 21 and 24, the disk budget), with the
+  capability label of items 7-8. Then the X3 runners are unregistered and their units stopped and
+  disabled, not deleted, so they can be started again if the box fails. That fallback is used only
+  while the box is down.
+- **A second CI box** only if the slot waits on the box are too long after two weeks; two boxes idle at
+  about 15-25 W together.
+- **Rollback:** start the X3 runner units again and re-register them; the label means no workflow
+  changes.
 
 ### C. Other machines, as needs arrive
 
@@ -144,7 +184,7 @@ Three phases, in order. Each stands alone.
     groups where possible, and it must never touch the production Docker engine (`/var/run/docker.sock`);
     anything needing a container uses the dev engine, which the operator starts. The mini's 32 GB are shared
     with production, so one job at a time and a memory cap (mechanism to decide on macOS, where there are no
-    cgroups). Label `macos-arm64`.
+    cgroups). Label `macos-x64`: the mini is a 2018 Intel model (Macmini8,1, i7-8700B), not Apple silicon (corrected 2026-11-29; the label said arm64).
 13. **Rollback per machine:** delete the runner in the repo's Settings, stop and remove its unit or launchd
     job, remove its user. Workflows that asked for that label wait, which the queue alert shows.
 
@@ -458,8 +498,7 @@ live. The X3-side files are in [`infra/x3/ci-runner/`](https://github.com/chipi/
 5. **Ephemeral registration.** Registration is kept in a volume, so a runner is not ephemeral in GitHub's
    sense (ADR-0015). Ephemeral needs a token that may register runners, which is a stronger secret than
    phase A's read-only one.
-6. **The CI box.** Buying it is the operator's plan; this RFC assumes only that its runners can use the
-   same labels.
+6. **The CI box.** Answered 2026-11-29: section B2 (a used tiny i7-12700T, CI off the X3). Not bought yet.
 
 ## Alternatives considered
 
