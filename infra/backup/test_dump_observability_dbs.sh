@@ -28,7 +28,7 @@ EOF
 chmod 755 "$T/bin/docker"
 run() {
   rm -rf "$T/dumps"
-  env DB_BACKUP_DOCKER="$T/bin/docker" DB_BACKUP_DIR="$T/dumps" DB_BACKUP_OFFSITE=0 "$@" \
+  env DB_BACKUP_DOCKER="$T/bin/docker" DB_BACKUP_DIR="$T/dumps" DB_BACKUP_OFFSITE=0 DB_BACKUP_RESTIC=0 "$@" \
     bash "$SCRIPT" > "$T/out" 2>&1
   echo $?
 }

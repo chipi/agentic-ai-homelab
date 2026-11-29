@@ -111,5 +111,15 @@ done
 if [ "${DB_BACKUP_OFFSITE:-1}" = 1 ]; then
   bash "$(cd "$(dirname "$0")" && pwd)/offsite.sh" "$BACKUP_DIR" "$STAMP" || rc=1
 fi
+# The Storage Box (ADR-0014, operator 2026-11-24; started 2026-11-29): tonight's files and the stacks' .env
+# files into the mini's restic repository. The GitHub-Releases copy above keeps running until 14 green
+# nights here. DB_BACKUP_RESTIC=0 skips it.
+if [ "${DB_BACKUP_RESTIC:-1}" = 1 ]; then
+  U=/Users/markodragoljevic
+  set -- "$BACKUP_DIR"/*-"$STAMP".*
+  for e in $(find "$U/agentic-ai-homelab/infra" -name .env -type f 2>/dev/null) "$U/n8n/owner.env"; do set -- "$@" "$e"; done
+  RESTIC_ENV_FILE="$U/.config/homelab-backup/restic.env" RESTIC_BIN="$U/bin/restic" \
+    bash "$(cd "$(dirname "$0")" && pwd)/restic-backup.sh" mini "$@" || rc=1
+fi
 echo "backup run $STAMP done (rc=$rc); dir=$BACKUP_DIR"
 exit $rc

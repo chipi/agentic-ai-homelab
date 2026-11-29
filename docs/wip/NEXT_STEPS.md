@@ -66,8 +66,9 @@ kernel (btrfs with zstd compression + fs-verity), not the stored data. Not prove
   2. system update (`sudo pacman -Syu`: kernel, containerd, docker, btrfs-progs), read what moved;
   3. the GPU-memory change below (it needs a restart anyway);
   4. reboot.
-- [ ] **After the reboot:** robotics-lab retries its `docker commit rl-hostsetup-proof rl-hostsetup-proof:setup`
-      once, with the kernel log watched. check: `journalctl -k --since "-1 hour" | grep -c "FILE CORRUPTED"` = 0.
+- [ ] **After the reboot:** watch the kernel log for a while. check: `journalctl -k --since "-1 hour" | grep -c
+      "FILE CORRUPTED"` = 0. (The planned retry of robotics-lab's `docker commit rl-hostsetup-proof` is moot: the
+      operator chose to delete that container, removed 2026-11-28.)
 - [ ] **If it comes back:** stop btrfs compressing new containerd writes
       (`sudo btrfs property set /var/lib/containerd compression none`; affects new files only; undo with `zstd`).
       Untested; it fits the pattern. Then a newer kernel, or an upstream report (similar: Red Hat bug 2399898).
@@ -251,17 +252,10 @@ adopts a piece, delete homelab's copy in the same change (dashboards share uids)
 
 ## X3 (operator picks the window; layout codified 2026-10-16)
 
-- [ ] **Self-hosted Actions runners, next repos** ([ADR-0015](../adr/ADR-0015-x3-github-actions-runners.md)).
-      Done 2026-11-25: closelistening-studio's Tests run on `x3-closelistening-studio-1` (#20 merged;
-      main 3f942746a green, run 45712960038); runners for player and common registered and online,
-      each on its own rootless engine; a fresh container per job. **Open, in this order:**
-      1. Done 2026-11-26 00:20: the fresh container per job is proven (Studio #22 run 45721319358, main
-         run 45722744424: e2e passed after another job on the same runner).
-      2. After the 2026-11-26 morning deploy (operator, 2026-11-25): common's `runs-on` PR (one job),
-         then player (six jobs: register `closelistening-player-2` and `-3`, its session changes
-         `runs-on`), then closelistening-integration.
-      3. Later: true ephemeral runners (a token that may register runners), an image prune per engine,
-         runner metrics and an alert; move everything to the CI mini PC when it arrives.
+- [x] **Self-hosted Actions runners, next repos** ([ADR-0015](../adr/ADR-0015-x3-github-actions-runners.md)).
+      Done by 2026-11-28: studio, common, player, integration and infra run on 16 X3 runners, with metrics,
+      alerts and the Hub's CI tab ([RFC-0011](../rfc/RFC-0011-ci-runner-fleet.md), phase A done 2026-11-29).
+      Still open there: ephemeral registration (RFC-0011 open question 5) and the CI box (phase B).
 
 - [ ] **Storage separation window** — move `/work`, `/var/lib/docker`,
       `/var/lib/containerd` into `@work`, `@docker`, `@containerd`
@@ -299,7 +293,12 @@ adopts a piece, delete homelab's copy in the same change (dashboards share uids)
        - `restic.env`: the repository, the password file, and the sftp command on port 23.
      - Repositories created: x3 `25369932`, mini `93511e8a`, dgx `6ee57114`.
      - **Operator:** copy each `restic.pw` into the password manager; without it a repository cannot be read.
-  3. mini: `.env` files first, then the nightly dumps via restic. GitHub Releases keep running until 14 green nights.
+  3. **Done 2026-11-29 (operator's go):** mini: `.env` files and the nightly dumps via restic
+     (`infra/backup/restic-backup.sh`, called by `dump-observability-dbs.sh` after the GitHub copy; first snapshot
+     `0fdf1081`, 18 files, 485 MiB; `owner.env` restored byte-identical). Alert `homelab-backup-stale` (30 h, per
+     host). GitHub Releases keep running until 14 green nights (from 2026-11-30 04:30 local).
+     - restic 0.20 ignores `RESTIC_SFTP_COMMAND` in the environment ("Host key verification failed"): the script
+       passes it as `-o sftp.command`. The X3's and DGX's `restic.env` need the same when their steps start.
   4. X3: robotics-lab after its cut-over, from its keep table: `sqlite3 .backup` of `mission-control.sqlite`;
      `state/mission-control`, `state/deploy/*.json` + `state/deploy/robotics-lab/`, `data`, `data-archive`.
      Leave out the Observatory index and its backups, `deploy/trees`. Plus the runbook's `.env` files.

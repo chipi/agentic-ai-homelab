@@ -858,6 +858,34 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: gt, params: [108000] } }]
 
+      # ADR-0014's watch: each host's restic run (infra/backup/restic-backup.sh) pushes
+      # homelab_backup_last_success_timestamp{host} after a good snapshot. One alert per host at 30 h (a missed
+      # night plus slack). No data is OK: a host without the series has not been moved to restic yet (the mini
+      # from 2026-11-29; the X3 and the DGX follow); homelab-backup-offsite-stale stays until the mini's GitHub
+      # copy is retired.
+      - uid: homelab-backup-stale
+        title: "Homelab restic backup has not succeeded for 30h"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        labels: { severity: warning, kind: infra, service: restic-backup, environment: operations }
+        annotations:
+          summary: "{{ $labels.host }}'s restic backup to the Storage Box has not succeeded for {{ printf `%.0f` $values.q.Value }} h. On the mini: /tmp/com.homelab.db-backup.log, lines starting RESTIC. The repository: ~/.config/homelab-backup/restic.env on that host (ADR-0014)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: '(time() - max by (host) (last_over_time(homelab_backup_last_success_timestamp{service="restic-backup"}[30d]))) / 3600'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [30] } }]
+
       # --- Mac mini CPU temperature (warning >85°C, critical >95°C) ---------------
       # The mini runs 24/7; healthy idle ~60°C, thermal-throttles ~100°C. 85 = warn
       # headroom; 95 = imminent throttle. Source: mini_cpu_temp_celsius (osx-cpu-temp
