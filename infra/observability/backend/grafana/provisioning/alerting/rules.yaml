@@ -1102,6 +1102,31 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: gt, params: [20] } }]
+      # The X3 runners' version behind GitHub's releases for 45 days. Registered with --disableupdate, they must
+      # move within 63 days of a newer version or GitHub stops giving them jobs (RFC-0011 open question 4); the
+      # collector (ci-job.js runnerVersion) counts from the first release newer than the Dockerfile's pin.
+      - uid: gh-runner-version-behind
+        title: "X3 runner version behind GitHub's releases"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        labels: { severity: warning, kind: ci, machine: x3 }
+        annotations:
+          summary: "The X3 runners pin actions-runner {{ $labels.pinned }}; a newer version came out {{ printf `%.0f` $values.q.Value }} days ago (newest {{ $labels.latest }}). GitHub stops giving jobs to a runner 63 days after a newer version. Bump FROM in infra/x3/ci-runner/Dockerfile and install it (sync.sh rebuilds, no sudo)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 21600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'max by (pinned, latest) (last_over_time(gh_runner_pinned_behind_days[6h]))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [45] } }]
 
       # --- The X3 runners' slice and disk (infra/x3/x3-host.sh parts 5 and 6, RFC-0011 items 19-21) ---
       # The 12-core cap: throttled in over a quarter of the CFS periods for 15 minutes. An idle slice has no

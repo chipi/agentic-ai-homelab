@@ -436,11 +436,25 @@ live. The X3-side files are in [`infra/x3/ci-runner/`](https://github.com/chipi/
 2. **Where the collector runs.** The mini, next to the Hub, is proposed. The alternative is the X3, which
    would miss an X3 outage in the collector's own view.
 3. **GitHub's platform fee.** ADR-0015 says GitHub announced a per-minute fee for self-hosted runners on
-   private repos and then postponed it. Its status has not been checked. If it applies, "minutes saved"
-   shrinks and the saving needs recomputing before phases B and C.
+   private repos and then postponed it. If it applies, "minutes saved" shrinks and the saving needs
+   recomputing before phases B and C.
+   - **Checked 2026-11-29: no fee.**
+     - GitHub's billing page for Actions lists self-hosted runners among usage that "remains free".
+     - The 2025-12-16 changelog had announced $0.002 a minute from 2026-03-01. Its update reads: "We're
+       postponing the announced billing change for self-hosted GitHub Actions to take time to re-evaluate
+       our approach." No new date is given.
+     - Check again if GitHub announces one.
 4. **Runner image updates.** Who bumps the base image (`ghcr.io/actions/actions-runner`, pinned at 2.338.2) and
    how: the image tag is in `ci-runner@.service` and changes by hand with sudo today. A runner version GitHub
    retires stops taking jobs.
+   - **Partly answered 2026-11-29.**
+     - The pin is the Dockerfile's `FROM`. `sync.sh` installs a change and rebuilds without sudo (item 26).
+     - GitHub's rule: a runner registered with `--disableupdate` must move within 63 days of a newer version
+       being available, or GitHub stops assigning it jobs.
+     - The collector reads GitHub's releases hourly and pushes `gh_runner_pinned_behind_days`: the days since
+       the first release newer than the pin, 0 while the pin is the newest.
+     - `gh-runner-version-behind` fires after 45 days, so 18 days remain to bump it.
+     - Still open: who bumps it. It is a one-line change for whichever session sees the alert.
 5. **Ephemeral registration.** Registration is kept in a volume, so a runner is not ephemeral in GitHub's
    sense (ADR-0015). Ephemeral needs a token that may register runners, which is a stronger secret than
    phase A's read-only one.

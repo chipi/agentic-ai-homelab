@@ -31,6 +31,13 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
       && all(at('2026-11-29T03:15:00Z')).machines[0].runners.every(r => r.state === 'warn' && r.githubNight) && all(at('2026-11-29T03:15:00Z')).machines[0].githubNight
       && all(at('2026-11-29T07:00:00Z')).machines[0].runners.every(r => r.state === 'bad') && one(at('2026-11-29T03:15:00Z')).machines[0].runners[0].state === 'bad');
   }
+  {
+    const J = require('./ci-job.js'), t = Date.parse('2026-12-31T00:00:00Z') / 1000;
+    const rel = [{ tag_name: 'v2.340.0', published_at: '2026-12-20T00:00:00Z' }, { tag_name: 'v2.339.0', published_at: '2026-11-15T00:00:00Z' }, { tag_name: 'v2.338.2', published_at: '2026-10-26T00:00:00Z' }, { tag_name: 'v2.341.0-rc', published_at: '2026-12-30T00:00:00Z', prerelease: true }];
+    const [n, behind, l] = J.runnerVersionGauge('2.338.2', rel, t), [, cur, l2] = J.runnerVersionGauge('2.340.0', rel, t);
+    check('runner version: days since the first release newer than the pin, the newest named; 0 when current; prereleases ignored',
+      n === 'gh_runner_pinned_behind_days' && behind === 46 && l.pinned === '2.338.2' && l.latest === '2.340.0' && cur === 0 && l2.latest === '2.340.0' && J.runnerVersionGauge('2.339.0', rel, t)[1] === 11 && J.runnerVersionGauge('2.338.10', rel, t)[1] === 46);
+  }
   check('runner: online ok; offline under 15 min amber, 15 min or more red, unknown since red', CI.runnerState({ status: 'online' }, NOW) === 'ok'
     && CI.runnerState({ status: 'offline', offlineSince: NOW - 600 }, NOW) === 'warn' && CI.runnerState({ status: 'offline', offlineSince: NOW - 900 }, NOW) === 'bad' && CI.runnerState({ status: 'offline' }, NOW) === 'bad');
   check('repo: no failure ok; one amber; half of 3 or more red; 2 of 2 only amber', CI.repoState({ failed: 0, finished: 9 }) === 'ok' && CI.repoState({ failed: 1, finished: 9 }) === 'warn'

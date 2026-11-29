@@ -383,6 +383,28 @@ function fixtureLog(dir) {
   };
 }
 
+// The runner version the X3 image pins (infra/x3/ci-runner/Dockerfile) against GitHub's releases. Runners registered
+// with --disableupdate must move within 63 days of a newer version, or GitHub stops giving them jobs (docs.github.com,
+// autoscaling with self-hosted runners; RFC-0011 open question 4). The days count from the first release newer than
+// the pin; 0 while the pin is the newest. Read hourly: the releases change a few times a month.
+const DOCKERFILE = path.join(__dirname, '../x3/ci-runner/Dockerfile');
+const RUNNER_RELEASES_EVERY_S = 3600;
+const semver = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
+const newer = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+function runnerVersionGauge(pinned, releases, now) {
+  const rel = (releases || []).filter(r => !r.draft && !r.prerelease && r.tag_name && r.published_at);
+  const ahead = rel.filter(r => newer(r.tag_name, pinned)).sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at));
+  const latest = rel.slice().sort((a, b) => newer(a.tag_name, b.tag_name) ? -1 : newer(b.tag_name, a.tag_name) ? 1 : 0)[0];
+  const days = ahead.length ? Math.floor((now - Date.parse(ahead[0].published_at) / 1000) / 86400) : 0;
+  return ['gh_runner_pinned_behind_days', days, { pinned: String(pinned).replace(/^v/, ''), latest: latest ? latest.tag_name.replace(/^v/, '') : '' }];
+}
+async function runnerVersion(api, state, now) {
+  const pinned = (fs.readFileSync(DOCKERFILE, 'utf8').match(/^FROM\s+\S*actions-runner:(\S+)/m) || [])[1];
+  if (!pinned) throw new Error('no actions-runner tag in ' + DOCKERFILE);
+  if (!state.releases || now - state.releases.t >= RUNNER_RELEASES_EVERY_S) state.releases = { t: now, list: (await api('/repos/actions/runner/releases?per_page=30')).map(r => ({ tag_name: r.tag_name, published_at: r.published_at, draft: r.draft, prerelease: r.prerelease })) };
+  return runnerVersionGauge(pinned, state.releases.list, now);
+}
+
 function githubApi(token) {
   return p => S.getJson('https://api.github.com' + p, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'homelab-hub' } });
 }
@@ -422,6 +444,7 @@ async function main() {
   r.state.logged = lg.logged;
   r.doc.logs = { kept: lg.kept, fetched: lg.fetched, jobsMax: LOG_JOBS, tail: LOG_TAIL, errors: lg.errors };
   S.writeAtomic(OUT, JSON.stringify(r.doc, null, 1));
+  if (!E.HUB_CI_FIXTURES) { try { r.gauges.push(await runnerVersion(api, r.state, now)); } catch (e) { r.errors.push('runner releases: ' + e.message); } }
   S.writeAtomic(STATE, JSON.stringify(r.state));
   let pushed = 'pushed ' + r.gauges.length + ' gauges';
   try {
@@ -437,4 +460,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error('ci-job failed: ' + (e && e.message || e)); process.exit(2); });
-module.exports = { collect, fixtureApi, fixtureLog, machineOf, emptyState, computeStats, computeSteps, periodWindows, PERIODS, trimLog, syncLogs, pruneTree, runFile, logFile, LOG_TAIL, LOG_JOBS, GH_RATE_USD_PER_MIN };
+module.exports = { collect, runnerVersionGauge, fixtureApi, fixtureLog, machineOf, emptyState, computeStats, computeSteps, periodWindows, PERIODS, trimLog, syncLogs, pruneTree, runFile, logFile, LOG_TAIL, LOG_JOBS, GH_RATE_USD_PER_MIN };
