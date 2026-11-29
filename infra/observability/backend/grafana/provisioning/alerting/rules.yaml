@@ -1006,6 +1006,43 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: lt, params: [1] } }]
 
+      # --- per-fleet daily spend (2026-11-29) --------------------------------------
+      # Source: flotilla_spend_day_usd{routine="<fleet>/<name>"} (flotillad, per routine,
+      # the day's spend so far; its day rolls over about 23:15Z, not at LiteLLM's 00:00Z
+      # budget reset). A fleet is the routine's prefix (triage, bugfix, ops, seo, ...), one
+      # alert instance per fleet. Why this and not LiteLLM: the mini gateway's spend is not in
+      # VictoriaMetrics (litellm_key_spend_usd and litellm_model_* are the VPS's `prod` box
+      # only), and the OpenRouter key series cannot split fleets (they share bugfleet-key).
+      # Threshold USD 1.5 a fleet-day: measured 2026-11-15..29, the one fleet that spends is
+      # triage, daily peak 1.07 (11-21; the other days 0.03-0.53); every other fleet peaked
+      # under 0.01 (bugfix is stopped). The fleet-triage key is capped at USD 2 a day
+      # (agent-access.md) and each bugfix key at USD 1, so 1.5 sits above the busiest real
+      # day and still fires before the 2 cap blocks the fleet. Nothing crossed 1.5 in the
+      # 14 days, so the first firing is news, not noise. Lower it if a fleet's cap drops.
+      # noDataState OK: pushed metric, and a fleet with no spend has no series.
+      - uid: billing-fleet-day-high
+        title: "Fleet daily spend high (over USD 1.5 today)"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        labels: { severity: warning, kind: billing }
+        annotations:
+          summary: "Fleet '{{ $labels.fleet }}' has spent USD {{ printf `%.2f` $values.q.Value }} today (threshold 1.5; its LiteLLM key caps at USD 1-2 a day). Look for a loop or a retry storm: flotilla ledger for the routine, Langfuse traces for the key."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 7200, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'sum by (fleet) (label_replace(max by (routine) (last_over_time(flotilla_spend_day_usd{routine!=""}[1h])), "fleet", "$1", "routine", "([^/]+)/.*"))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [1.5] } }]
+
       # --- hub jobs (RFC-0008): the morning briefing and the status file ----------
       # Each job records its last success in VictoriaMetrics (infra/homelab-home). The briefing
       # runs at 07:00; 24.5 h without a success means this morning's did not arrive (fires ~07:30).

@@ -204,8 +204,13 @@ gateway (`proj-podcast-dev`, the DGX model).
       and C (container labels and one relabel per box; phase C 30 days later); #99 §2's
       post-deploy checks; a `run_id` tag on errors raised outside a span; write
       `docs/recipes/observability-correlation.md`.
-- [ ] **Missing spend alerts:** a per-fleet daily-spend alert and a dead-call alert. The
-      fleetd `budget_day_usd` cap and the monthly OpenRouter alert exist.
+- [ ] **Dead-call alert** (the per-fleet daily-spend alert, `billing-fleet-day-high`, was added 2026-11-29).
+      No metric can show a call that cost money and returned nothing: VictoriaMetrics has no
+      LiteLLM failed-request or output-token series (`litellm_model_requests` / `litellm_model_usd`
+      are the VPS `prod` box only and count successes), and the mini gateway's spend is not pushed
+      at all. Needs a collector that reads the mini LiteLLM's spend log (the hub's Spend tab already
+      reads it) and pushes, per key_alias, failed requests and zero-completion-token calls with
+      spend over 5 minutes.
 - [ ] **GlitchTip's stale `dgx-prod` environment row** (cosmetic). Checked 2026-11-17: `prod` is not
       stale (8 projects, newest issue last seen that day); `dgx-prod` is one row with 0 issues. The API
       lists 44 rows, per-project duplicates of 11 names. How to hide or remove it is not checked. check: `GET /api/0/organizations/homelab/issues/?environment=dgx-prod`.
