@@ -13,6 +13,7 @@ alone is never auto-loaded, so that pointer is what makes any of this discoverab
 | `session-orphan-report.sh` | SessionStart | Reports (never kills) long-running CPU-heavy processes in the project family (↓ documented in full). |
 | `secrets-guard.sh`       | PreToolUse  | Blocks writes/commits that would leak secrets. |
 | `subagent-model-guard.sh` | PreToolUse | No subagent on Opus; fable for the advisor only (operator, 2026-11-19). Denies on `Agent`/`Task`: a fork (it always runs on the main model, Opus), a call that names no `model` (it would run on the fallback: `CLAUDE_CODE_SUBAGENT_MODEL`, else the main model), and a model naming `opus` or `fable` (any case, full ids, `opusplan`) unless `subagent_type` is `advisor`. On `Workflow` it reads the script (inline, `scriptPath`, or a saved workflow by `name`) and denies an `opus`/`fable` model literal or a fork; a model name built at runtime is not seen. `SUBAGENT_MODEL_GUARD=off` passes everything; it is the operator's only, agents never set it unless the operator explicitly says so (AGENTS.md). Fail-open on its own errors. Also a per-session ledger (`${XDG_CACHE_HOME:-~/.cache}/subagent-model-guard/<session_id>`, written only for allowed launches): one `advisor` launch per 60 minutes (operator, 2026-11-26: one advisor at a time; the hook cannot see an advisor end, so one an hour; a worker or auditor runs on sonnet), and an `Agent`/`Task` launch is denied once 4 agents of any type ran in the last 10 minutes (state the count and cost to the operator and ask first). `Workflow` calls are not counted. No `session_id`: counted in one shared bucket (six advisors passed without one before). An unwritable ledger: allowed. Tests: `bash subagent-model-guard.test.sh` (69; `SUBAGENT_GUARD_LEDGER_DIR`/`SUBAGENT_GUARD_NOW` are for the tests only). |
+| `prod-docker-guard.sh` | PreToolUse | Mini only (Darwin with `devengine` installed; exits 0 on the X3 and the laptop). Denies, never asks (B5, operator 2026-11-29), a Bash/`ctx_shell` command that reaches the mini's production Docker engine: a `docker`/`docker compose`/`docker-compose` command that names no engine (reads too), or any command naming `/var/run/docker.sock` (`-v`, `curl --unix-socket`, `DOCKER_HOST=unix://...`) other than a text reader such as grep or git. An engine is named by `--context`/`-c`, `-H`/`--host`, a `DOCKER_CONTEXT=`/`DOCKER_HOST=` prefix or an earlier `export`. `--context default` is allowed: it is the deliberate production form. `PROD_DOCKER_GUARD=off` is the operator's. Fail-open. Tests: `bash prod-docker-guard.test.sh` (114; `PROD_DOCKER_GUARD_HOST=mini\|other` is for the tests only). Limits: ↓ 2026-11-29. |
 | `lean-ctx-rewrite-gate.sh` | PreToolUse | Bash: lean-ctx's `hook rewrite`, except a command that names git inside an agent worktree (`*/.claude/worktrees/*`), which runs unwrapped so Claude Code's worktree isolation can verify it (↓ 2026-11-24). Tests: `bash lean-ctx-rewrite-gate.test.sh` (11). |
 | `lean-ctx-*`             | Pre/Post    | lean-ctx tool redirect/rewrite shims. |
 
@@ -25,6 +26,7 @@ alone is never auto-loaded, so that pointer is what makes any of this discoverab
 | Event | Matcher | Hook | Timeout |
 |---|---|---|---|
 | `PreToolUse` | `Bash\|bash` | `$HOME/.claude/hooks/secrets-guard.sh` | default (600 s) |
+| `PreToolUse` | `Bash\|bash\|mcp__lean-ctx__ctx_shell\|mcp__lean-ctx__shell\|mcp__lean-ctx__ctx_execute` | `$HOME/.claude/hooks/prod-docker-guard.sh` | 10 s |
 | `PreToolUse` | `Agent\|Task\|Workflow` | `$HOME/.claude/hooks/subagent-model-guard.sh` | 5 s |
 | `SessionStart` | `.*` | `$HOME/.claude/hooks/session-orphan-report.sh` | 20 s |
 | `SessionEnd` | `.*` | `$HOME/.claude/hooks/session-reap.sh` | 30 s |
@@ -466,6 +468,28 @@ the command set to `"docker --context dev"`, or `export DOCKER_CONTEXT=dev`. Any
 ask on every engine. The same change closed a gap: the prune and `volume rm` patterns missed a flag between
 `docker` and the subcommand (`docker -H tcp://x volume rm data`, `docker --context default system prune` were
 allowed). Tests: 141 of 141 on the X3 and on the mini's bash 3.2.
+
+## 2026-11-29: prod-docker-guard.sh refuses the mini's production engine (B5)
+
+Operator-approved: a deny on one path. On the mini only, a docker command that names no engine is refused
+(`docker ps`, `docker compose up`, `sudo docker logs`, `FOO=1 docker run`, `docker ps | grep x`, the
+command inside `bash -c` or `$(...)`), and so is any command that names `/var/run/docker.sock`, unless its
+program only reads text (grep, rg, cat, git, echo, sed, ...). The reason names the fix: `--context dev` for
+development (`devengine start` first), `--context default` for a deliberate production command.
+
+Still allowed: any named engine, `--context default` included (the recipe's explicit form; ops sessions and
+deploy scripts need production reads), `docker context ...`, `--version`, `help`, `login`, `compose
+config|version`, and `ssh host docker ...` (another host). `command-ask-guard.sh` keeps its own deny of
+state-changing unnamed docker (on every host) and its asks for prunes; both can deny the same command.
+
+Not covered: `D="docker --context dev"; $D ps` and any command assembled at runtime (not seen either way); a
+script file that runs docker; `docker context use dev` in an earlier command (does not count); a lone
+`DOCKER_CONTEXT=dev;` without `export`. Heredoc bodies, comments and quoted strings with a space are not read
+unless the command hands them to `bash -c`, `eval`, `su` or `lean-ctx -c`.
+
+Install on the mini: pull the repo there and run `bash workstation/install.sh` (it links the script into
+`~/.claude/hooks/` and merges the settings entry), then restart Claude Code. Check: in a session on the mini,
+`docker ps` is denied and `docker --context dev ps` runs.
 
 ## 2026-11-24: git in an isolated agent worktree (lean-ctx-rewrite-gate.sh)
 

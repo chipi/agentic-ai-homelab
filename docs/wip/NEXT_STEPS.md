@@ -36,8 +36,10 @@ Small:
 
 Agent hooks (operator's call after the 2026-11-23 guard reversal):
 
-- [ ] **B5**: refuse agent `docker` commands that reach the mini's production engine socket. A deny on one
-      path, not a prompt. `agent-instructions-refactor-plan.md`, section B.
+- [x] **B5** (2026-11-29, on the branch; not yet installed on the mini): `workstation/claude/hooks/prod-docker-guard.sh`
+      denies, on the mini only, a docker command that names no engine and any use of `/var/run/docker.sock`;
+      `--context default` stays allowed. Left: pull + `bash workstation/install.sh` on the mini, restart Claude Code.
+      `agent-instructions-refactor-plan.md`, section B.
 - [ ] **B6**: a Stop hook checking final messages for hedge words and a missing first-word answer.
       Recommendation: skip, or report-only, so it never blocks.
 
