@@ -286,6 +286,58 @@ const check = (name, cond, detail) => {
     check('gen.sh: the run page and log fetches, the hash routes, the select handler and the tab hook', /fetch\('\/ci-runs\/'/.test(src) && /fetch\('\/ci-logs\/'/.test(src) && /if\(t==='ci'\)\{ciPaint\(\);ciRoute\(\);\}/.test(src) && /div\.card\.ci\{/.test(src) && /pre\.ci-log\{[^}]*overflow:auto/.test(src) && /@media\(max-width:640px\)\{[^]*div\.card\.ci\{flex:0 0 calc\(50% - 4px\)/.test(src));
   }
 
+  // prod service cards: the Database card (postgres-exporter), the Background jobs freshness and the
+  // in-place restarts, run against stub VM answers
+  {
+    console.log('scenario: prod service cards (database, jobs, restarts)');
+    const mS = src.match(/const DGXMODE=[\s\S]*?\nasync function services\(\)\{[\s\S]*?\n\}\n/);
+    check('gen.sh: services() and its Postgres/jobs helpers found', !!mS);
+    const run = async (o) => {
+      const prodBlock = mS[0].match(/ prod:\[([\s\S]*?)\n mini:/)[1];
+      const prodCtrs = [...prodBlock.matchAll(/\['[^']*','[^']*',\[([^\]]*)\]/g)].flatMap(x => x[1].match(/'[^']+'/g) || []).map(s => s.slice(1, -1));
+      const r = (v, metric) => [{ metric: metric || {}, value: [0, String(v)] }];
+      const qStub = async (e) => {
+        if (/container_uptime_seconds\{box="prod"\}/.test(e)) return prodCtrs.map(n => ({ metric: { name: n, state: 'running' }, value: [0, '86400'] }));
+        if (/pg_up/.test(e)) return o.pgUp == null ? [] : r(o.pgUp);
+        if (/numbackends/.test(e)) return r(o.conn == null ? 18 : o.conn);
+        if (/max_connections/.test(e)) return r(100);
+        if (/blks_hit/.test(e)) return r(1);
+        if (/pg_database_size_bytes/.test(e)) return r(2e7);
+        if (/max_tx_duration/.test(e)) return r(0);
+        if (/deadlocks/.test(e)) return r(0);
+        if (/podcast_pipeline_last_success_age_seconds/.test(e)) return [{ metric: { command_type: 'full_incremental_pipeline' }, value: [0, String(o.pipe || 13600)] }, { metric: { command_type: 'corpus_enrichment' }, value: [0, '12500'] }];
+        if (/podcast_digest_last_success_age_seconds/.test(e)) return [{ metric: { cadence: 'recommendations' }, value: [0, String(o.rec || 2405012)] }, { metric: { cadence: 'daily_recap' }, value: [0, '131941'] }];
+        if (/prod_oom_kill\{instance="prod-podcast"\}\[7d\]/.test(e)) return o.oom ? r(o.oom, { container: 'player-api-1' }) : [];
+        if (/changes_prometheus\(container_start_time_seconds\{instance="prod-podcast",name!=""\}\[7d\]/.test(e)) return o.r7 ? r(o.r7, { name: 'player-api-1' }) : [];
+        if (/changes_prometheus\(container_start_time_seconds\{instance="prod-podcast",name!=""\}\[24h\]/.test(e)) return o.r1 ? r(o.r1, { name: 'player-api-1' }) : [];
+        return [];
+      };
+      const el = { innerHTML: '' };
+      const doc = { getElementById: id => id === 'svc_prod' ? el : null };
+      const f = new Function('q', 'document', 'uptime', 'fmtUp', 'G', 'DGXDASH', 'X3DASH', mS[0] + '\nreturn services;');
+      await f(qStub, doc, { c: {} }, s => Math.round(s / 3600) + 'h', 'https://g', 'https://g', 'https://g')();
+      const card = title => (el.innerHTML.split('<a class=card').find(c => c.includes('</span>' + title + '</h3>')) || '');
+      return { card, lamp: title => ((card(title).match(/class="dot ([a-z]+)"/) || [])[1]) };
+    };
+    let v = await run({ pgUp: 1 });
+    check('database card: green with connections, cache hit, size, longest tx and deadlocks', v.lamp('Database') === 'up' && /conn 18 \/ 100 &middot; cache hit 1h 100\.00%/.test(v.card('Database')) && /size 20 MB &middot; longest tx 0m &middot; deadlocks 24h 0/.test(v.card('Database')), v.card('Database'));
+    check('background jobs card: pipeline and digest ages, quiet daily_recap is not amber', v.lamp('Background jobs') === 'up' && /pipeline ok 3\.8h ago &middot; enrichment 3\.5h ago/.test(v.card('Background jobs')) && /digests ok: daily recap 36\.7h, recommendations 27\.8d/.test(v.card('Background jobs')), v.card('Background jobs'));
+    v = await run({ pgUp: 0 });
+    check('database card: red when pg_up is 0', v.lamp('Database') === 'down' && /pg_up 0/.test(v.card('Database')));
+    v = await run({ pgUp: 1, conn: 85 });
+    check('database card: amber over 80% of max_connections', v.lamp('Database') === 'mid' && /connections over 80%/.test(v.card('Database')));
+    v = await run({ pgUp: 1, rec: 40 * 86400, pipe: 30 * 3600 });
+    check('background jobs card: amber when the nightly is over 26 h old', v.lamp('Background jobs') === 'mid' && /pipeline last ok 30\.0h ago/.test(v.card('Background jobs')), v.card('Background jobs'));
+    v = await run({ pgUp: 1, rec: 41 * 86400 });
+    check('background jobs card: amber when the monthly recommendations digest is over 40 days old (its alert\'s threshold)', v.lamp('Background jobs') === 'mid' && /recommendations digest last sent 41\.0d ago/.test(v.card('Background jobs')), v.card('Background jobs'));
+    v = await run({ pgUp: 1, r7: 2, r1: 1 });
+    check('restarts: counted on the card over 7 days, amber after one in 24 h', v.lamp('Player app') === 'mid' && /restarts 7d 2/.test(v.card('Player app')) && /restarted in 24h/.test(v.card('Player app')), v.card('Player app'));
+    v = await run({ pgUp: 1, oom: 3 });
+    check('OOM kills: the classifier\'s named kills on the card, amber for the week', v.lamp('Player app') === 'mid' && /OOM kills 7d 3/.test(v.card('Player app')) && /OOM kill this week/.test(v.card('Player app')), v.card('Player app'));
+    v = await run({ pgUp: 1, r7: 2 });
+    check('restarts: older than 24 h only counted, the lamp stays green', v.lamp('Player app') === 'up' && /restarts 7d 2/.test(v.card('Player app')), v.card('Player app'));
+  }
+
   if (failures) { console.log('TEST_PAGE FAIL (' + failures + ')'); process.exit(1); }
   console.log('TEST_PAGE PASS');
 })();

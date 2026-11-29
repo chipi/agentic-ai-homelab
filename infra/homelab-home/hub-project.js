@@ -63,15 +63,17 @@
     if (v == null || !isFinite(v)) return '&mdash;';
     if (unit === 's') return v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(v < 10 ? 2 : 1) + ' s';
     if (unit === 'h') return v.toFixed(1) + ' h';
+    if (unit === 'ms') return v.toFixed(v < 10 ? 2 : 0) + ' ms';
+    if (unit === 'B') return v >= 1e9 ? (v / 1e9).toFixed(2) + ' GB' : v >= 1e6 ? (v / 1e6).toFixed(1) + ' MB' : Math.round(v / 1e3) + ' kB';
     if (unit === '%') return (v * 100).toFixed(v < 0.001 || v > 0.999 ? 2 : 1) + '%';
     return v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(1) + 'k' : String(Math.round(v * 10) / 10);
   }
   function delta(cur, cmp, unit, up) {
     if (cur == null || cmp == null) return { text: 'no comparison', cls: 'flat' };
-    const d = cur - cmp, eps = unit === 's' ? 0.005 : unit === '%' ? 0.0005 : unit === 'h' ? 0.05 : 0.5;
+    const d = cur - cmp, eps = unit === 's' ? 0.005 : unit === '%' ? 0.0005 : unit === 'h' ? 0.05 : unit === 'B' ? 1e5 : unit === 'ms' ? 0.005 : 0.5;
     if (Math.abs(d) < eps) return { text: '= ' + fmt(cmp, unit), cls: 'flat' };
     const better = up === false ? d < 0 : d > 0;
-    const mag = unit === 's' || unit === 'h' || unit === '%' ? fmt(Math.abs(d), unit) : fmt(Math.abs(d));
+    const mag = unit === 's' || unit === 'h' || unit === '%' || unit === 'B' || unit === 'ms' ? fmt(Math.abs(d), unit) : fmt(Math.abs(d));
     return { text: (d > 0 ? '&#9650; ' : '&#9660; ') + mag + ' vs ' + fmt(cmp, unit), cls: better ? 'good' : 'bad' };
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -310,6 +312,7 @@
       expr: 'avg(avg_over_time(probe_duration_seconds{job="site-probe",run_id="",host=~"' + hostRe(hosts) + '"}[$W]))' }];
 
   const CL = 'instance="prod-podcast"';
+  const PG = CL + ',job="postgres",datname="closelistening"';
   // Background calls the apps make on their own (health checks, the outbox poll, auth and version
   // polls, internal MCP checks): left out of "App requests".
   const BG = 'handler!~"/internal/.*|/api/health|/metrics|/api/app/auth/status|/api/app/version"';
@@ -378,6 +381,27 @@
               expr: 'sum(increase(http_request_duration_highr_seconds_count{' + CL + '}[$W])) - sum(increase(http_request_duration_highr_seconds_bucket{' + CL + ',le="10.0"}[$W]))' },
             { id: 'err', label: '5xx share', unit: '%', up: false, kind: 'ratio', panel: ['podcast-performance', 10],
               num: '(sum(increase(http_requests_total{' + CL + ',status=~"5.."}[$W])) or vector(0))', den: 'sum(increase(http_requests_total{' + CL + '}[$W]))' }] },
+        { title: 'Database', link: G + '/d/podcast-postgres',
+          note: 'The prod Postgres (the closelistening database), from postgres-exporter. Statement counts and times come from pg_stat_statements, which keeps the top 100 statements: they are a floor, not every call.',
+          metrics: [
+            { id: 'db_tx', label: 'Transactions', chart: true,
+              expr: 'sum(increase(pg_stat_database_xact_commit{' + PG + '}[$W])) + sum(increase(pg_stat_database_xact_rollback{' + PG + '}[$W]))' },
+            { id: 'db_rb', label: 'Rollback share', unit: '%', up: false, kind: 'ratio', help: 'Rolled-back transactions of all transactions (an app error or a cancelled request ends in a rollback)',
+              num: '(sum(increase(pg_stat_database_xact_rollback{' + PG + '}[$W])) or vector(0))',
+              den: 'sum(increase(pg_stat_database_xact_commit{' + PG + '}[$W])) + sum(increase(pg_stat_database_xact_rollback{' + PG + '}[$W]))' },
+            { id: 'db_hit', label: 'Cache hit ratio', unit: '%', kind: 'ratio', help: 'Blocks found in shared buffers of all blocks read; under ~99% the database is reading from disk',
+              num: 'sum(increase(pg_stat_database_blks_hit{' + PG + '}[$W]))',
+              den: 'sum(increase(pg_stat_database_blks_hit{' + PG + '}[$W])) + sum(increase(pg_stat_database_blks_read{' + PG + '}[$W]))' },
+            { id: 'db_calls', label: 'Statements run', chart: true, expr: 'sum(increase(pg_stat_statements_calls_total{' + PG + '}[$W]))' },
+            { id: 'db_mean', label: 'Mean statement time', unit: 'ms', up: false, chart: true, kind: 'ratio', help: 'Time in the statements pg_stat_statements keeps, per call',
+              num: '1000 * sum(increase(pg_stat_statements_seconds_total{' + PG + '}[$W]))', den: 'sum(increase(pg_stat_statements_calls_total{' + PG + '}[$W]))' },
+            { id: 'db_conn', label: 'Peak connections', up: false, chart: true, help: 'Most backends connected at once (sampled every minute); max_connections is on the Hosts tab card',
+              expr: 'max_over_time(sum(pg_stat_database_numbackends{' + PG + '})[$W:1m])' },
+            { id: 'db_dl', label: 'Deadlocks', up: false, expr: 'sum(increase(pg_stat_database_deadlocks{' + PG + '}[$W])) or vector(0)' },
+            { id: 'db_tmp', label: 'Temp files', up: false, help: 'Queries that spilled to disk (work_mem too small for them)',
+              expr: 'sum(increase(pg_stat_database_temp_files{' + PG + '}[$W])) or vector(0)' },
+            { id: 'db_size', label: 'Database size', unit: 'B', up: false, chart: true, help: 'The largest size seen in the period',
+              expr: 'max(max_over_time(pg_database_size_bytes{' + PG + '}[$W]))' }] },
         { title: 'Edge and uptime', link: G + '/d/prod-uptime', note: 'From outside: Cloudflare for closelistening.app and its subdomains, and the uptime probes from the mini.',
           metrics: edge(['closelistening.app', 'mcp.closelistening.app', 'obs.closelistening.app', 'operator.closelistening.app']) },
         { title: 'Jobs', daily: true, link: G + '/d/podcast-jobs',

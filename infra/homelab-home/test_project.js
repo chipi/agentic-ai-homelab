@@ -78,6 +78,21 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     assert.strictEqual(P.delta(2, null).text, 'no comparison');
     assert.strictEqual(P.fmt(0.039, 's'), '39 ms');
     assert.strictEqual(P.fmt(0, '%'), '0.00%');
+    assert.strictEqual(P.fmt(0.366, 'ms'), '0.37 ms', 'a statement time keeps two decimals under 10 ms');
+    assert.strictEqual(P.fmt(19895999, 'B'), '19.9 MB');
+    assert.strictEqual(P.fmt(2.5e9, 'B'), '2.50 GB');
+    assert.strictEqual(P.delta(0.40, 0.36, 'ms', false).cls, 'bad', 'a slower statement is bad');
+    assert.ok(P.delta(21e6, 20e6, 'B', false).text.includes('1.0 MB vs 20.0 MB'));
+  });
+
+  await t('database band: the prod Postgres, every query on closelistening at prod-podcast', () => {
+    const b = P.APPS.cl.bands.find(x => x.title === 'Database');
+    assert.ok(b, 'Close Listening has a Database band');
+    assert.deepStrictEqual(b.metrics.map(m => m.id), ['db_tx', 'db_rb', 'db_hit', 'db_calls', 'db_mean', 'db_conn', 'db_dl', 'db_tmp', 'db_size']);
+    for (const m of b.metrics) for (const e of [m.expr, m.num, m.den].filter(Boolean)) {
+      assert.ok(e.includes('$W'), m.id + ': windowed');
+      assert.ok(/instance="prod-podcast",job="postgres",datname="closelistening"/.test(e), m.id + ': prod closelistening only');
+    }
   });
 
   await t('resolve: only the app\'s Umami sites, only real uuids; operator ids only for an app that identifies users', () => {

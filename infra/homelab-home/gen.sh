@@ -470,6 +470,10 @@ cat <<MID2
   <details class=sect><summary class=sectitle>Containers</summary>
   <table class=ctbl><tbody id=pctr></tbody></table>
   </details>
+  <details class=sect><summary class=sectitle>Database statements (24h)</summary>
+  <table class=ctbl><thead><tr><th>Role</th><th>Statement</th><th>Calls</th><th>Total</th><th>Mean</th></tr></thead><tbody id=pgtop></tbody></table>
+  <p class=sec>The prod Postgres's slowest statements by total time, from pg_stat_statements. The exporter sends a query id, never the statement text (<code>include_query</code> is off in chipi/infra's postgres compose), so a row names the role and the id: find the text with <code>select query from pg_stat_statements where queryid = &hellip;</code>.</p>
+  </details>
   <div class=dock><a href="$DASH_PCON" style=color:inherit;text-decoration:none><span id=pdocker>&hellip;</span></a></div>
   <details class=sect><summary class=sectitle>Services</summary>
   <table><thead><tr><th>Service</th><th>Board</th><th>Role</th></tr></thead><tbody>
@@ -638,7 +642,12 @@ async function prod(){
   const L=x=>x?(+x[1]).toFixed(2):'&mdash;';
   const l1=await g1('node_load1'+P),l5=await g1('node_load5'+P),l15=await g1('node_load15'+P);
   const up=await g1('node_time_seconds'+P+'-node_boot_time_seconds'+P);
-  const pr=document.getElementById('prodrow');if(pr)pr.innerHTML='Load <b>'+L(l1)+' / '+L(l5)+' / '+L(l15)+'</b> &middot; Up <b>'+(up?fmtUp(up[1]):'&mdash;')+'</b>';
+  // every OOM kill on the box, from the kernel's counter (cadvisor's per-cgroup oom events miss most of
+  // them: 2 against the classifier's 347 for 2026-10-25..11-08); named per container on the cards
+  const oomH=await g1('sum(increase(node_vmstat_oom_kill{instance="prod-podcast"}[7d]))'),oN=oomH?Math.round(+oomH[1]):null;
+  const pr=document.getElementById('prodrow');if(pr)pr.innerHTML='Load <b>'+L(l1)+' / '+L(l5)+' / '+L(l15)+'</b> &middot; Up <b>'+(up?fmtUp(up[1]):'&mdash;')+'</b>'
+    +' &middot; OOM kills 7d <b'+(oN?' style=color:#f85149':'')+'>'+(oN==null?'&mdash;':oN)+'</b>';
+  pgTop();
   const pr1=await g1('count(container_uptime_seconds{box="prod",state="running"})'),pt1=await g1('count(container_uptime_seconds{box="prod"})');
   const pd=document.getElementById('pdocker');if(pd)pd.innerHTML='<b>'+(pr1?pr1[1]:'0')+'/'+(pt1?pt1[1]:'&mdash;')+'</b> running';
   ctable('pctr','prod');
@@ -882,7 +891,8 @@ const SVCS={
   ['Close Listening','Operator',['operator-api-1','operator-viewer-1'],[]],
   ['Close Listening','Control plane',['compose-api-1','compose-viewer-1'],[]],
   ['Close Listening','Learning app',['player-learning-app-1'],[]],
-  ['Close Listening','Background jobs',['player-board-summarizer-1','player-digest-scheduler-1'],[]],
+  ['Close Listening','Background jobs',['player-board-summarizer-1','player-digest-scheduler-1'],[],'JOBS'],
+  ['Close Listening','Database',['postgres-postgres-1','postgres-exporter-1'],[],'PG'],
   ['Orrery','Web',['orrery-web'],['www.orrerylearn.com']],
   ['Orrery','Lab API',['orrery-lab-api'],['lab-api.orrerylearn.com']],
   ['Orrery','MCP',['orrery-mcp'],['mcp.orrerylearn.com']],
@@ -920,6 +930,34 @@ const SVCS={
   ['Assistant eval UIs','Grafana MCP',['assistant-eval-mcp-grafana'],[]],
   ['X3 collectors','Alloy (research)',[],[],'alloy-research']]};
 const SVCLAMP={},SVCCTR={};
+function fmtAge(s){s=+s;return s<3600?Math.round(s/60)+'m':(s<48*3600?(s/3600).toFixed(1)+'h':(s/86400).toFixed(1)+'d');}
+const PGS='instance="prod-podcast",job="postgres"',PGD=PGS+',datname="closelistening"';
+async function pgTop(){
+  const el=document.getElementById('pgtop');if(!el)return;
+  const S=await q('topk(5, sum by (queryid, user) (increase(pg_stat_statements_seconds_total{'+PGD+'}[24h])))');
+  const C={};(await q('sum by (queryid, user) (increase(pg_stat_statements_calls_total{'+PGD+'}[24h]))')).forEach(r=>C[r.metric.queryid+'|'+r.metric.user]=+r.value[1]);
+  if(!S.length){el.innerHTML='<tr><td class=muted colspan=5>no data</td></tr>';return;}
+  el.innerHTML=S.sort((a,b)=>b.value[1]-a.value[1]).map(r=>{const t=+r.value[1],n=C[r.metric.queryid+'|'+r.metric.user]||0;
+    return '<tr><td>'+r.metric.user+'</td><td><code>'+r.metric.queryid+'</code></td><td class=u>'+Math.round(n)+'</td><td class=u>'+t.toFixed(1)+' s</td><td class=u>'+(n?(t/n*1000).toFixed(2)+' ms':'&mdash;')+'</td></tr>';}).join('');
+}
+async function pg1(e){const r=(await q(e))[0];return r?+r.value[1]:null;}
+// The prod Postgres now (postgres-exporter): the Database card's lines and lamp.
+async function pgState(){
+  const [up,conn,max,hit,size,tx,dl]=await Promise.all([pg1('max(last_over_time(pg_up{'+PGS+'}[3m]))'),
+    pg1('sum(pg_stat_database_numbackends{'+PGS+'})'),pg1('max(pg_settings_max_connections{'+PGS+'})'),
+    pg1('sum(increase(pg_stat_database_blks_hit{'+PGD+'}[1h])) / (sum(increase(pg_stat_database_blks_hit{'+PGD+'}[1h])) + sum(increase(pg_stat_database_blks_read{'+PGD+'}[1h])))'),
+    pg1('max(pg_database_size_bytes{'+PGD+'})'),pg1('max(pg_stat_activity_max_tx_duration{'+PGS+'})'),
+    pg1('sum(increase(pg_stat_database_deadlocks{'+PGS+'}[24h]))')]);
+  return {up,conn,max,hit,size,tx,dl};
+}
+// Time since each nightly command and each digest cadence last succeeded (the three APIs report the
+// same ages; the youngest is kept).
+async function jobState(){
+  const pipe={},dig={};
+  (await q('min by (command_type) (last_over_time(podcast_pipeline_last_success_age_seconds{instance="prod-podcast"}[10m]))')).forEach(r=>pipe[r.metric.command_type]=+r.value[1]);
+  (await q('min by (cadence) (last_over_time(podcast_digest_last_success_age_seconds{instance="prod-podcast"}[10m]))')).forEach(r=>dig[r.metric.cadence]=+r.value[1]);
+  return {pipe,dig};
+}
 async function services(){
   const byName=async(qq,key='name')=>{const m={};(await q(qq)).forEach(r=>m[r.metric[key]]=r);return m;};
   const val=r=>r?+r.value[1]:null;
@@ -943,6 +981,14 @@ async function services(){
     const mem=x3?{}:inst?await byName('max by (name) (container_memory_working_set_bytes{instance="'+inst+'",name!=""})'):await byName('mini_container_mem_bytes');
     const lim=x3?{}:inst?await byName('max by (name) (container_spec_memory_limit_bytes{instance="'+inst+'",name!=""})'):{};
     const cpu=x3?{}:inst?await byName('sum by (name) (rate(container_cpu_usage_seconds_total{instance="'+inst+'",name!=""}[5m]))*100'):await byName('sum by (name) (rate(mini_container_cpu_seconds_total[5m]))*100');
+    // In-place restarts (same container id, new start time): changes_prometheus, because VM's changes()
+    // counts a series' first sample, so every deploy (a new id) would read as a restart.
+    const rst=inst?await byName('sum by (name) (changes_prometheus(container_start_time_seconds{instance="'+inst+'",name!=""}[7d]))'):{};
+    const rst1=inst?await byName('sum by (name) (changes_prometheus(container_start_time_seconds{instance="'+inst+'",name!=""}[24h]))'):{};
+    // prod: the kills prod-oom-classify named from the kernel log (the prod-oom-* alerts' source); the DGX: cadvisor's
+    const oom=box==='prod'?await byName('sum by (container) (count_over_time(prod_oom_kill{instance="prod-podcast"}[7d]))','container')
+      :(inst?await byName('sum by (name) (increase_pure(container_oom_events_total{instance="'+inst+'",name!=""}[7d]))'):{});
+    const pg=box==='prod'?await pgState():null,jobs=box==='prod'?await jobState():null;
     const groups={};
     for(const g of new Set(SVCS[box].map(x=>x[0])))if(!SVCCTR[g]||SVCCTR[g].box===box)SVCCTR[g]={run:0,tot:0,box};
     for(const [g,name,ctrs,hosts,check,modes] of SVCS[box]){
@@ -967,10 +1013,35 @@ async function services(){
           const c=ctrs.reduce((a,c)=>a+(val(cpu[c])||0),0);
           if(m)lines.push('mem '+gb(m)+(l?' / '+gb(l):'')+' &middot; cpu '+c.toFixed(0)+'%');
           if(l&&m/l>0.9&&lamp==='up'){lamp='mid';why.push('memory over 90% of limit');}
+          const r7=ctrs.reduce((a,c)=>a+(val(rst[c])||0),0),r1=ctrs.reduce((a,c)=>a+(val(rst1[c])||0),0),o7=ctrs.reduce((a,c)=>a+(val(oom[c])||0),0);
+          if(r7||o7)lines.push([r7?'restarts 7d '+r7:'',o7?'OOM kills 7d '+o7:''].filter(Boolean).join(' &middot; '));
+          if(o7&&lamp==='up'){lamp='mid';why.push('OOM kill this week');}
+          else if(r1&&lamp==='up'){lamp='mid';why.push('restarted in 24h');}
           const upS=rows.filter(Boolean).map(r=>val(r)).filter(x=>x!=null);
           if(upS.length&&running)lines.push('up '+fmtUp(Math.min(...upS)));
         }
-        if(check){const ok=box==='dgx'?up(check):(box==='x3'?(xsu[check]?val(xsu[check])===1:null):(msu[check]?val(msu[check])===1:null));
+        if(check==='PG'&&pg){
+          lines.push('conn '+(pg.conn==null?'?':pg.conn)+' / '+(pg.max==null?'?':pg.max)+' &middot; cache hit 1h '+(pg.hit==null?'&mdash;':(pg.hit*100).toFixed(pg.hit>0.999?2:1)+'%'));
+          lines.push('size '+gb(pg.size)+' &middot; longest tx '+(pg.tx==null?'&mdash;':fmtAge(pg.tx))+' &middot; deadlocks 24h '+(pg.dl==null?'&mdash;':Math.round(pg.dl)));
+          if(pg.up===0){lamp='down';why.push('pg_up 0: exporter cannot reach Postgres');}
+          else if(pg.up==null&&lamp==='up'){lamp='mid';why.push('no exporter data');}
+          else if(lamp==='up'){
+            if(pg.conn!=null&&pg.max&&pg.conn/pg.max>0.8){lamp='mid';why.push('connections over 80% of max');}
+            else if(pg.dl>0){lamp='mid';why.push('deadlock in 24h');}
+            else if(pg.tx>300){lamp='mid';why.push('a transaction open '+fmtAge(pg.tx));}}
+        }else if(check==='JOBS'&&jobs){
+          const p=jobs.pipe.full_incremental_pipeline,e=jobs.pipe.corpus_enrichment;
+          lines.push('pipeline ok '+(p==null?'&mdash;':fmtAge(p)+' ago')+' &middot; enrichment '+(e==null?'&mdash;':fmtAge(e)+' ago'));
+          const dg=Object.entries(jobs.dig).sort((a,b)=>a[1]-b[1]);
+          if(dg.length)lines.push('digests ok: '+dg.map(([c,s])=>hx(c.replace(/_/g,' '))+' '+fmtAge(s)).join(', '));
+          // last_success = the last hourly tick that sent at least one digest, so a quiet stretch is not a
+          // failure (prod session, 2026-11-29): daily_recap only sends when a user finished an episode that
+          // day and new_episodes only when there are some (no lamp); recommendations is monthly on the 1st,
+          // weekly at the user's day and hour. The nightly runs every day from 00:00Z.
+          const late={recommendations:40*86400,weekly:8*86400};  // the thresholds of delivery-cadence-recommendations-stale and the weekly rule (rules.yaml)
+          if(p!=null&&p>26*3600&&lamp==='up'){lamp='mid';why.push('pipeline last ok '+fmtAge(p)+' ago');}
+          for(const [c,lim] of Object.entries(late))if(jobs.dig[c]>lim&&lamp==='up'){lamp='mid';why.push(c+' digest last sent '+fmtAge(jobs.dig[c])+' ago');}
+        }else if(check){const ok=box==='dgx'?up(check):(box==='x3'?(xsu[check]?val(xsu[check])===1:null):(msu[check]?val(msu[check])===1:null));
           if(box==='x3'&&!ctrs.length&&ok===null)lamp='stale';
           if(ok===false&&!off){lamp='down';why.push('health check failed');}}
         if(hosts.length){

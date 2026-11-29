@@ -11,6 +11,20 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   `.env` files (`observability/backend`, `glitchtip`, `langfuse`, `umami`) at
   generation time; **contains no secrets itself**. Run it to refresh the static
   shell (the live numbers are fetched client-side).
+  - The Hosts tab's prod service cards add a Database card and freshness on Background jobs.
+    - **Database:** connections against max_connections, cache hit over 1 h, size, the longest
+      open transaction and deadlocks in 24 h. Red on `pg_up` 0. Amber over 80% of max_connections,
+      on a deadlock or on a transaction open over 5 min.
+    - **Background jobs:** when the nightly and each digest cadence last succeeded. Amber when the
+      nightly is over 26 h, recommendations over 40 d or weekly over 8 d (the same thresholds as
+      the alerts).
+    - **Every card:** in-place restarts over 7 days (`changes_prometheus` on cadvisor's start
+      time; a deploy is a new container and is not counted) and OOM kills over 7 days (on prod,
+      `prod_oom_kill` from prod-oom-classify). Amber after a restart in 24 h or an OOM kill in
+      the week.
+    - **Prod summary row:** the box's OOM kills over 7 days (`node_vmstat_oom_kill`).
+    - **"Database statements (24h)":** the top 5 statements by total time, by role and query id.
+      The exporter sends no statement text.
 - `docker-compose.yml` — `nginx:alpine` serving `www/`, bound to the **tailnet
   IP** (`100.87.33.61:8888`), joined to `backend_default` so it can proxy VM.
 - `default.conf` — nginx, no auth of its own (tailnet-only since 2026-10-24) + a `/vm/`
@@ -41,6 +55,9 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   - usage (Umami, through Grafana's `umami-pg`);
   - delivery (the app's own request metrics in VictoriaMetrics; Close Listening splits app
     requests from its background calls);
+  - database (Close Listening: the prod Postgres from postgres-exporter: transactions, rollback
+    share, cache hit ratio, statements and their mean time from `pg_stat_statements`, peak
+    connections, deadlocks, temp files, size);
   - edge and uptime (Cloudflare's 1 h request counts per host, the mini's probes);
   - jobs (Close Listening: nightly run time from the run container's lifetime in cadvisor,
     episodes and enricher failures from VictoriaLogs through the read-only `/vl/select/` proxy).
