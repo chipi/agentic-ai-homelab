@@ -180,13 +180,17 @@
 
   // One band: its window, its card ranges ([start, now) and the same stretch of each comparison
   // window) and chart spans, fetched, then reduced to card values and aligned chart series.
+  // A band's card ranges: [start, now) and the same stretch of each comparison window.
+  function bandRanges(b, period, compare, nowS) {
+    if (b.daily && period === 'today') { period = '7d'; if (compare === 'week') compare = 'prev'; }
+    const w = windowFor(period, nowS, b.daily), sh = shifts(period, compare, w), upto = Math.min(nowS, w.end);
+    return { period, compare, w, sh, upto, ranges: [[w.start, upto]].concat(sh.map(s => [w.start - s, upto - s])) };
+  }
   async function band(src, app, b, period, compare, audience) {
     // a daily band (jobs) reads Today as the last 7 nights: one night is not a trend
-    if (b.daily && period === 'today') { period = '7d'; if (compare === 'week') compare = 'prev'; }
-    const nowS = src.now(), w = windowFor(period, nowS, b.daily);
-    const sh = shifts(period, compare, w);
-    const upto = Math.min(nowS, w.end);
-    const ranges = [[w.start, upto]].concat(sh.map(s => [w.start - s, upto - s]));
+    const nowS = src.now(), br = bandRanges(b, period, compare, nowS);
+    period = br.period; compare = br.compare;
+    const w = br.w, sh = br.sh, ranges = br.ranges;
     const spans = [[w.start, w.end]].concat(sh.map(s => [w.start - s, w.end - s]));
     const lo = Math.min(...spans.map(s => s[0]));
     let data = {};
@@ -250,9 +254,37 @@
     const d = delta(r.value, r.cmpValue, r.m.unit, r.m.up);
     if (r.cmpValue != null) d.text += ' <span class=muted>(' + esc(compareLabel(r.period, r.compare)) + ')</span>';
     return '<a class="card pcard" href="' + esc(linkFor(r.m, app, r.period, link)) + '" title="' + esc(r.m.help || '') + '"><h3>' + esc(r.m.label) + '</h3>'
-      + '<div class=cv>' + fmt(r.value, r.m.unit) + sparkline(r.cur) + '</div>'
+      + '<div class=cv>' + (r.m.cap ? capped(r.value, r.m.cap, r.m.unit) : fmt(r.value, r.m.unit)) + sparkline(r.cur) + '</div>'
       + '<div class="pdelta ' + d.cls + '">' + d.text + '</div></a>';
   }
+  // A band's table: { title, note, cols, rows(src, br) -> { rows: [[cell html]], foot } }, read over the
+  // band's own window (br from bandRanges); cells come back escaped by the table's rows function.
+  function tableHtml(t, res) {
+    const body = res && res.rows && res.rows.length ? res.rows.map(r => '<tr>' + r.map((c, i) => '<td' + (i ? ' class=u' : '') + '>' + c + '</td>').join('') + '</tr>').join('')
+      : '<tr><td class=muted colspan=' + t.cols.length + '>no data in the period</td></tr>';
+    return '<h3 class=ptab>' + esc(t.title) + '</h3>' + (t.note ? '<p class=sec style="margin:-4px 0 6px">' + esc(t.note) + '</p>' : '')
+      + '<table class="ctbl ptbl"><thead><tr>' + t.cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table>'
+      + (res && res.foot ? '<p class=sec style="margin:4px 0 12px">' + res.foot + '</p>' : '');
+  }
+  // A value with a ceiling: a histogram's p95 above its last measured bucket is "over" that bucket, not a number.
+  const capped = (v, cap, unit) => v == null || !isFinite(v) ? (v === Infinity && cap ? '&gt; ' + fmt(cap, unit) : '&mdash;') : cap && v >= cap ? '&gt; ' + fmt(cap, unit) : fmt(v, unit);
+  const win = (a, b) => Math.max(60, Math.round(b - a)) + 's';
+  const vecMap = (rs, key) => { const o = {}; (rs || []).forEach(r => { o[key(r.metric)] = +r.value[1]; }); return o; };
+  // the mean of a per-key value over the comparison ranges (the "Average" compare has several)
+  async function cmpMap(src, br, expr, key) {
+    const ms = [];
+    for (const [a, b] of br.ranges.slice(1)) ms.push(vecMap(await src.vmVec(expr.split('$W').join(win(a, b)), b), key));
+    const out = {};
+    for (const m of ms) for (const [k, v] of Object.entries(m)) if (isFinite(v)) (out[k] = out[k] || []).push(v);
+    for (const k of Object.keys(out)) out[k] = mean(out[k]);
+    return out;
+  }
+  const vsCell = (v, c, unit, cap) => {
+    if (v == null || c == null || !isFinite(v) || !isFinite(c)) return '&mdash;';
+    const d = delta(v, c, unit, false);
+    return '<span class="pdelta ' + d.cls + '">' + (cap && c >= cap ? capped(c, cap, unit) : fmt(c, unit)) + '</span>';
+  };
+
   function chartHtml(r, link, app) {
     const c = compareLabel(r.period, r.compare);
     return '<a class="card pchartcard" href="' + esc(linkFor(r.m, app, r.period, link)) + '"><h3>' + esc(r.m.label) + (r.w.step === HOUR ? ' per hour' : ' per day') + '</h3>'
@@ -273,10 +305,13 @@
     el.innerHTML = head + app.bands.map((b, i) => '<div class=pband id="pb_' + app.id + '_' + i + '"><h2>' + esc(b.title) + '</h2><p class=muted>loading&hellip;</p></div>').join('');
     await Promise.all(app.bands.map(async (b, i) => {
       const rs = await band(src, app, b, period, compare, audience);
+      const br = bandRanges(b, period, compare, src.now());
+      const tabs = [];
+      for (const t of b.tables || []) { let res = null; try { res = await t.rows(src, br); } catch (e) { res = null; } tabs.push(tableHtml(t, res)); }
       const box = el.querySelector ? el.querySelector('#pb_' + app.id + '_' + i) : null;
       const html = '<h2>' + esc(b.title) + (b.link ? ' <a href="' + esc(b.link) + '">&rarr;</a>' : '') + '</h2>' + (b.note ? '<p class=sec style="margin:-4px 0 8px">' + esc(b.note) + '</p>' : '')
         + '<div class=charts>' + rs.map(r => cardHtml(r, b.link, app)).join('') + '</div>'
-        + '<div class=pcharts>' + rs.filter(r => r.m.chart).map(r => chartHtml(r, b.link, app)).join('') + '</div>';
+        + '<div class=pcharts>' + rs.filter(r => r.m.chart).map(r => chartHtml(r, b.link, app)).join('') + '</div>' + tabs.join('');
       if (box) box.innerHTML = html; else el.innerHTML += html;
     }));
   }
@@ -340,6 +375,90 @@
     for (const [a, b] of spans) (await q(a, Math.min(b, src.now()), true)).forEach(r => { if (r.p !== '' && !isNaN(+r.p)) pts.push([Date.parse(r._time) / 1000, +r.p / 1000]); });
     return { ranges: rangesV, points: pts };
   };
+  // ---- performance tables -------------------------------------------------------------------
+  const API_SVC = { 'player-api': 'player', 'operator-public-api': 'operator', 'podcast-api': 'podcast' };
+  const svcName = s => API_SVC[s] || s;
+  // The slowest app routes of the period by total time (the per-route histogram, background calls left out),
+  // with each route's p95 against the comparison, and the API deploys in the period (a route's change
+  // across a deploy compares two codebases).
+  const routeRows = async (src, br) => {
+    const [a, b] = br.ranges[0], w = win(a, b), sel = CL + ',' + BG, key = m => m.service + '|' + m.handler;
+    const P95 = 'histogram_quantile(0.95, sum by (service, handler, le) (increase(http_request_duration_seconds_bucket{' + sel + '}[$W])))';
+    const calls = vecMap(await src.vmVec('sum by (service, handler) (increase(http_request_duration_seconds_count{' + sel + '}[' + w + ']))', b), key);
+    const tot = vecMap(await src.vmVec('sum by (service, handler) (increase(http_request_duration_seconds_sum{' + sel + '}[' + w + ']))', b), key);
+    const p95 = vecMap(await src.vmVec(P95.split('$W').join(w), b), key), cmp = await cmpMap(src, br, P95, key);
+    const rows = Object.keys(tot).filter(k => calls[k] >= 1).sort((x, y) => tot[y] - tot[x]).slice(0, 10).map(k => {
+      const [s, h] = k.split('|');
+      return [esc(svcName(s)) + ' <code>' + esc(h) + '</code>', fmt(calls[k]), fmt(tot[k], 's'), fmt(tot[k] / calls[k], 's'), capped(p95[k], 60, 's'), vsCell(p95[k], cmp[k], 's', 60)];
+    });
+    const starts = await src.vmVec('max by (name, id) (max_over_time(container_start_time_seconds{' + CL + ',name=~"(player-api|operator-api|compose-api)-1"}[' + w + ']))', b);
+    const dep = starts.map(r => [r.metric.name.replace(/-1$/, ''), +r.value[1]]).filter(([, t]) => t >= a && t < b).sort((x, y) => x[1] - y[1])
+      .map(([n, t]) => esc(n) + ' ' + new Date(t * 1000).toISOString().slice(5, 16).replace('T', ' ') + 'Z');
+    return { rows, foot: dep.length ? 'API deploys in the period: ' + dep.join(', ') + '. A route\'s change across one compares two builds.' : 'No API deploy in the period.' };
+  };
+  // VictoriaTraces (psycopg spans, the statement's parameterised text: no values are captured)
+  const PSY = 'scope_name:"opentelemetry.instrumentation.psycopg"';
+  const tRange = (a, b) => '_time:[' + Math.floor(a) + ', ' + Math.floor(b) + '] ';
+  const sqlRows = async (src, br) => {
+    const [a, b] = br.ranges[0];
+    // the bare ";" is SQLAlchemy's pool_pre_ping, one per connection checkout (the player session, 2026-11-29):
+    // the most frequent statement by far, so it is a line under the table, not its top rows
+    const r = await src.vt(tRange(a, b) + PSY + ' -"span_attr:db.statement":=";" | stats by ("resource_attr:service.name", "span_attr:db.statement") count() n, sum(duration) d, quantile(0.95, duration) p | sort by (d desc) | limit 10');
+    const ping = (await src.vt(tRange(a, b) + PSY + ' "span_attr:db.statement":=";" | stats count() n, sum(duration) d'))[0];
+    return { foot: ping && +ping.n ? 'Connection checks (the pool\'s pre-ping, a bare ";"): ' + fmt(+ping.n) + ' calls, ' + fmt(+ping.d / 1e9, 's') + ' in all, not in the table.' : '', rows: r.map(x => {
+      const st = String(x['span_attr:db.statement'] || '').replace(/\s+/g, ' ').trim(), n = +x.n, d = +x.d / 1e9;
+      return [esc(svcName(x['resource_attr:service.name'])) + ' <code title="' + esc(st) + '">' + esc(st.length > 110 ? st.slice(0, 110) + '…' : st) + '</code>', fmt(n), fmt(d, 's'), fmt(d / n * 1000, 'ms'), fmt(+x.p / 1e6, 'ms')];
+    }) };
+  };
+  // Each route's time in the period and the part of it spent in SQL: the route's server span joined by
+  // trace id to the sum of its psycopg spans.
+  const dbShareRows = async (src, br) => {
+    const [a, b] = br.ranges[0];
+    const r = await src.vt(tRange(a, b) + 'kind:2 "resource_attr:service.name":in("player-api","operator-public-api","podcast-api") "span_attr:http.route":* | fields trace_id, "resource_attr:service.name", "span_attr:http.route", duration'
+      + ' | join by (trace_id) (' + tRange(a, b) + PSY + ' | stats by (trace_id) sum(duration) db)'
+      + ' | stats by ("resource_attr:service.name", "span_attr:http.route") count() n, sum(duration) t, sum(db) db | sort by (t desc) | limit 10');
+    return { rows: r.map(x => {
+      const n = +x.n, t = +x.t / 1e9, db = (+x.db || 0) / 1e9;
+      return [esc(svcName(x['resource_attr:service.name'])) + ' <code>' + esc(x['span_attr:http.route']) + '</code>', fmt(n), fmt(t, 's'), fmt(t / n, 's'), fmt(db, 's'), t ? fmt(db / t, '%') : '&mdash;'];
+    }) };
+  };
+  const MCPJ = 'job=~"player_mcp|player_obs"';
+  // Per tool: calls, mean and p95 of an MCP server's histogram, the p95 against the comparison.
+  const toolRows = o => async (src, br) => {
+    const [a, b] = br.ranges[0], w = win(a, b), key = m => (o.server ? o.server(m) + '|' : '|') + m.tool;
+    const by = o.server ? 'job, tool' : 'tool';
+    const P95 = 'histogram_quantile(0.95, sum by (' + by + ', le) (increase(' + o.dur + '_bucket{' + o.sel + '}[$W])))';
+    const calls = vecMap(await src.vmVec('sum by (' + by + ') (increase(' + o.calls + '{' + o.sel + '}[' + w + ']))', b), key);
+    const sum = vecMap(await src.vmVec('sum by (' + by + ') (increase(' + o.dur + '_sum{' + o.sel + '}[' + w + ']))', b), key);
+    const cnt = vecMap(await src.vmVec('sum by (' + by + ') (increase(' + o.dur + '_count{' + o.sel + '}[' + w + ']))', b), key);
+    const p95 = vecMap(await src.vmVec(P95.split('$W').join(w), b), key), cmp = await cmpMap(src, br, P95, key);
+    const rows = Object.keys(calls).filter(k => Math.round(calls[k]) >= 1).sort((x, y) => calls[y] - calls[x]).slice(0, 15).map(k => {
+      const [s, t] = k.split('|');
+      return [(s ? esc(s) + ' ' : '') + '<code>' + esc(t) + '</code>', fmt(calls[k]), cnt[k] ? fmt(sum[k] / cnt[k], 's') : '&mdash;', capped(p95[k], o.cap, 's'), vsCell(p95[k], cmp[k], 's', o.cap)];
+    });
+    return { rows };
+  };
+  // Orrery (the orrery session, 2026-11-29): the route label is a fixed list, anything else is "other";
+  // user traffic is /ask, /mcp and the OAuth flow
+  const OR_U = '/ask|/mcp|/authorize|/authorize/consent|/auth/google/callback|/token|/register';
+  const OR_USER = 'job="orrery",route=~"' + OR_U + '"', OR_APP = 'job="orrery",route=~"' + OR_U.replace('/ask|', '') + '"', OR_ASK = 'job="orrery",route="/ask"';
+  const orreryRoutes = async (src, br) => {
+    const [a, b] = br.ranges[0], w = win(a, b), key = m => m.service + '|' + m.route;
+    const P95 = 'histogram_quantile(0.95, sum by (service, route, le) (increase(http_server_request_duration_seconds_bucket{' + OR_USER + '}[$W])))';
+    const n = vecMap(await src.vmVec('sum by (service, route) (increase(http_server_request_duration_seconds_count{' + OR_USER + '}[' + w + ']))', b), key);
+    const s = vecMap(await src.vmVec('sum by (service, route) (increase(http_server_request_duration_seconds_sum{' + OR_USER + '}[' + w + ']))', b), key);
+    const p95 = vecMap(await src.vmVec(P95.split('$W').join(w), b), key), cmp = await cmpMap(src, br, P95, key);
+    return { rows: Object.keys(n).filter(k => Math.round(n[k]) >= 1).sort((x, y) => n[y] - n[x]).map(k => {
+      const [sv, r] = k.split('|');
+      return [esc(sv.replace('orrery-', '')) + ' <code>' + esc(r) + '</code>', fmt(n[k]), fmt(s[k] / n[k], 's'), capped(p95[k], 60, 's'), vsCell(p95[k], cmp[k], 's', 60)];
+    }) };
+  };
+  // A pipeline stage's time, from the api's histograms: one value per feed per run, that feed's average per
+  // episode (read from the run's run.json; the database session, 2026-11-29), so a night is the mean over its
+  // feeds. The source ends at the corpus cut-over (run.json goes; ingestion_runs.summary replaces it).
+  const stage = (id, label, m, chart) => ({ id, label, unit: 's', up: false, kind: 'ratio', chart: !!chart,
+    help: 'Mean over the night\'s feeds of each feed\'s average per episode (one value per feed per run). Empty after the corpus cut-over until the exporter reads ingestion_runs.summary.',
+    num: 'sum(increase(' + m + '_sum{' + CL + '}[$W]))', den: 'sum(increase(' + m + '_count{' + CL + '}[$W]))' });
   const summaryRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:prod-podcast "Multi-feed run summary" | extract "episodes_processed=<n>" | fields _time, n'))
     .map(r => [Date.parse(r._time) / 1000, +r.n || 0]);
   const enrichFailRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:prod-podcast event_type:"enrichment.enricher.completed" -status:ok | fields _time'))
@@ -366,7 +485,7 @@
             ev('searches', 'Searches', is('search_submitted')),
             ev('assistant', 'Assistant tool calls', "event_name like 'mcp\\_tool:%'", { chart: true, help: 'Close Listening MCP tools called from an assistant (mcp_tool:* events)' })] },
         { title: 'Delivery', link: G + '/d/podcast-performance',
-          note: 'The three APIs (player, operator, podcast). App requests leave out the apps\' own background calls (health checks, the outbox and auth polls); the p95 covers every request, background ones included (the per-route histogram stops at 1 s).',
+          note: 'The three APIs (player, operator, podcast). App requests leave out the apps\' own background calls (health checks, the outbox and auth polls); the p95 covers every request, background ones included (the route-less histogram).',
           metrics: [
             { id: 'app_req', label: 'App requests', chart: true, panel: ['podcast-performance', 2], expr: 'sum(increase(http_requests_total{' + CL + ',' + BG + '}[$W]))', help: 'Requests to the APIs, without health checks, the outbox poll and the auth/version polls' },
             { id: 'bg_req', label: 'Background calls', expr: 'sum(increase(http_requests_total{' + CL + ',handler=~"/internal/.*|/api/health|/metrics|/api/app/auth/status|/api/app/version"}[$W]))', help: 'Health checks, the outbox poll, auth and version polls' },
@@ -380,7 +499,9 @@
             { id: 'slow', label: 'Requests over 10 s', up: false, panel: ['podcast-performance', 6],
               expr: 'sum(increase(http_request_duration_highr_seconds_count{' + CL + '}[$W])) - sum(increase(http_request_duration_highr_seconds_bucket{' + CL + ',le="10.0"}[$W]))' },
             { id: 'err', label: '5xx share', unit: '%', up: false, kind: 'ratio', panel: ['podcast-performance', 10],
-              num: '(sum(increase(http_requests_total{' + CL + ',status=~"5.."}[$W])) or vector(0))', den: 'sum(increase(http_requests_total{' + CL + '}[$W]))' }] },
+              num: '(sum(increase(http_requests_total{' + CL + ',status=~"5.."}[$W])) or vector(0))', den: 'sum(increase(http_requests_total{' + CL + '}[$W]))' }],
+          tables: [{ title: 'Slowest routes', cols: ['Route', 'Calls', 'Total', 'Mean', 'p95', 'p95 before'], rows: routeRows,
+            note: 'App routes by total time in the period (background calls left out), from the per-route histogram (buckets to 60 s). "p95 before" is the comparison period\'s, green when it was slower.' }] },
         { title: 'Database', link: G + '/d/podcast-postgres',
           note: 'The prod Postgres (the closelistening database), from postgres-exporter. Statement counts and times come from pg_stat_statements, which keeps the top 100 statements: they are a floor, not every call.',
           metrics: [
@@ -401,7 +522,22 @@
             { id: 'db_tmp', label: 'Temp files', up: false, help: 'Queries that spilled to disk (work_mem too small for them)',
               expr: 'sum(increase(pg_stat_database_temp_files{' + PG + '}[$W])) or vector(0)' },
             { id: 'db_size', label: 'Database size', unit: 'B', up: false, chart: true, help: 'The largest size seen in the period',
-              expr: 'max(max_over_time(pg_database_size_bytes{' + PG + '}[$W]))' }] },
+              expr: 'max(max_over_time(pg_database_size_bytes{' + PG + '}[$W]))' }],
+          tables: [
+            { title: 'Slowest SQL (traces)', cols: ['Statement', 'Calls', 'Total', 'Mean', 'p95'], rows: sqlRows,
+              note: 'From the APIs\' own traces (psycopg spans in VictoriaTraces): the statement\'s parameterised text, never its values. Hover a statement for all of it.' },
+            { title: 'Time in SQL per route (traces)', cols: ['Route', 'Requests', 'Total', 'Mean', 'In SQL', 'SQL share'], rows: dbShareRows,
+              note: 'Each route\'s requests with the SQL they ran (by trace id). A low share means the time goes elsewhere: Python, outbound calls, rendering. Background routes such as /metrics included: they cost the same.' }] },
+        { title: 'Assistant tools (MCP)', link: G + '/d/podcast-player-overview',
+          note: 'Tool calls to the Close Listening MCP (corpus tools) and the Obs MCP (observability tools), from their own histograms (buckets to 10 s).',
+          metrics: [
+            { id: 'mcp_calls', label: 'Tool calls', chart: true, expr: 'sum(increase(mcp_tool_calls_total{' + MCPJ + '}[$W]))' },
+            { id: 'mcp_p95', label: 'Tool p95', unit: 's', up: false, cap: 10, chart: true,
+              expr: 'histogram_quantile(0.95, sum by (le) (increase(mcp_tool_duration_seconds_bucket{' + MCPJ + '}[$W])))' },
+            { id: 'mcp_slow', label: 'Calls over 5 s', up: false,
+              expr: '(sum(increase(mcp_tool_duration_seconds_count{' + MCPJ + '}[$W])) - sum(increase(mcp_tool_duration_seconds_bucket{' + MCPJ + ',le="5.0"}[$W]))) or vector(0)' }],
+          tables: [{ title: 'Tools', cols: ['Tool', 'Calls', 'Mean', 'p95', 'p95 before'], rows: toolRows({ sel: MCPJ, calls: 'mcp_tool_calls_total', dur: 'mcp_tool_duration_seconds', cap: 10, server: m => m.job === 'player_obs' ? 'obs' : 'mcp' }),
+            note: 'Per tool, the most called first. With a few calls a week a p95 is the slowest call or close to it.' }] },
         { title: 'Edge and uptime', link: G + '/d/prod-uptime', note: 'From outside: Cloudflare for closelistening.app and its subdomains, and the uptime probes from the mini.',
           metrics: edge(['closelistening.app', 'mcp.closelistening.app', 'obs.closelistening.app', 'operator.closelistening.app']) },
         { title: 'Jobs', daily: true, link: G + '/d/podcast-jobs',
@@ -411,7 +547,13 @@
             // schedule, and the 00:00-02:00Z rule would pick other containers (0.4 h "nights")
             { id: 'nightly', label: 'Nightly run time', unit: 'h', up: false, kind: 'mean', chart: true, panel: ['podcast-jobs', 4], rows: nightlyRows, since: Date.UTC(2026, 9, 14) / 1000 },
             { id: 'processed', label: 'Episodes processed', chart: true, panel: ['podcast-jobs', 5], rows: summaryRows, retention: 30 * DAY, help: 'episodes_processed of every run summary (nightly and hand runs)' },
-            { id: 'enrich_fail', label: 'Enricher failures', up: false, panel: ['podcast-jobs', 11], rows: enrichFailRows, retention: 30 * DAY, help: 'enricher runs that ended in a status other than ok' }] }] },
+            { id: 'enrich_fail', label: 'Enricher failures', up: false, panel: ['podcast-jobs', 11], rows: enrichFailRows, retention: 30 * DAY, help: 'enricher runs that ended in a status other than ok' },
+            stage('st_tr', 'Transcription per episode', 'podcast_pipeline_run_avg_transcribe_seconds', true),
+            stage('st_sum', 'Summary per episode', 'podcast_pipeline_run_avg_summarize_seconds', true),
+            stage('st_gi', 'Insights (GI) per episode', 'podcast_pipeline_run_avg_gi_seconds'),
+            stage('st_kg', 'Graph (KG) per episode', 'podcast_pipeline_run_avg_kg_seconds'),
+            stage('st_wt', 'Waiting for transcription', 'podcast_pipeline_run_time_transcription_wait_seconds'),
+            stage('st_ws', 'Waiting for summaries', 'podcast_pipeline_run_time_summarization_wait_seconds')] }] },
     orrery: {
       id: 'orrery', name: 'Orrery', umamiDomains: ['orrerylearn.com'],
       bands: [
@@ -421,6 +563,21 @@
             ev('science', 'Science sections read', is('science-section-view')),
             ev('plans', 'Plans run', is('plan-run')),
             ev('tools', 'Assistant tool calls', is('tool-call'), { chart: true })] },
+        { title: 'Delivery',
+          note: 'The lab API and the MCP server, from their own histograms (buckets to 60 s). App requests are the user routes: /mcp and the OAuth flow; /ask (an LLM loop, slow by design) has its own cards. Left out: /health, the discovery and key routes (/.well-known/*, /jwks: mcp reads /jwks from lab-api) and unknown paths ("other"). The static site exports no request metrics. A busy MCP tool is an MCP error, not a 5xx.',
+          metrics: [
+            { id: 'or_req', label: 'App requests', chart: true, expr: 'sum(increase(http_server_requests_total{' + OR_APP + '}[$W])) or vector(0)' },
+            { id: 'or_p95', label: 'App p95', unit: 's', up: false, chart: true, cap: 60,
+              expr: 'histogram_quantile(0.95, sum by (le) (increase(http_server_request_duration_seconds_bucket{' + OR_APP + '}[$W])))' },
+            { id: 'or_ask', label: 'Ask requests', expr: 'sum(increase(http_server_requests_total{' + OR_ASK + '}[$W])) or vector(0)' },
+            { id: 'or_ask_p95', label: 'Ask p95', unit: 's', up: false, cap: 60, help: 'Asks past 60 s land in the last bucket: shown as over 60 s',
+              expr: 'histogram_quantile(0.95, sum by (le) (increase(http_server_request_duration_seconds_bucket{' + OR_ASK + '}[$W])))' },
+            { id: 'or_5xx', label: '5xx share', unit: '%', up: false, kind: 'ratio',
+              num: '(sum(increase(http_server_requests_total{' + OR_USER + ',status=~"5.."}[$W])) or vector(0))', den: 'sum(increase(http_server_requests_total{' + OR_USER + '}[$W]))' },
+            { id: 'or_other', label: 'Unknown paths', up: false, help: 'Requests to a path neither service serves (route "other"): scanners, mostly 404s',
+              expr: 'sum(increase(http_server_requests_total{job="orrery",route="other"}[$W])) or vector(0)' }],
+          tables: [{ title: 'Routes', cols: ['Route', 'Requests', 'Mean', 'p95', 'p95 before'], rows: orreryRoutes,
+            note: 'User routes of both services, the most requested first.' }] },
         { title: 'Edge and uptime', link: G + '/d/prod-uptime', note: 'Cloudflare for orrerylearn.com, the lab API and the MCP host, and the uptime probes.',
           metrics: edge(['orrerylearn.com', 'www.orrerylearn.com', 'lab-api.orrerylearn.com', 'mcp.orrerylearn.com']) }] },
     evals: {
@@ -436,13 +593,21 @@
             { id: 'ierr', label: 'Inspector errors', up: false, panel: ['evals-humancopilot-eu', 27], expr: 'sum(increase(evals_inspector_errors_total[$W])) or vector(0)' },
             { id: 'mcpc', label: 'MCP tool calls', chart: true, expr: 'sum(increase(evals_mcp_calls_total[$W]))' },
             { id: 'merr', label: 'MCP errors', up: false, expr: 'sum(increase(evals_mcp_errors_total[$W])) or vector(0)' },
+            // the eval-harness session (2026-11-29): buckets jump 10 -> 30 s, so past 10 s the p95 is shown as
+            // "over 10 s"; refused calls (rate limit, busy, bad argument) are timed too and pull it down
+            { id: 'mp95', label: 'MCP p95', unit: 's', up: false, cap: 10, help: 'Refused calls (rate limit, busy, a bad argument) are timed too and pull the p95 down; past 10 s the buckets jump to 30 s, so it reads "over 10 s"',
+              expr: 'histogram_quantile(0.95, sum by (le) (increase(evals_mcp_call_seconds_bucket[$W])))' },
+            { id: 'mslow', label: 'MCP calls over 10 s', up: false,
+              expr: '(sum(increase(evals_mcp_call_seconds_count[$W])) - sum(increase(evals_mcp_call_seconds_bucket{le="10.0"}[$W]))) or vector(0)' },
             // /api/compare is most of it, and slow by its nature (2 of 8 under 1 s, 4 of 8 at 10-30 s,
             // 2026-10-31..11-06). The histogram jumps from 10 s to 30 s, so the p95 is an interpolation
             // on few requests; the count over 10 s says the same thing exactly.
             { id: 'islow', label: 'Inspector requests over 10 s', up: false, chart: true, panel: ['evals-humancopilot-eu', 24],
               expr: 'sum(increase(evals_inspector_request_seconds_count{route!~"/api/health|/metrics"}[$W])) - sum(increase(evals_inspector_request_seconds_bucket{route!~"/api/health|/metrics",le="10.0"}[$W]))' },
             { id: 'ip95', label: 'Inspector p95', unit: 's', up: false, panel: ['evals-humancopilot-eu', 24], help: 'Interpolated within the 10-30 s bucket on few requests: read with the count over 10 s',
-              expr: 'histogram_quantile(0.95, sum by (le) (increase(evals_inspector_request_seconds_bucket{route!~"/api/health|/metrics"}[$W])))' }] },
+              expr: 'histogram_quantile(0.95, sum by (le) (increase(evals_inspector_request_seconds_bucket{route!~"/api/health|/metrics"}[$W])))' }],
+          tables: [{ title: 'MCP tools', cols: ['Tool', 'Calls', 'Mean', 'p95', 'p95 before'], rows: toolRows({ sel: 'job="evals-mcp"', calls: 'evals_mcp_calls_total', dur: 'evals_mcp_call_seconds', cap: 10 }),
+            note: 'Per tool, the most called first (no fixed list of slow tools: the statistics reads are slow by design). Refused calls are in the times.' }] },
         { title: 'Edge and uptime', link: G + '/d/prod-uptime', metrics: edge(['evals.humancopilot.eu']) }] },
     web: {
       id: 'web', name: 'Websites', umamiDomains: ['humancopilot.eu', 'markodragoljevic.com', 'airandspacehistory.com', 'devwhateverops.com'],

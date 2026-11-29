@@ -30,7 +30,9 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   IP** (`100.87.33.61:8888`), joined to `backend_default` so it can proxy VM.
 - `default.conf` — nginx, no auth of its own (tailnet-only since 2026-10-24) + a `/vm/`
   reverse-proxy to `victoriametrics:8428` (same-origin, so the page's JS queries
-  VM without CORS).
+  VM without CORS), and read-only `/vl/select/` (VictoriaLogs) and `/vt/select/`
+  (VictoriaTraces) proxies for the Projects tab. A change to this file needs the
+  container restarted: nginx reads it at start.
 
 - `hub-status.js` — the hub's status semantics in one place (RFC-0008): what is green, amber or
   red for sites, boxes, Close Listening health, alerts, Needs you, delivery, credit, spend and
@@ -61,7 +63,23 @@ chart/badge deep-links to the matching Grafana dashboard or service.
     connections, deadlocks, temp files, size);
   - edge and uptime (Cloudflare's 1 h request counts per host, the mini's probes);
   - jobs (Close Listening: nightly run time from the run container's lifetime in cadvisor,
-    episodes and enricher failures from VictoriaLogs through the read-only `/vl/select/` proxy).
+    episodes and enricher failures from VictoriaLogs through the read-only `/vl/select/` proxy;
+    the time per pipeline stage, from the api's histograms, one value per feed per run);
+  - assistant tools (Close Listening: the MCP and Obs MCP tool calls, their p95 and the calls over 5 s).
+
+  Bands can carry tables, read over the band's own period:
+  - Close Listening Delivery: the slowest routes (per-route histogram; p95 against the comparison;
+    the API deploys in the period).
+  - Close Listening Database: the slowest SQL by statement text and each route's time in SQL. Both come
+    from the APIs' psycopg spans in VictoriaTraces (`/vt/select/`), parameterised text with no values.
+    The pool's pre-ping (a bare `;`) is summed under the table.
+  - The MCP tools of Close Listening and Evals, and Orrery's routes.
+
+  Orrery's Delivery band covers its user routes (/mcp and the OAuth flow) with /ask on its own cards;
+  Evals adds MCP p95 and the calls over 10 s. A p95 at or past a histogram's last bucket reads
+  "over" that bucket (60 s for the APIs, 10 s for the MCP servers).
+  The Overview's Projects table has a Speed column: each app's server p95 over 7 days against the
+  7 before (red when 20% slower), and its slowest route with 10 or more calls.
 
   Each card is the period so far (Today, 7 days, 30 days) against the previous period, the same
   day last week or the average of earlier periods, over the same stretch of time. Each chart draws

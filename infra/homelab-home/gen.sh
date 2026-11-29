@@ -103,6 +103,7 @@ table.proj td{vertical-align:middle}table.proj td .s{font-size:12px;color:#8888a
 .pband{margin:0 0 22px}.pdelta{font-size:12px;color:#9a9ac2}.pdelta.good{color:#3fb950}.pdelta.bad{color:#f0883e}.pdelta .muted{font-size:11px}
 a.card.pcard{flex:0 1 180px}
 .pcharts{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}a.card.pchartcard{flex:none;min-width:0}
+h3.ptab{font-size:14px;margin:16px 0 6px;color:#c9c9e8}table.ptbl{width:100%;max-width:100%}table.ptbl td code{white-space:normal;overflow-wrap:anywhere;font-size:12px}table.ptbl td.u{white-space:nowrap}
 svg.pchart{width:100%;height:auto;display:block}.pchart .pcur{fill:none;stroke:#7aa2ff;stroke-width:2;vector-effect:non-scaling-stroke}
 .pchart .pcmp{fill:none;stroke:#8888aa;stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}.pchart .pc{fill:#7aa2ff}
 .pchart .pax{stroke:#26263a}.pchart text{fill:#8888aa;font-size:11px}.pchart .pyl{text-anchor:end}.pchart .pxl{text-anchor:middle}
@@ -223,7 +224,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
      (degraded, not customer-impacting) / 0 red; STALENESS IS A STATE — no run for >26h renders
      grey/stale, because a dead health check must never look healthy. -->
 <h2>Projects</h2>
-<table class="ctbl proj"><thead><tr><th>Project</th><th>Health</th><th>Sites</th><th>Requests 24h</th><th>Visitors 24h</th><th>Edge 5xx 24h</th><th>Edge 4xx 24h</th><th>LLM spend</th><th>LLM tokens</th></tr></thead><tbody id=projrows></tbody></table>
+<table class="ctbl proj"><thead><tr><th>Project</th><th>Health</th><th>Sites</th><th>Requests 24h</th><th>Visitors 24h</th><th>Edge 5xx 24h</th><th>Edge 4xx 24h</th><th>Speed 7d</th><th>LLM spend</th><th>LLM tokens</th></tr></thead><tbody id=projrows></tbody></table>
 <p class=sec id=proj_llm_note></p>
 <details class=sect><summary class=sectitle>Close Listening &middot; health checks</summary>
 <div style="margin:0 0 22px" id=podcast_prod>
@@ -1080,6 +1081,26 @@ const PROJ=[
  {id:'web',name:'Websites',group:'Websites',hosts:['www.humancopilot.eu','www.markodragoljevic.com','airandspacehistory.com','www.devwhateverops.com'],
   edge:'(www\\.)?(humancopilot\\.eu|markodragoljevic\\.com|airandspacehistory\\.com|devwhateverops\\.com)',
   umami:['humancopilot.eu','markodragoljevic.com','airandspacehistory.com','devwhateverops.com'],keys:[]}];
+// The Speed column: each app's server p95 over 7 days against the 7 before, from its own request histogram
+// (the Projects pages' selections: Close Listening without its background calls, Orrery's user routes
+// without /ask, the evals inspector without health and /metrics), and its slowest route with 10+ calls.
+const PERF={
+ cl:{h:'http_request_duration_seconds',sel:'instance="prod-podcast",job="api",handler!~"/internal/.*|/api/health|/metrics|/api/app/auth/status|/api/app/version"',by:'service, handler',name:m=>m.handler,cap:60},
+ orrery:{h:'http_server_request_duration_seconds',sel:'job="orrery",route=~"/mcp|/authorize|/authorize/consent|/auth/google/callback|/token|/register"',by:'service, route',name:m=>m.route,cap:60},
+ evals:{h:'evals_inspector_request_seconds',sel:'route!~"/api/health|/metrics"',by:'route',name:m=>m.route,cap:10}};
+async function perf7d(id){
+  const P=PERF[id];if(!P)return null;
+  const p95=o=>'histogram_quantile(0.95, sum by (le) (increase('+P.h+'_bucket{'+P.sel+'}[7d]'+o+')))';
+  const [cur,prev]=await Promise.all([g1(p95('')),g1(p95(' offset 7d'))]);
+  const w=(await q('topk(1, histogram_quantile(0.95, sum by ('+P.by+', le) (increase('+P.h+'_bucket{'+P.sel+'}[7d]))) and on ('+P.by+') (sum by ('+P.by+') (increase('+P.h+'_count{'+P.sel+'}[7d])) >= 10))'))[0];
+  return {cur:cur?+cur[1]:null,prev:prev?+prev[1]:null,worst:w?{name:P.name(w.metric),v:+w.value[1]}:null,cap:P.cap};
+}
+function perfCell(r){
+  if(!r)return '<span class=s>no request metrics</span>';
+  const f=v=>v==null||!isFinite(v)?'&mdash;':(v>=r.cap?'&gt; '+r.cap+' s':(v<1?Math.round(v*1000)+' ms':v.toFixed(v<10?2:1)+' s'));
+  const d=r.cur!=null&&r.prev!=null&&isFinite(r.cur)&&isFinite(r.prev)?(r.cur>r.prev*1.2?' <span style=color:#f85149>&#9650; vs '+f(r.prev)+'</span>':(r.cur<r.prev/1.2?' <span style=color:#3fb950>&#9660; vs '+f(r.prev)+'</span>':' <span class=s>= '+f(r.prev)+'</span>')):'';
+  return 'p95 '+f(r.cur)+d+(r.worst?'<div class=s>slowest <code>'+String(r.worst.name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</code> '+f(r.worst.v)+'</div>':'');
+}
 // Umami visitors per site (24h distinct sessions, pageviews), through Grafana's umami-pg
 // datasource with the hub's viewer token. Cached 10 minutes: the numbers move slowly.
 function spark(d,lo,hi){if(!d||!d.some(x=>x!=null))return '';const xs=d.filter(x=>x!=null),w=56,h=16;
@@ -1178,6 +1199,7 @@ async function projects(){
       +'<td data-l="Visitors 24h">'+(vv?vv.v24+spark(vv.d)+'<div class=s>'+vv.p24+' views &middot; 7d '+vv.v7+'</div>':'&mdash;')+'</td>'
       +'<td data-l="Edge 5xx 24h">'+(e5?Math.round(+e5[1]):(req?'0':'&mdash;'))+'</td>'
       +'<td data-l="Edge 4xx 24h">'+(e4?Math.round(+e4[1]).toLocaleString():(req?'0':'&mdash;'))+'</td>'
+      +'<td data-l="Speed 7d">'+perfCell(await perf7d(p.id))+'</td>'
       +'<td data-l="LLM spend">'+(spend==null?'<span class=s>no LLM calls</span>':'$'+spend.toFixed(2)+'<div class=s>'+mine.map(x=>x.key+' ('+x.gw+')').join(', ')+'</div>')+'</td>'
       +'<td data-l="LLM tokens">'+(allT?tk(allT)+'<div class=s>'+[orT?tk(orT)+' OpenRouter':'',dT?tk(dT)+' direct':'',loT?tk(loT)+' local':''].filter(Boolean).join(' &middot; ')+'</div>':(p.keys.length||p.vllm||p.ollama?'0':'&mdash;'))+'</td></tr>';
   }
@@ -1780,7 +1802,8 @@ const PJ_SRC={now:()=>Date.now()/1000,
       body:JSON.stringify({queries:[{refId:'A',datasource:{uid:'umami-pg'},rawSql:s,format:'table'}],from:'now-1y',to:'now'})})).json();
     const f=((r.results||{}).A||{}).frames;if(!f||!f[0])return[];const n=f[0].schema.fields.map(x=>x.name),v=f[0].data.values;
     return (v[0]||[]).map((_,i)=>Object.fromEntries(n.map((k,j)=>[k,v[j][i]])));},
-  async vl(q){const t=await(await fetch('/vl/select/logsql/query',{method:'POST',body:new URLSearchParams({query:q})})).text();return t.split('\n').filter(Boolean).map(l=>JSON.parse(l));}};
+  async vl(q){const t=await(await fetch('/vl/select/logsql/query',{method:'POST',body:new URLSearchParams({query:q})})).text();return t.split('\n').filter(Boolean).map(l=>JSON.parse(l));},
+  async vt(q){const t=await(await fetch('/vt/select/logsql/query',{method:'POST',body:new URLSearchParams({query:q})})).text();return t.split('\n').filter(Boolean).map(l=>JSON.parse(l));}};
 // Service levels (hub-slo.js): the status job's slo.json as it is, drawn on the Levels tab, the Overview card
 // and the Projects band; the page computes no number, and numbers older than 15 minutes are grey.
 let SLO_DOC=null;

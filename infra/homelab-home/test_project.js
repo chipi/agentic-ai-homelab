@@ -253,5 +253,72 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     }
   });
 
+  // the performance tables: run each band's tables against a stub that answers by query shape
+  const tableSrc = () => {
+    const seen = { vmVec: [], vt: [] };
+    return { seen, now: () => NOW,
+      async vmAt() { return 1; }, async vmRange() { return []; }, async sql() { return []; }, async vl() { return []; },
+      async vmVec(e, tt) {
+        seen.vmVec.push([e, tt]);
+        const cur = tt === NOW;
+        if (/container_start_time_seconds/.test(e)) return [{ metric: { name: 'player-api-1', id: 'x' }, value: [tt, String(NOW - 2 * DAY)] }, { metric: { name: 'compose-api-1', id: 'y' }, value: [tt, String(NOW - 30 * DAY)] }];
+        const routes = [{ service: 'player-api', handler: '/api/app/slow' }, { service: 'podcast-api', handler: '/api/search' }];
+        const tools = [{ job: 'player_mcp', tool: 'search_corpus' }, { job: 'player_obs', tool: 'obs_metrics' }];
+        const orr = [{ service: 'orrery-mcp', route: '/mcp' }];
+        const set = /route=~/.test(e) ? orr : /tool/.test(e) ? tools : routes;
+        const v = /histogram_quantile/.test(e) ? (cur ? [2.5, 70] : [1.0, 0.2]) : /_sum/.test(e) ? [40, 6] : [20, 3];
+        return set.map((m, i) => ({ metric: m, value: [tt, String(v[i] != null ? v[i] : v[0])] }));
+      },
+      async vt(q) {
+        seen.vt.push(q);
+        if (/:=";" \| stats count\(\)/.test(q)) return [{ n: '1000', d: String(1.5e9) }];
+        if (/join by \(trace_id\)/.test(q)) return [{ 'resource_attr:service.name': 'player-api', 'span_attr:http.route': '/metrics', n: '100', t: String(8e9), db: String(2e9) }];
+        return [{ 'resource_attr:service.name': 'player-api', 'span_attr:db.statement': 'SELECT a\n  FROM <b>', n: '200', d: String(9e9), p: String(55e6) }];
+      } };
+  };
+  const tables = async (appId, bandTitle) => {
+    const b = P.APPS[appId].bands.find(x => x.title === bandTitle), src = tableSrc(), el = { innerHTML: '' };
+    await P.render(el, Object.assign({}, P.APPS[appId], { bands: [b] }), '7d', 'prev', src, 'all');
+    return { html: el.innerHTML, seen: src.seen };
+  };
+
+  await t('slowest routes: by total time, mean, p95 against the comparison, over-60 s capped, deploys in the period', async () => {
+    const { html, seen } = await tables('cl', 'Delivery');
+    assert.ok(/<h3 class=ptab>Slowest routes<\/h3>/.test(html));
+    const rows = html.split('<tbody>').pop().split('<tr>').slice(1);
+    assert.ok(/player <code>\/api\/app\/slow<\/code><\/td><td class=u>20<\/td><td class=u>40\.0 s<\/td><td class=u>2\.00 s<\/td><td class=u>2\.50 s<\/td><td class=u><span class="pdelta bad">1\.00 s/.test(rows[0]), rows[0]);
+    assert.ok(/podcast <code>\/api\/search<\/code>.*&gt; 60\.0 s/.test(rows[1]), 'a p95 past the last bucket reads over 60 s: ' + rows[1]);
+    assert.ok(/API deploys in the period: player-api /.test(html) && !/compose-api 1/.test(html), 'only the deploys inside the window');
+    assert.ok(seen.vmVec.every(([e]) => !/http_request_duration/.test(e) || /handler!~"\/internal/.test(e)), 'background calls left out of every route query');
+  });
+
+  await t('slowest SQL from traces: the pre-ping left out and summed under the table; statements escaped, full text on hover', async () => {
+    const { html, seen } = await tables('cl', 'Database');
+    assert.ok(seen.vt.some(q => /-"span_attr:db\.statement":=";" \| stats by/.test(q)), 'the bare ; is excluded from the top statements');
+    assert.ok(/Connection checks \(the pool's pre-ping, a bare ";"\): 1000 calls, 1\.50 s in all/.test(html), html);
+    assert.ok(/<code title="SELECT a FROM &lt;b&gt;">SELECT a FROM &lt;b&gt;<\/code><\/td><td class=u>200<\/td><td class=u>9\.00 s<\/td><td class=u>45 ms<\/td><td class=u>55 ms/.test(html), 'escaped, whitespace folded');
+    assert.ok(/<code>\/metrics<\/code><\/td><td class=u>100<\/td><td class=u>8\.00 s<\/td><td class=u>80 ms<\/td><td class=u>2\.00 s<\/td><td class=u>25\.0%/.test(html), 'route time and its SQL share');
+    assert.ok(seen.vt.filter(q => /join by/.test(q)).every(q => /service\.name":in\("player-api","operator-public-api","podcast-api"\)/.test(q)), 'only the Close Listening APIs');
+  });
+
+  await t('MCP tools: per server and tool, the p95 capped at the histogram\'s last bucket (10 s)', async () => {
+    const { html } = await tables('cl', 'Assistant tools (MCP)');
+    assert.ok(/mcp <code>search_corpus<\/code>/.test(html) && /obs <code>obs_metrics<\/code>/.test(html), html);
+    assert.ok(/obs <code>obs_metrics<\/code><\/td><td class=u>3<\/td><td class=u>2\.00 s<\/td><td class=u>&gt; 10\.0 s/.test(html), 'over 10 s, not an interpolated number');
+  });
+
+  await t('orrery: app requests leave out /ask, /health, discovery, /jwks and unknown paths; /ask has its own cards', () => {
+    const b = P.APPS.orrery.bands.find(x => x.title === 'Delivery'), m = id => b.metrics.find(x => x.id === id);
+    assert.ok(!/\/ask/.test(m('or_req').expr) && /\/mcp\|/.test(m('or_req').expr), m('or_req').expr);
+    assert.ok(/route="\/ask"/.test(m('or_ask').expr) && m('or_ask_p95').cap === 60);
+    for (const r of ['/health', '/jwks', '.well-known', 'other']) assert.ok(!m('or_req').expr.includes(r), r + ' is not an app request');
+  });
+
+  await t('jobs: the stage times are means of the per-feed averages (sum / count of the night)', () => {
+    const b = P.APPS.cl.bands.find(x => x.title === 'Jobs'), s = b.metrics.find(x => x.id === 'st_tr');
+    assert.strictEqual(s.kind, 'ratio');
+    assert.ok(/podcast_pipeline_run_avg_transcribe_seconds_sum/.test(s.num) && /_count/.test(s.den) && /per feed per run/.test(s.help));
+  });
+
   console.log('PASS', n, 'tests');
 })();

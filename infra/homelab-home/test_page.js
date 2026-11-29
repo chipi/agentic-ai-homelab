@@ -355,6 +355,17 @@ const check = (name, cond, detail) => {
     check('statements table: the exporter\'s share on the last line', /role monitor\): 33\.2 s of 46\.1 s/.test(rows[2]), rows[2]);
   }
 
+  // the Overview's Speed column: p95 against the week before, a capped slowest route
+  {
+    const mP = src.match(/function perfCell\(r\)\{[\s\S]*?\n\}/);
+    check('gen.sh: perfCell() found', !!mP);
+    const perfCell = new Function(mP[0] + '\nreturn perfCell;')();
+    check('speed: slower by more than 20% is red with the week before', /p95 1\.17 s <span style=color:#f85149>&#9650; vs 868 ms<\/span>/.test(perfCell({ cur: 1.168, prev: 0.868, worst: null, cap: 60 })));
+    check('speed: within 20% reads equal', /p95 46 ms <span class=s>= 49 ms<\/span>/.test(perfCell({ cur: 0.046, prev: 0.049, worst: null, cap: 60 })));
+    check('speed: a slowest route past the last bucket reads over the cap, its name escaped', /slowest <code>\/a\/&lt;b&gt;<\/code> &gt; 60 s/.test(perfCell({ cur: 1, prev: null, worst: { name: '/a/<b>', v: 60 }, cap: 60 })));
+    check('speed: no metrics for a static site', /no request metrics/.test(perfCell(null)));
+  }
+
   if (failures) { console.log('TEST_PAGE FAIL (' + failures + ')'); process.exit(1); }
   console.log('TEST_PAGE PASS');
 })();
