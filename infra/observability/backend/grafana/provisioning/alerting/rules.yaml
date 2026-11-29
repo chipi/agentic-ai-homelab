@@ -1349,6 +1349,8 @@ groups:
       # median of three, an hour apart; the 2.5 s floor keeps a 0.3 -> 0.7 s change from paging.
       # Orrery's /explore and /fly render WebGL in software in headless Chromium: compared only with
       # their own history, which this does.
+      # A page needs 6 days of hourly loads (144) before it can fire: the check started 2026-11-29, and
+      # against a baseline a few hours old one slow hour would double it. A page added later waits too.
       - uid: pagespeed-lcp-regressed
         title: "A page's LCP doubled against its week"
         condition: threshold
@@ -1362,7 +1364,7 @@ groups:
             relativeTimeRange: { from: 10800, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: '(quantile_over_time(0.5, pagespeed_lcp_seconds[3h]) / quantile_over_time(0.5, pagespeed_lcp_seconds[7d])) and (quantile_over_time(0.5, pagespeed_lcp_seconds[3h]) > 2.5)'
+              expr: '(quantile_over_time(0.5, pagespeed_lcp_seconds[3h]) / quantile_over_time(0.5, pagespeed_lcp_seconds[7d])) and (quantile_over_time(0.5, pagespeed_lcp_seconds[3h]) > 2.5) and (count_over_time(pagespeed_lcp_seconds[7d]) >= 144)'
               instant: true
               queryType: instant
           - refId: threshold
