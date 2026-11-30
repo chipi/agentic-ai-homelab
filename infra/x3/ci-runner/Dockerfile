@@ -4,6 +4,12 @@
 # (ci-runner@.service); change the tag in IMAGE there whenever this file changes.
 FROM ghcr.io/actions/actions-runner:2.338.2
 USER root
+# archive.ubuntu.com and security.ubuntu.com moved behind Cloudflare (104.20.28.246, 172.66.152.176), and from
+# this LAN every connection to them times out (2026-11-30: the X3 and the mini both, ports 80 and 443) while
+# nl.archive.ubuntu.com answers in 0.08 s. The image and every job's apt-get use the Dutch mirror, which also
+# carries the -security pocket. Back to the default once archive.ubuntu.com answers from here again.
+RUN sed -i -E 's#http://(archive|security)\.ubuntu\.com/#http://nl.archive.ubuntu.com/#g' \
+      /etc/apt/sources.list.d/ubuntu.sources
 RUN apt-get update \
  && apt-get install -y --no-install-recommends build-essential pkg-config wget zip xz-utils zstd file rsync \
  && rm -rf /var/lib/apt/lists/*
@@ -14,6 +20,17 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends libasound2t64 libatk1.0-0t64 libcairo2 libcairo-gobject2 \
       libfontconfig1 libfreetype6 libgdk-pixbuf-2.0-0 libgtk-3-0t64 libpango-1.0-0 libpangocairo-1.0-0 \
       libx11-xcb1 libxcb-shm0 libxcomposite1 libxcursor1 libxdamage1 libxfixes3 libxi6 libxrandr2 libxrender1 \
+ && rm -rf /var/lib/apt/lists/*
+# Chromium's, which the line above lacked (2026-11-30): Player's lighthouse job failed with "chrome: error while
+# loading shared libraries: libnspr4.so" (run 46396602855). public's install-playwright action installs them
+# only on a cache miss: on a hit it looks for missing libraries under ~/.cache/ms-playwright, but the runner
+# sets PLAYWRIGHT_BROWSERS_PATH elsewhere, so it finds none and skips install-deps. Playwright's Chromium list
+# for ubuntu 24.04 plus its tools (xvfb, fonts), as GitHub's VMs have them.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libnspr4 libnss3 libgbm1 libdrm2 libxkbcommon0 libxshmfence1 \
+      libatk-bridge2.0-0t64 libatspi2.0-0t64 libcups2t64 libdbus-1-3 libglib2.0-0t64 libx11-6 libxcb1 libxext6 \
+      xvfb fonts-liberation fonts-noto-color-emoji fonts-unifont fonts-ipafont-gothic fonts-wqy-zenhei \
+      fonts-tlwg-loma-otf fonts-freefont-ttf xfonts-cyrillic xfonts-scalable \
  && rm -rf /var/lib/apt/lists/*
 # setup-python's prebuilt Pythons find libpython through a RUNPATH fixed at /opt/hostedtoolcache;
 # in the runner's default _work/_tool a Python started without LD_LIBRARY_PATH exits 127 (common's

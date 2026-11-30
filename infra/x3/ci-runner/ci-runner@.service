@@ -8,7 +8,7 @@ Requires=docker@%i.service
 
 [Service]
 Environment=DOCKER_HOST=unix://%t/e-%i/docker.sock
-Environment=IMAGE=ci-runner:2.338.2-4
+Environment=IMAGE=ci-runner:2.338.2-5
 # Job slots, shared by every repo with one kept spare (entrypoint.sh): 8 jobs at most. CPU is the limit: on
 # 12 CPUs, 5-6 jobs had some task waiting for a CPU 62-71% of the time (2026-11-27); the slice has 20 since
 # 2026-11-28 (x3-ci-runner-setup.sh CPU_SET). Memory peaked at 26.8 GiB of 48 with 6 jobs.
