@@ -88,7 +88,7 @@ speech_up() { for s in faster-whisper pyannote moss; do echo "running 0" >"$FAKE
 vllms() { ls "$FAKE/containers" | grep '^vllm-' | tr '\n' ' '; }
 
 export PATH="$T/bin:$PATH" HOME="$T/home"
-export GPU_MODE_DOCKER=docker GPU_MODE_SUDO="" GPU_MODE_STATE_DIR="$T/state" GPU_MODE_DROP_CACHES="$FAKE/drop_caches"
+export GPU_MODE_DOCKER=docker GPU_MODE_SUDO="" GPU_MODE_STATE_DIR="$T/state" GPU_MODE_DROP_CACHES="$FAKE/drop_caches" GPU_MODE_IDLE_SETTLE=0
 export GPU_MODE_PRODVLLM_DIR="$T/stacks/prod-vllm" GPU_MODE_TRANSLATE_DIR="$T/stacks/translate"
 export GPU_MODE_PRODVLLM_MODEL=Model/Prod GPU_MODE_START_TIMEOUT=40
 export GPU_MODE_INFRA_ROOT="$T/none" GPU_MODE_CODER_DIR="$T/stacks/coder" GPU_MODE_RESEARCH_DIR="$T/stacks/autoresearch"
@@ -211,8 +211,9 @@ rm -f "$FAKE/containers/robotics-train"   # the job ended by itself: mode free, 
 [[ $rc == 0 && "$(vllms)" == "vllm-prod-vllm vllm-translate " && -f "$FAKE/containers/faster-whisper" && -f "$FAKE/containers/pyannote" \
    && -f "$FAKE/containers/moss" && "$(lastline)" == "MODE=prod OK" ]] \
     && pass "robotics -> prod: speech services started again, prod serving" || bad "back from robotics: rc=$rc vllms='$(vllms)' last='$(lastline)'"
-grep -q '^\[gpu-mode\] idle memory: total ' "$T/state/last.log" \
-    && pass "leaving robotics logs the idle memory line" || bad "no idle memory line in $(tail -5 "$T/state/last.log" | tr '\n' ';')"
+stages="$(sed -n 's/^\[gpu-mode\] memory \(.*\): total .*/\1/p' "$T/state/last.log" | tr '\n' ';')"
+[[ "$stages" == "idle;idle +0s;speech services up;prod vLLM serving;translate serving;" ]] \
+    && pass "leaving robotics logs memory in stages: $stages" || bad "memory stages: '$stages'"
 reset; "$SWAP" prod >/dev/null 2>&1
-grep -q 'idle memory\|starting the speech' "$T/state/last.log" && bad "prod with speech up started them again" || pass "speech up already: no restart, no snapshot"
+grep -q '\] memory \|starting the speech' "$T/state/last.log" && bad "prod with speech up started them again" || pass "speech up already: no restart, no memory lines"
 (( FAILS == 0 )) && echo "ALL PASS" || { echo "$FAILS FAILED"; exit 1; }

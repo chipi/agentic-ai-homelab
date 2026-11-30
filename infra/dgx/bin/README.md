@@ -60,9 +60,11 @@ design, 2026-11-01:
 nightly needs them, so they stay up even in code/judging). `robotics` stops them and drops
 the page cache, so a training job gets ~99 GiB instead of 81.5 (operator, 2026-11-30); every
 other mode starts them again before its own work and waits until whisper and pyannote answer.
-Leaving robotics, the swap log gets one `idle memory:` line, read with nothing on the GPU:
-what the kernel counts, what the GPU processes hold, and the remainder no counter explains
-(the driver's own share; ~5-9 GiB on 2026-11-30, by subtraction).
+Leaving robotics, the swap log gets `memory <stage>:` lines: idle at once, idle after 60 s
+(`GPU_MODE_IDLE_SETTLE`), with the speech services up, and after each model server serves.
+Each gives what the kernel counts, what the GPU processes hold, and the remainder neither
+explains: memory the driver allocates for running programs (on 2026-11-30, 8.7-9.2 GiB in
+prod most of the day and 4.3 after a restart, by subtraction).
 
 GPU memory measured 2026-11-01: translate 29 GiB, prod-vllm 25 GiB, the three speech
 services ~5 GiB together, ~121 GiB usable. That is why the large Ollama models

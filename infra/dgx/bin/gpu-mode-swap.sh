@@ -872,6 +872,7 @@ action_prodvllm() {
     do_swap "prod" "$PRODVLLM_DIR" "$PRODVLLM_PORT" "$PRODVLLM_SVC" "$PRODVLLM_MODEL"
     if [[ "$TRANSLATE_WITH_PROD" == "1" ]]; then
         start_translate || fail "translate not serving on :$TRANSLATE_PORT — prod is NOT complete (:$PRODVLLM_PORT serves; re-run 'prod' to finish)"
+        (( MEASURE )) && memory_line "translate serving"
     else
         dim "translate vLLM skipped (GPU_MODE_TRANSLATE_WITH_PROD=0)"
     fi
@@ -1094,20 +1095,32 @@ stop_speech_services() {
     done
 }
 
-# With nothing on the GPU (the speech services and every model down), what the kernel's counters do
-# not explain: the GPU driver's own share of the unified pool, which no process list shows (~5-9 GiB
-# on 2026-11-30, inferred as a remainder). One line per swap out of robotics, in the swap log.
-idle_memory_snapshot() {
-    drop_page_cache
+# What the kernel's counters and the GPU process list do not explain: memory the GPU driver allocates
+# for running programs and charges to neither (2026-11-30: 8.7-9.2 GiB in prod most of the day, 4.3
+# after a restart, 7.4 read 3 s after the robotics job exited; inferred as a remainder). A swap out of
+# robotics logs it in stages, so each program's share shows: idle at once and after IDLE_SETTLE
+# seconds (has the driver let go?), then after the speech services, then after each model server.
+IDLE_SETTLE="${GPU_MODE_IDLE_SETTLE:-60}"
+MEASURE=0
+
+memory_line() {
     local apps; apps=$(nvidia-smi --query-compute-apps=used_memory --format=csv,noheader,nounits 2>/dev/null | awk '{s+=$1} END {printf "%.1f", s/1024}')
-    awk -v apps="${apps:-0}" '
+    awk -v apps="${apps:-0}" -v label="$1" '
         {v[$1]=$2/1048576}
         END {
             used=v["MemTotal:"]-v["MemFree:"]
             k=v["Cached:"]+v["Buffers:"]+v["AnonPages:"]+v["Slab:"]+v["PageTables:"]+v["SecPageTables:"]+v["KernelStack:"]+v["VmallocUsed:"]+v["Percpu:"]
-            printf "[gpu-mode] idle memory: total %.1f, free %.1f, available %.1f, cache %.1f, anon %.1f, kernel %.1f, GPU processes %.1f, unexplained %.1f GiB\n",
-                v["MemTotal:"], v["MemFree:"], v["MemAvailable:"], v["Cached:"], v["AnonPages:"], k-v["Cached:"]-v["Buffers:"]-v["AnonPages:"], apps, used-k-apps
+            printf "[gpu-mode] memory %s: total %.1f, free %.1f, available %.1f, cache %.1f, anon %.1f, kernel %.1f, GPU processes %.1f, unexplained %.1f GiB\n",
+                label, v["MemTotal:"], v["MemFree:"], v["MemAvailable:"], v["Cached:"], v["AnonPages:"], k-v["Cached:"]-v["Buffers:"]-v["AnonPages:"], apps, used-k-apps
         }' /proc/meminfo >&2
+}
+
+idle_memory_snapshot() {
+    MEASURE=1
+    drop_page_cache
+    memory_line "idle"
+    sleep "$IDLE_SETTLE"
+    memory_line "idle +${IDLE_SETTLE}s"
 }
 
 start_speech_services() {
@@ -1124,6 +1137,8 @@ start_speech_services() {
         sleep 5; t=$((t + 5))
     done
     speech_services_ok || true
+    # the speech services load their models on the first request, so this is their idle share
+    (( MEASURE )) && memory_line "speech services up"
 }
 
 # research-ollama: Ollama for research and eval runs, with room for the large models. No
@@ -1207,6 +1222,7 @@ do_swap() {
     log "waiting for $target to serve (model load; up to ${START_TIMEOUT}s)"
     wait_serving "$target vLLM" "$start_port" "$start_dir" "$start_svc" "$start_model" \
         || fail "$target vLLM not serving on :$start_port"
+    (( MEASURE )) && memory_line "$target vLLM serving"
     local apps_after; apps_after=$(gpu_compute_app_count)
     dim "compute apps ${apps_before}→${apps_after}; $(gpu_state_line)"
 }
