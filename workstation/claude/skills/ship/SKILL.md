@@ -39,8 +39,10 @@ A repo whose main is protected (required reviews or checks) takes path A whateve
 6. **No approval step** (2026-11-26). Push once steps 1–5 are green; report what landed.
 7. **Push.**
    - *A:* `git push --force-with-lease origin <branch>` if the branch is already on the remote,
-     else `git push -u origin <branch>`. Name the remote and the branch: the command-ask-guard
-     hook asks for `--force-with-lease` when it cannot see a feature branch as the destination.
+     else `git push -u origin <branch>`. Name the remote and the branch. Since 2026-11-30 the
+     command-ask-guard hook also lets a bare `--force-with-lease` through when the checkout is on a
+     feature branch, but it still asks when it cannot resolve the checkout (ssh, `bash -c`, a
+     detached HEAD).
      PRs default to ready, not draft, unless asked otherwise.
    - *B:* `git push origin HEAD:main`. If it is rejected because main moved, fetch, rebase and
      re-check step 3; never force main.
