@@ -920,9 +920,9 @@ const SVCS={
  dgx:[
   ['GPU','Main LLM',[],[],'MAIN'],
   ['GPU','Translate',['vllm-translate'],[],'translate',['prod','ollama']],
-  ['Speech','Speaches',['faster-whisper'],[],'whisper'],
-  ['Speech','Diarization',['pyannote'],[],'diarization'],
-  ['Speech','MOSS',['moss'],[],'moss'],
+  ['Speech','Speaches',['faster-whisper'],[],'whisper',['!robotics']],
+  ['Speech','Diarization',['pyannote'],[],'diarization',['!robotics']],
+  ['Speech','MOSS',['moss'],[],'moss',['!robotics']],
   ['Collectors','Collectors',['alloy','cadvisor','dcgm-exporter'],[],'cadvisor']],
  x3:[
   ['Ollama','Ollama (:11435; LiteLLM assistant)',[],[],'ollama'],
@@ -1006,7 +1006,8 @@ async function services(){
         const mc={prod:'vllm-prod-vllm'}[mode];  // the other modes' container names are not mapped yet
         if(mc&&st[mc]){lines.push('mem '+gb(val(mem[mc]))+' &middot; cpu '+(val(cpu[mc])||0).toFixed(0)+'%');lines.push('up '+fmtUp(val(st[mc])));}
       }else{
-        const off=modes&&mode&&!modes.includes(mode);
+        // modes: the modes it runs in, or ['!m', ...] the modes it is stopped in
+        const off=modes&&mode&&(modes[0][0]==='!'?modes.includes('!'+mode):!modes.includes(mode));
         const rows=ctrs.map(c=>st[c]);
         const running=rows.filter(r=>r&&r.metric.state==='running').length;
         const cc=SVCCTR[g]=SVCCTR[g]||{run:0,tot:0,box};if(cc.box===box){cc.run+=running;cc.tot+=ctrs.length;}

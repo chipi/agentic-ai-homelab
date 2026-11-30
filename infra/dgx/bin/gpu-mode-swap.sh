@@ -6,7 +6,8 @@
 # scriptable contract for who owns the GPU right now.
 #
 # Modes (operator's design, 2026-11-01; the speech services — faster-whisper :8000,
-# pyannote :8001, moss :8004 — run in every mode and are never touched):
+# pyannote :8001, moss :8004 — run in every mode but robotics, which stops them and drops
+# the page cache, operator 2026-11-30; every other mode starts them again):
 #
 #   mode             main LLM                             translate :8005   Ollama daemon
 #   prod             prod-vllm :8003                      started           stopped
@@ -953,6 +954,8 @@ action_robotics() {
     stop_all_composes_including_translate "$ROBOTICS_DIR"
     sleep 2
     stop_ollama_daemon
+    stop_speech_services
+    drop_page_cache
     compose_up "$ROBOTICS_DIR" || fail "compose up failed for $ROBOTICS_DIR"
     sleep 15
     local state; state=$($DOCKER_CMD inspect -f '{{.State.Status}}' "$ROBOTICS_SVC" 2>/dev/null || echo missing)
@@ -1043,8 +1046,8 @@ action_ollama() {
     fi
 }
 
-# The always-on speech services, never started or stopped by this script (they are their
-# own stacks under /opt/…): whisper and pyannote must answer, MOSS is optional.
+# The speech services (their own stacks under /opt/…; robotics mode stops them, every other
+# mode starts them): whisper and pyannote must answer, MOSS is optional.
 speech_services_ok() {
     local rc=0
     if curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${OLLAMA_WHISPER_PORT}/v1/models" 2>/dev/null; then
@@ -1065,6 +1068,64 @@ speech_services_ok() {
     return $rc
 }
 
+# robotics mode stops the speech services too, and drops the page cache (operator, 2026-11-30): at
+# 14:24Z that day, robotics mode with no job running left 81.5 of 121.7 GiB available. The speech
+# services held ~6.2 GiB of GPU memory plus ~1.6 GiB, and 9.3 GiB of the 27.6 GiB page cache did not
+# count as available (the kernel holds back the low watermark, which min_free_kbytes raises). Every
+# other mode starts them again, before its own action, so its models load beside them as before.
+SPEECH_CTRS="${GPU_MODE_SPEECH_CTRS:-faster-whisper pyannote moss}"
+SPEECH_START_TIMEOUT="${GPU_MODE_SPEECH_START_TIMEOUT:-300}"
+DROP_CACHES="${GPU_MODE_DROP_CACHES:-/proc/sys/vm/drop_caches}"
+
+mem_gib() { awk -v k="$1:" '$1==k {printf "%.1f", $2/1048576}' /proc/meminfo; }
+
+drop_page_cache() {
+    local before; before=$(mem_gib MemAvailable)
+    sync
+    echo 3 | $SUDO tee "$DROP_CACHES" >/dev/null || { warn "could not drop the page cache"; return 0; }
+    ok "page cache dropped: MemAvailable ${before} -> $(mem_gib MemAvailable) GiB"
+}
+
+stop_speech_services() {
+    local c running; running="$(running_containers)"
+    for c in $SPEECH_CTRS; do
+        grep -qx "$c" <<<"$running" || continue
+        $DOCKER_CMD stop "$c" >/dev/null && ok "stopped $c" || fail "could not stop $c"
+    done
+}
+
+# With nothing on the GPU (the speech services and every model down), what the kernel's counters do
+# not explain: the GPU driver's own share of the unified pool, which no process list shows (~5-9 GiB
+# on 2026-11-30, inferred as a remainder). One line per swap out of robotics, in the swap log.
+idle_memory_snapshot() {
+    drop_page_cache
+    local apps; apps=$(nvidia-smi --query-compute-apps=used_memory --format=csv,noheader,nounits 2>/dev/null | awk '{s+=$1} END {printf "%.1f", s/1024}')
+    awk -v apps="${apps:-0}" '
+        {v[$1]=$2/1048576}
+        END {
+            used=v["MemTotal:"]-v["MemFree:"]
+            k=v["Cached:"]+v["Buffers:"]+v["AnonPages:"]+v["Slab:"]+v["PageTables:"]+v["SecPageTables:"]+v["KernelStack:"]+v["VmallocUsed:"]+v["Percpu:"]
+            printf "[gpu-mode] idle memory: total %.1f, free %.1f, available %.1f, cache %.1f, anon %.1f, kernel %.1f, GPU processes %.1f, unexplained %.1f GiB\n",
+                v["MemTotal:"], v["MemFree:"], v["MemAvailable:"], v["Cached:"], v["AnonPages:"], k-v["Cached:"]-v["Buffers:"]-v["AnonPages:"], apps, used-k-apps
+        }' /proc/meminfo >&2
+}
+
+start_speech_services() {
+    local c running stopped=""; running="$(running_containers)"
+    for c in $SPEECH_CTRS; do grep -qx "$c" <<<"$running" || stopped+=" $c"; done
+    [[ -z "$stopped" ]] && return 0
+    [[ "$(current_mode)" == robotics ]] || idle_memory_snapshot
+    log "starting the speech services:$stopped"
+    for c in $stopped; do $DOCKER_CMD start "$c" >/dev/null || warn "could not start $c"; done
+    local t=0
+    until curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${OLLAMA_WHISPER_PORT}/v1/models" 2>/dev/null \
+        && curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${OLLAMA_DIARIZE_PORT}/v1/models" 2>/dev/null; do
+        (( t >= SPEECH_START_TIMEOUT )) && { warn "speech services not answering after ${SPEECH_START_TIMEOUT}s"; break; }
+        sleep 5; t=$((t + 5))
+    done
+    speech_services_ok || true
+}
+
 # research-ollama: Ollama for research and eval runs, with room for the large models. No
 # vLLM and no translator (stopped: 29 GiB), so a ~90 GiB model fits beside the speech
 # services (~5 GiB): measured 2026-10-30/31, nemotron-super 120B and mistral-medium 128B
@@ -1080,7 +1141,7 @@ action_research_ollama() {
     curl -fsS --max-time 5 "${host}/api/ps" >/dev/null 2>&1 \
         || fail "Ollama not answering at ${host} after start"
     ok "Ollama answering at ${host}"
-    speech_services_ok || fail "research-ollama: whisper/pyannote not answering (they are never stopped by this script — check /opt/faster-whisper, /opt/pyannote-server)"
+    speech_services_ok || fail "research-ollama: whisper/pyannote not answering (this script started them; check /opt/faster-whisper, /opt/pyannote-server)"
     local left="" svc names; names="$(running_containers)"
     for svc in "$CODER_SVC" "$RESEARCH_SVC" "$PRODVLLM_SVC" "$TRANSLATE_SVC" "$JUDGE_A_SVC" "$JUDGE_B_SVC" "$JUDGE_QWEN_NEXT_SVC" "$JUDGE_NEMOTRON_SVC"; do
         grep -qx "$svc" <<<"$names" && left+=" $svc"
@@ -1209,6 +1270,8 @@ if [[ "$MODE" != status ]]; then
 fi
 
 # ── dispatch ─────────────────────────────────────────────────────────────
+
+[[ "$MODE" == status || "$MODE" == robotics ]] || start_speech_services
 
 case "$MODE" in
     status)    action_status ;;

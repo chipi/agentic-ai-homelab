@@ -40,7 +40,8 @@ case "$1" in
   ps)      for f in "$C"/*; do [[ -f "$f" ]] && [[ "$(cut -d' ' -f1 "$f")" == running ]] && basename "$f"; done; true ;;
   inspect) n="${!#}"; [[ -f "$C/$n" ]] || exit 1; [[ "$2" == -f ]] && cut -d' ' -f1 "$C/$n"; true ;;
   rm)      rm -f "$C/${!#}" ;;
-  start|stop) exit 0 ;;
+  start)   echo "running $(date +%s)" >"$C/${!#}" ;;
+  stop)    rm -f "$C/${!#}" ;;
 esac
 EOF
 cat >"$T/bin/curl" <<'EOF'
@@ -81,13 +82,13 @@ mkstack prod-vllm vllm-prod-vllm 8003 Model/Prod 2
 mkstack translate vllm-translate 8005 google/translategemma-12b-it 3
 mkstack autoresearch vllm-autoresearch 8003 Model/Research 1
 mkstack coder vllm-coder-next 9000 Model/Coder 1
-# the always-on speech services: containers that answer at once and no mode touches
+# the speech services: containers that answer at once; robotics stops them, every other mode starts them
 for s in faster-whisper:8000 pyannote:8001 moss:8004; do echo "${s%%:*}" >"$FAKE/ports/${s##*:}"; echo 0 >"$FAKE/delay/${s%%:*}"; echo speech >"$FAKE/model/${s%%:*}"; done
 speech_up() { for s in faster-whisper pyannote moss; do echo "running 0" >"$FAKE/containers/$s"; done; }
 vllms() { ls "$FAKE/containers" | grep '^vllm-' | tr '\n' ' '; }
 
 export PATH="$T/bin:$PATH" HOME="$T/home"
-export GPU_MODE_DOCKER=docker GPU_MODE_SUDO="" GPU_MODE_STATE_DIR="$T/state"
+export GPU_MODE_DOCKER=docker GPU_MODE_SUDO="" GPU_MODE_STATE_DIR="$T/state" GPU_MODE_DROP_CACHES="$FAKE/drop_caches"
 export GPU_MODE_PRODVLLM_DIR="$T/stacks/prod-vllm" GPU_MODE_TRANSLATE_DIR="$T/stacks/translate"
 export GPU_MODE_PRODVLLM_MODEL=Model/Prod GPU_MODE_START_TIMEOUT=40
 export GPU_MODE_INFRA_ROOT="$T/none" GPU_MODE_CODER_DIR="$T/stacks/coder" GPU_MODE_RESEARCH_DIR="$T/stacks/autoresearch"
@@ -198,4 +199,20 @@ echo 'ROBOTICS_MAX_RUNTIME=30m' >"$T/stacks/robotics/.env"
 "$SWAP" robotics >/dev/null 2>&1; rc=$?
 [[ $rc == 0 && -f "$FAKE/containers/robotics-train" && "$(lastline)" == "MODE=robotics OK" ]] \
     && pass "robotics without ROBOTICS_PROJECT: microduck_rl as before" || bad "robotics default: rc=$rc last='$(lastline)'"
+
+# --- robotics stops the speech services and drops the page cache; leaving it starts them (2026-11-30) ---
+reset; rm -f "$FAKE/drop_caches"; "$SWAP" prod >/dev/null 2>&1
+"$SWAP" robotics >/dev/null 2>&1; rc=$?
+[[ $rc == 0 && -f "$FAKE/containers/robotics-train" && ! -f "$FAKE/containers/faster-whisper" && ! -f "$FAKE/containers/pyannote" \
+   && ! -f "$FAKE/containers/moss" && "$(cat "$FAKE/drop_caches" 2>/dev/null)" == 3 ]] \
+    && pass "robotics: speech services stopped, page cache dropped" || bad "robotics speech: rc=$rc ctrs='$(ls "$FAKE/containers" | tr '\n' ' ')' drop='$(cat "$FAKE/drop_caches" 2>/dev/null)'"
+rm -f "$FAKE/containers/robotics-train"   # the job ended by itself: mode free, speech still down
+"$SWAP" prod >/dev/null 2>&1; rc=$?
+[[ $rc == 0 && "$(vllms)" == "vllm-prod-vllm vllm-translate " && -f "$FAKE/containers/faster-whisper" && -f "$FAKE/containers/pyannote" \
+   && -f "$FAKE/containers/moss" && "$(lastline)" == "MODE=prod OK" ]] \
+    && pass "robotics -> prod: speech services started again, prod serving" || bad "back from robotics: rc=$rc vllms='$(vllms)' last='$(lastline)'"
+grep -q '^\[gpu-mode\] idle memory: total ' "$T/state/last.log" \
+    && pass "leaving robotics logs the idle memory line" || bad "no idle memory line in $(tail -5 "$T/state/last.log" | tr '\n' ';')"
+reset; "$SWAP" prod >/dev/null 2>&1
+grep -q 'idle memory\|starting the speech' "$T/state/last.log" && bad "prod with speech up started them again" || pass "speech up already: no restart, no snapshot"
 (( FAILS == 0 )) && echo "ALL PASS" || { echo "$FAILS FAILED"; exit 1; }

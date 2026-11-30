@@ -14,10 +14,10 @@ other agent mistakes the GPU for free.
 ```bash
 # on the DGX
 sudo -u ops /home/ops/agentic-ai-homelab/infra/robotics/microduck/prepare.sh   # once, and after a pin change
-~/bin/gpu-mode-swap.sh robotics          # every vLLM and Ollama down; training up
+~/bin/gpu-mode-swap.sh robotics          # every vLLM, Ollama and the speech services down, page cache dropped; training up
 ~/bin/gpu-mode-swap.sh --mode-only       # robotics, while it runs
 sudo docker logs -f robotics-train       # uv sync, then the trainer's output
-~/bin/gpu-mode-swap.sh prod              # stops the training (no save on stop: see Measured), prod back
+~/bin/gpu-mode-swap.sh prod              # stops the training (no save on stop: see Measured), speech services and prod back
 ```
 
 ## What runs where

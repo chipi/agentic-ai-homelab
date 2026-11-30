@@ -87,7 +87,9 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (job, instance) (up{job!~"vllm|vllm-autoresearch|vllm-translate|ollama|pyannote-app|moss-app"}) or min by (job, instance) (max_over_time(up{job=~"pyannote-app|moss-app"}[15m]))'
+              # The DGX's robotics mode stops pyannote and moss (2026-11-30): no alert while it holds, nor for
+              # the 20 min after, which covers the swap back starting them.
+              expr: 'min by (job, instance) (up{job!~"vllm|vllm-autoresearch|vllm-translate|ollama|pyannote-app|moss-app"}) or (min by (job, instance) (max_over_time(up{job=~"pyannote-app|moss-app"}[15m])) unless on() (max(last_over_time(dgx_gpu_mode{mode="robotics"}[20m])) == 1))'
               instant: true
               queryType: instant
           - refId: threshold
