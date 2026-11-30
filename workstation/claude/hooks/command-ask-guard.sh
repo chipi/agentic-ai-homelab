@@ -128,14 +128,54 @@ fi
 # Pushes need no go, main included (operator, 2026-11-26: "lets allow agents to push to main"; feature
 # branches since 2026-11-23). What still asks is a push that can destroy history or branches: --force/-f
 # (alone or in a bundle such as -uf), --force-if-includes, a +refspec, a :branch delete, --delete/-d,
-# --mirror, --prune, and --force-with-lease to a default or release branch or with no branch named (with a
-# feature branch it is the normal push after a rebase). Text another shell re-runs (bash -c, lean-ctx -c,
-# ssh, eval, a pipe into sh) is read the same way, with its quotes as spaces.
+# --mirror, --prune, and --force-with-lease to a default or release branch. --force-with-lease with no
+# branch named (with a feature branch it is the normal push after a rebase) goes through only when the
+# checkout it runs in is on a feature branch (lease_current_ok). Text another shell re-runs (bash -c,
+# lean-ctx -c, ssh, eval, a pipe into sh) is read the same way, with its quotes as spaces.
 PUSH_DEFAULT_BRANCHES="main master trunk develop development production prod stable release gh-pages HEAD"
+branch_protected() {
+    case " $PUSH_DEFAULT_BRANCHES " in *" $1 "*) return 0 ;; esac
+    case "$1" in release/*|releases/*) return 0 ;; esac
+    return 1
+}
+# A --force-with-lease naming no branch pushes what git's config says (2026-11-30, operator: "I cannot rely
+# that agents will always consistently follow the rules", after a database session's bare lease push of a
+# feature branch asked). It goes through when the checkout is on a branch that is not protected, its
+# upstream is not protected either, push.default is simple/current/upstream (unset is simple) and no
+# remote.*.push refspec rewrites the destination. The checkout: `git -C <dir>` in the push, else the last
+# `cd <dir>` before the push, else the session's cwd (a relative dir against it). Text another shell re-runs
+# (raw=1: ssh may be another host) and any lookup that fails still ask.
+lease_current_ok() {
+    local full="$1" dir="" base b pd up prefix
+    [ "$raw" = 1 ] && return 1
+    base="$(jq -r '.cwd // empty' <<<"$payload" 2>/dev/null)"
+    [ -n "$base" ] || base="$PWD"
+    if [[ "$full" =~ git[[:space:]]+-C[[:space:]]+([^[:space:]]+) ]]; then
+        dir="${BASH_REMATCH[1]}"
+    else
+        prefix="${text%%"$full"*}"
+        dir="$(printf '%s\n' "$prefix" | grep -oE -- "${S}cd[[:space:]]+[^;&|[:space:]]+" | tail -1 | sed -E 's/^.*cd[[:space:]]+//')"
+    fi
+    case "$dir" in
+        "") dir="$base" ;;
+        "~") dir="$HOME" ;;
+        "~/"*) dir="$HOME/${dir#\~/}" ;;
+        /*) ;;
+        *) dir="$base/$dir" ;;
+    esac
+    b="$(git -C "$dir" symbolic-ref -q --short HEAD 2>/dev/null)" || return 1
+    [ -n "$b" ] && ! branch_protected "$b" || return 1
+    pd="$(git -C "$dir" config --get push.default 2>/dev/null)"
+    case "$pd" in ""|simple|current|upstream) ;; *) return 1 ;; esac
+    git -C "$dir" config --get-regexp '^remote\..*\.push$' >/dev/null 2>&1 && return 1
+    up="$(git -C "$dir" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)"
+    [ -z "$up" ] || ! branch_protected "${up#*/}" || return 1
+    return 0
+}
 push_ok() {
-    local seg a dest n lease protected
-    while IFS= read -r seg; do
-        seg="${seg#* push}"
+    local full seg a dest n lease protected
+    while IFS= read -r full; do
+        seg="${full#* push}"
         set -f; set -- $seg; set +f
         n=0; lease=0; protected=0
         for a in "$@"; do
@@ -150,10 +190,10 @@ push_ok() {
             n=$((n + 1))
             [ $n -eq 1 ] && continue
             dest="${a#*:}"; dest="${dest#refs/heads/}"
-            case " $PUSH_DEFAULT_BRANCHES " in *" $dest "*) protected=1 ;; esac
-            case "$dest" in release/*|releases/*) protected=1 ;; esac
+            branch_protected "$dest" && protected=1
         done
-        if [ "$lease" = 1 ] && { [ "$protected" = 1 ] || [ $n -lt 2 ]; }; then return 1; fi
+        [ "$lease" = 1 ] && [ "$protected" = 1 ] && return 1
+        [ "$lease" = 1 ] && [ $n -lt 2 ] && ! lease_current_ok "$full" && return 1
     done < <(printf '%s\n' "$text" | grep -oE -- "${S}git([[:space:]]+-[^;&|]*)?([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+push([[:space:]][^;&|)]*)?")
     return 0
 }

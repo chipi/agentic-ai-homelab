@@ -458,6 +458,18 @@ Every push without force or delete is allowed now, main, default and release bra
 `--mirror`, `--prune`, and `--force-with-lease` to a default or release branch or with no branch named.
 `~/.config/AGENTS.md` section 1 and the `ship` skill say the same. Tests: 126 of 126.
 
+## 2026-11-30: a bare --force-with-lease of a feature branch needs no go
+
+The database session's `cd wt-database/modules && ... && git push -q --force-with-lease` asked twice, both on
+feature branches. Operator: "I cannot rely that agents will always consistently follow the rules", so the hook
+looks up the branch instead of asking for it to be named. With no branch named, a lease push goes through when
+the checkout (`git -C <dir>`, else the last `cd <dir>` before the push, else the session's cwd) is on a branch
+that is not a default or release branch, its upstream is not one either, `push.default` is simple, current
+or upstream (unset is simple) and no `remote.*.push` refspec is set. A detached HEAD, a missing directory, a
+push inside ssh or `bash -c` (possibly another host) and any failed lookup still ask. Tests: 191 of 191, 17 of
+them against throwaway repos (feature, main, release, matching, refspec, detached, upstream main, a `cd` after
+the push). Both of the database session's commands that asked now go through.
+
 ## 2026-11-26: the dev engine's teardown needs no go
 
 Operator, after three prompts for a proof stack's teardown (`docker --context dev compose -p n8nslackproof ...

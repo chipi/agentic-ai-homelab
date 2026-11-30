@@ -204,5 +204,46 @@ t allow Bash                      "echo 'docker run is closed here'"
 t allow Read                      "git push origin main"
 out="$(jq -n '{tool_name:"Bash",tool_input:{command:"git push"}}' | COMMAND_ASK_GUARD=off bash "$H")"
 [ -z "$out" ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL escape hatch did not allow"; }
+# --force-with-lease naming no branch (2026-11-30, operator: a database session's `cd wt && git push
+# --force-with-lease` of a feature branch asked; "I cannot rely that agents will always consistently follow
+# the rules"): the branch the checkout pushes is looked up, and only a feature branch goes through
+tc() {   # $1 expected, $2 payload cwd, $3 command
+    local out got
+    out="$(jq -n --arg d "$2" --arg c "$3" '{tool_name:"Bash", cwd:$d, tool_input:{command:$c}}' | bash "$H")"
+    got=allow; printf '%s' "$out" | grep -q '"permissionDecision": *"ask"' && got=ask
+    if [ "$got" = "$1" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL want $1 got $got: (cwd $2) $3"; fi
+}
+G="$(mktemp -d)"; trap 'rm -rf "$G"' EXIT
+mk() {   # $1 dir, $2 branch: a clone of a bare origin, on $2 with its upstream set
+    git init -q --bare "$G/origin.git" 2>/dev/null
+    git clone -q "$G/origin.git" "$1" 2>/dev/null
+    git -C "$1" -c user.email=t@t -c user.name=t commit -q --allow-empty -m x
+    git -C "$1" checkout -q -B "$2"
+    git -C "$1" push -q -u origin "$2" 2>/dev/null
+}
+mk "$G/feat" feat/podcast-module-tables
+mk "$G/main" main
+mk "$G/rel" release/1.2
+mk "$G/matching" feat/y; git -C "$G/matching" config push.default matching
+mk "$G/refspec" feat/z; git -C "$G/refspec" config remote.origin.push 'refs/heads/*:refs/heads/main'
+mk "$G/detached" feat/d; git -C "$G/detached" checkout -q --detach
+mk "$G/upmain" feat/u; git -C "$G/upmain" branch -q -u origin/main 2>/dev/null || { git -C "$G/main" push -q origin main 2>/dev/null; git -C "$G/upmain" fetch -q; git -C "$G/upmain" branch -q -u origin/main; }
+tc allow /tmp       "cd $G/feat && git push -q --force-with-lease 2>&1 | tail -1"
+tc allow /tmp       "cd $G/feat && git push --force-with-lease origin"
+tc allow "$G/feat"  "git push --force-with-lease"
+tc allow /tmp       "git -C $G/feat push --force-with-lease"
+tc allow "$G"       "cd feat && git push --force-with-lease"
+tc ask   /tmp       "cd $G/main && git push --force-with-lease"
+tc ask   "$G/main"  "git push --force-with-lease"
+tc ask   /tmp       "cd $G/rel && git push --force-with-lease"
+tc ask   /tmp       "cd $G/matching && git push --force-with-lease"
+tc ask   /tmp       "cd $G/refspec && git push --force-with-lease"
+tc ask   /tmp       "cd $G/detached && git push --force-with-lease"
+tc ask   /tmp       "cd $G/upmain && git push --force-with-lease"
+tc ask   /tmp       "cd $G/nowhere && git push --force-with-lease"
+tc ask   "$G/feat"  "cd $G/main && git push --force-with-lease"
+tc ask   "$G/main"  "git push --force-with-lease && cd $G/feat"
+tc ask   "$G/feat"  "ssh host 'git push --force-with-lease'"
+tc ask   "$G/feat"  "git push --force"
 echo "command-ask-guard: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
