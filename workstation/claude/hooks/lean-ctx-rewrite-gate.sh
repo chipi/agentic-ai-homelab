@@ -18,5 +18,6 @@ if command -v jq >/dev/null 2>&1; then
       if printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_.-])git([[:space:]]|$)'; then exit 0; fi ;;
   esac
 fi
-LC="${LEAN_CTX_BIN:-$(command -v lean-ctx || echo "$HOME/.local/bin/lean-ctx")}"
+# the macOS laptop installs lean-ctx with Homebrew, and a hook's PATH need not include /opt/homebrew/bin
+LC="${LEAN_CTX_BIN:-$(command -v lean-ctx || { [ -x /opt/homebrew/bin/lean-ctx ] && echo /opt/homebrew/bin/lean-ctx; } || echo "$HOME/.local/bin/lean-ctx")}"
 printf '%s' "$payload" | exec "$LC" hook rewrite
