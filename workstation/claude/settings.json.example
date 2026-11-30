@@ -6,6 +6,15 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "Bash|bash|mcp__lean-ctx__ctx_shell|mcp__lean-ctx__shell|mcp__lean-ctx__ctx_execute|Write|Edit|WebFetch|WebSearch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/email-egress-guard.py"
+          }
+        ]
+      },
+      {
         "matcher": "Bash|bash",
         "hooks": [
           {
