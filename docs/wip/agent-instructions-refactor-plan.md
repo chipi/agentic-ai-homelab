@@ -308,6 +308,12 @@ baseline, so read it as "not worse", not as "better".
    (`settings.json.example` in this repo too). **Done 2026-11-22:** `500000` on the X3, the laptop and
    the mini's `claude` account (the operator's choice over 300000/400000), plus `/clear` between
    tasks. Watch the token analytics for a few days; 300000 is the next step if requests stay large.
+   **Done 2026-12-01: `300000`** on the same three (operator). Measured on the X3 first, from the
+   main-session transcripts since 2026-11-22 (73,998 requests, 63 sessions; context = input + cache
+   read + cache creation of each request): median 285,270, p90 429,616, max 469,071; 45.9% of requests
+   above 300,000, 18.0% above 400,000; 37 of 63 sessions passed 300,000. Expected: about 35% less
+   context per request, about 1.7 times as many compactions. Re-measure in a few days the same way:
+   the median should fall.
 
 ## Not covered yet
 
