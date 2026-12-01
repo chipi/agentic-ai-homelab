@@ -20,6 +20,7 @@ shell_hook_disabled = false
 shell_activation = "always"
 update_check_disabled = true
 rules_scope = "global"  # never write lean-ctx rules into project repos (AGENTS.md/LEAN-CTX.md) — global files carry them
+rules_injection = "dedicated"  # ~/.claude/CLAUDE.md and ~/.config/AGENTS.md link into this repo; shared mode wrote v13 blocks into them on the MBP (2026-12-01)
 bm25_max_cache_mb = 128
 memory_profile = "balanced"
 memory_cleanup = "aggressive"
@@ -166,3 +167,6 @@ default_decay_rate = 0.03
 
 [gain]
 last_auto_publish = "2026-11-01T09:45:36.751205+00:00"
+
+[updates]
+auto_update = false  # the MBP self-updated outside Homebrew on 2026-11-20; upgrades are deliberate
