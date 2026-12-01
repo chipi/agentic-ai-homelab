@@ -70,11 +70,24 @@ L="$(mktemp -d)"
 adv() { printf '{"session_id":"%s","tool_name":"Agent","tool_input":{"subagent_type":"advisor","prompt":"p"}}' "$1"; }
 wk()  { printf '{"session_id":"%s","tool_name":"Agent","tool_input":{"subagent_type":"general-purpose","model":"sonnet","prompt":"p"}}' "$1"; }
 LD="SUBAGENT_GUARD_LEDGER_DIR=$L"
+stop() { printf '{"session_id":"%s","hook_event_name":"SubagentStop","agent_id":"a1","agent_type":"%s"}' "$1" "$2"; }
 run allow "$(adv A)" "advisor 1st in the session" "$LD" SUBAGENT_GUARD_NOW=1000
-run deny  "$(adv A)" "advisor 2nd within the hour denied (one at a time)" "$LD" SUBAGENT_GUARD_NOW=1100
-for i in 3 4 5 6; do run deny "$(adv A)" "advisor #$i denied (the six-advisor pattern)" "$LD" SUBAGENT_GUARD_NOW=$((1100+i)); done
-run deny  "$(adv A)" "advisor still denied just inside the window" "$LD" SUBAGENT_GUARD_NOW=4500
-run allow "$(adv A)" "advisor allowed again after the window" "$LD" SUBAGENT_GUARD_NOW=4700
+run deny  "$(adv A)" "advisor 2nd while the 1st is open denied (one at a time)" "$LD" SUBAGENT_GUARD_NOW=1100
+for i in 3 4 5 6; do run deny "$(adv A)" "advisor #$i denied while one is open (the six-advisor pattern)" "$LD" SUBAGENT_GUARD_NOW=$((1100+i)); done
+run allow "$(stop A general-purpose)" "SubagentStop of a worker: allowed" "$LD" SUBAGENT_GUARD_NOW=1150
+run deny  "$(adv A)" "a worker's end does not close the advisor" "$LD" SUBAGENT_GUARD_NOW=1160
+run allow "$(stop B advisor)" "SubagentStop of another session's advisor" "$LD" SUBAGENT_GUARD_NOW=1170
+run deny  "$(adv A)" "another session's advisor end does not close this one" "$LD" SUBAGENT_GUARD_NOW=1180
+run allow "$(stop A advisor)" "SubagentStop of the advisor: allowed" "$LD" SUBAGENT_GUARD_NOW=1200
+run allow "$(adv A)" "next advisor allowed once the 1st has ended" "$LD" SUBAGENT_GUARD_NOW=1210
+run deny  "$(adv A)" "and that one is open in turn" "$LD" SUBAGENT_GUARD_NOW=1220
+run allow "$(stop A advisor)" "it ends" "$LD" SUBAGENT_GUARD_NOW=1230
+run allow "$(adv A)" "a 3rd advisor within the hour allowed (no hourly cap)" "$LD" SUBAGENT_GUARD_NOW=1240
+run deny  "$(adv A)" "an advisor with no end recorded blocks until the expiry" "$LD" SUBAGENT_GUARD_NOW=$((1240+1799))
+run allow "$(adv A)" "allowed at the expiry (a lost SubagentStop blocks 30 minutes at most)" "$LD" SUBAGENT_GUARD_NOW=$((1240+1800))
+out="$(printf '%s' "$(stop Z advisor)" | env SUBAGENT_GUARD_LEDGER_DIR="$L" SUBAGENT_GUARD_NOW=1 bash "$HOOK" 2>/dev/null)"
+if [ -z "$out" ]; then pass=$((pass+1)); echo "  ok   SubagentStop prints nothing (never blocks a subagent's stop)"
+else fail=$((fail+1)); echo "  FAIL SubagentStop printed: $out"; fi
 run allow "$(adv B)" "another session's advisor is independent" "$LD" SUBAGENT_GUARD_NOW=1200
 run allow "$(adv '')" "no session_id: the 1st advisor allowed" "$LD" SUBAGENT_GUARD_NOW=1200
 for i in 2 3 4 5 6; do run deny "$(adv '')" "no session_id: advisor #$i denied (shared bucket, not a free pass)" "$LD" SUBAGENT_GUARD_NOW=1200; done

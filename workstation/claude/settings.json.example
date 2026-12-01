@@ -173,6 +173,18 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/subagent-model-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   },
   "permissions": {
