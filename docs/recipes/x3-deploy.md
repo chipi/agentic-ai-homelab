@@ -54,8 +54,9 @@ The Tailscale ACL (chipi/infra `tailscale/policy.hujson`) lets `tag:homelab-host
   `x3-ollama-down` alert is not firing.
 - `x3-host`: `container_uptime_seconds{box="x3"}` and `service_up{box="x3"}` in VictoriaMetrics, and
   `x3_host_last_push_timestamp` under a minute old.
-- `dir-usage`: `host_dir_scan_complete{box="x3"}` is 1 for both roots and `host_dir_scan_timestamp` under
-  70 minutes old (a full pass took ~5 minutes on 2026-12-02).
+- `dir-usage`: `last_over_time(host_dir_scan_complete{box="x3"}[2h])` is 1 for both roots and
+  `host_dir_scan_timestamp` under 70 minutes old (a full pass took ~6 minutes on 2026-12-02). The series
+  get one sample an hour, so a plain instant query finds nothing: read them through `last_over_time`.
 
 ## Undo
 

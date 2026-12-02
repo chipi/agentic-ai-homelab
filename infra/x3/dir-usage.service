@@ -6,5 +6,7 @@ After=network-online.target
 Type=oneshot
 Nice=19
 IOSchedulingClass=idle
+# the first pass peaked at 16.9 GB, the walk's page cache charged to the unit; above this it is reclaimed
+MemoryHigh=2G
 TimeoutStartSec=75min
 ExecStart=/usr/bin/python3 %h/deploy/agentic-ai-homelab/infra/x3/dir-usage.py --box x3 --root /work --root %h --timeout 1800 --push https://vm.tail6d0ed4.ts.net/api/v1/import/prometheus
