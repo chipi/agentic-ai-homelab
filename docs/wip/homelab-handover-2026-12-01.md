@@ -73,6 +73,22 @@ DGX in `prod`, no robotics job queued, no background watch open.
 - command-ask-guard lets a bare `--force-with-lease` of a feature branch through (6e3e52c), rolled
   out to the mini's claude account and the laptop.
 
+## Agent tooling on the machines (2026-12-01)
+
+- **lean-ctx: the X3 runs 3.10.5, the MBP 3.12.9.** 3.12.9 on the X3 crashed every shell with a stack
+  overflow (its own updater too); rolled back to the v3.10.5 gnu release (SHA256SUMS checked). The crash
+  did not reproduce with throwaway configs; cause unknown. The crashing binary is kept at
+  `~/.cache/claude-tmp/claude-1000/lc3105/lean-ctx-3.12.9-crashing`. Repo config (873f9d6):
+  `rules_injection = "dedicated"`, `[updates] auto_update = false`, so no machine moves on its own.
+- **Auto-compact at 300000 tokens** on the X3, the mini's `claude` account and the MBP (d3bd1dc).
+  First reading 2026-12-02 (X3, 12 sessions, 15,377 requests): median 187,000 (was 285,000), p90
+  259,000, max 467,000; 8 of 12 sessions still peaked above 300,000, not yet explained (sessions not
+  restarted since the change, or compaction firing late). Follow-up on 2026-12-05: re-run
+  `python3 docs/wip/ctx_sizes.py 2026-12-01T12:00:00` (main-session context per request), explain the
+  peaks over 300,000, count compactions, and look for sessions that compact too often or lose work.
+- **subagent-model-guard:** one advisor at a time, ended by SubagentStop, 30 min expiry (06ec379), on
+  all three machines.
+
 ## Eval catalogs (evh-serve)
 
 - eval-harness 0.9 (d84bf4c, untagged): robotics-evals (09:44Z), podcast-evals 5df0002 (10:08Z) and
