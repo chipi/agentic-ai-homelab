@@ -1,0 +1,10 @@
+[Unit]
+Description=Measure the X3's disk usage by directory every hour
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
