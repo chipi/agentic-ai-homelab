@@ -2437,6 +2437,35 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: gt, params: [0] } }]
 
+      # --- MOSS not ready ---------------------------------------------------------------
+      # infra-target-down reads up{job="moss-app"}, which a MOSS still loading (or stopping) passes when its
+      # /metrics answers. dgx_service_up{service="moss"} is 1 only when /health says status ok (4421a22);
+      # no rule read it (flotilla's inventory, 2026-11-28; operator, 2026-12-02). Robotics mode stops MOSS,
+      # so it is silent there and for 20 min after, as infra-target-down is. Over 2026-11-28..12-02 that
+      # series was 0 outside robotics for 4 minutes in all, so 15m.
+      - uid: dgx-moss-not-ready
+        title: "MOSS on the DGX not ready"
+        condition: threshold
+        for: 15m
+        noDataState: OK
+        labels: { severity: warning, kind: infra, host: dgx-llm-1, service: moss, environment: prod }
+        annotations:
+          summary: "MOSS on dgx-llm-1 has not answered /health with status ok for 15 min (outside robotics mode): stuck loading, stopping or down. docker ps and docker logs for moss on dgx-llm-1; ~/bin/gpu-mode-swap.sh status."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: '(max(dgx_service_up{service="moss"}) == bool 0) unless on() (max(last_over_time(dgx_gpu_mode{mode="robotics"}[20m])) == 1)'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
       # --- A mini service not answering ----------------------------------------------
       # infra/mini-metrics/push.sh asks each service's health route every 20 s (HTTP 200 within 3 s =
       # service_up 1); no rule read it (flotilla's inventory, 2026-11-28; operator's go). One alert per
