@@ -82,7 +82,7 @@
   function alertNoise(changes) {
     const open = {}, by = {};
     for (const c of changes) {
-      const k = [c.name, c.instance, c.host, c.detail].join('\u0000');
+      const k = c.name + '\u0000' + (c.series != null ? c.series : [c.instance, c.host, c.detail].join('\u0000'));
       const r = by[c.name] = by[c.name] || { name: c.name, severity: c.severity, muted: MUTED.has(c.name), fired: 0, selfCleared: 0, ms: [], firingNow: 0 };
       if (c.change === 'fired') { r.fired++; if (!open[k]) open[k] = { at: c.at, name: c.name }; }
       else if (open[k]) { const d = c.at - open[k].at; delete open[k]; r.ms.push(d); if (d < NOISY.selfClearMs) r.selfCleared++; }
@@ -231,7 +231,9 @@
       out.push({ at: a.time, name, instance: lab.instance || null, host: lab.host || null, severity: lab.severity || null,
                  // a provider incident's own name, stage and page (Cloudflare, Hetzner status alerts)
                  detail: [lab.name, lab.status, lab.impact && 'impact ' + lab.impact].filter(Boolean).join(', ') || null,
-                 link: lab.link || null, change: fired ? 'fired' : 'resolved', annotationId: a.id });
+                 link: lab.link || null, change: fired ? 'fired' : 'resolved', annotationId: a.id,
+                 // the alert's whole label set: pairs a fire with its resolve when one rule has many series (runners)
+                 series: Object.keys(lab).filter(k => !/^__/.test(k)).sort().map(k => k + '=' + lab[k]).join(', ') });
     }
     return out.sort((a, b) => a.at - b.at);
   }

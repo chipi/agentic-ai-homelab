@@ -87,6 +87,9 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
     check('noise: an open firing counts as firing now, a resolve without its fire is ignored', by.stuck.firingNow === 1 && by.stuck.medianMin === null && by.orphan.fired === 0, n);
     check('noise: muted rules are counted and marked', by['Cloudflare incident on a component we use'].muted === true, n);
     check('noise: noisy rules first, count matches', n.noisy === 2 && n.rules[0].noisy && n.rules[1].noisy && !n.rules[2].noisy, n.rules.map(r => r.name));
+    const runners = HS.alertNoise([ch('runner', 'fired', 0, { series: 'runner=a' }), ch('runner', 'fired', 1 * M, { series: 'runner=b' }),
+      ch('runner', 'resolved', 5 * M, { series: 'runner=a' }), ch('runner', 'resolved', 7 * M, { series: 'runner=b' })]).rules[0];
+    check('noise: overlapping series of one rule pair by their own labels', runners.fired === 2 && runners.selfCleared === 2 && runners.firingNow === 0 && runners.medianMin === 5, runners);
     check('noise: one line names the counts', HS.noiseLine(by.flappy) === 'flappy: fired 5×, 5 cleared by itself within 30 min, median 10 min', HS.noiseLine(by.flappy));
   }
   const ae = await HS.alerts(src([], new Error('401')));
