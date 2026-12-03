@@ -124,6 +124,11 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   graphs the same numbers, and records `hub_slo_last_success_timestamp`. It runs after the heartbeat, on its own: a
   failure there is logged on the job's line (`service levels failed: ...`) and never changes the rest of the job or its
   exit code. `node status-job.js --slo-only` runs just this part (writes `slo.json`, pushes the gauges).
+  And `www/alert-noise.json` (served at `/alert-noise.json`; operator, 2026-12-03): each alert rule's firings over
+  7 days from Grafana's state history (`alertNoise` in `hub-status.js`): fired, cleared by itself within 30 min,
+  median firing length, firing now, muted. A rule that fired 5+ times or cleared by itself 3+ times is **noisy**:
+  a structural problem, fixed at the cause or relaxed in `rules.yaml`. The Levels tab draws the table; the
+  Monday briefing lists the noisy rules (a "Noisy alerts" section and one needs-you line).
   `status.json` also carries `assistantSpend`: the assistant's answers by backend (X3 local, free; OpenRouter
   `assistant-cloud`, paid) per Spend-tab window, read from the mini LiteLLM's spend log through
   `docker exec litellm-postgres psql` (the container's own credentials), and pushed as

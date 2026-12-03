@@ -56,6 +56,10 @@ rules stopped firing in robotics mode; the CI runner rule's nightly window cover
 follows prod's logic: dark, memory and OOM were already critical, and prod's DGX models (vLLM :8003
 and :8005) not served are critical too, as the site not answering is, outside robotics mode.
 
+**Noisy rules are reviewed weekly.** A rule that fired 5+ times in 7 days, or cleared by itself
+within 30 min 3+ times, is listed in Monday's briefing and on the hub's Levels tab ("Alert noise",
+from `infra/homelab-home/hub-status.js` `alertNoise`). Each one is fixed at the cause or relaxed here.
+
 ## Notification policies
 
 Routing model: **route by severity, not by channel**. The tree stays stable as channels are added/removed; only the receiver reference changes. What `policies.yaml` does today:

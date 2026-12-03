@@ -74,6 +74,34 @@
     'Home internet down (3m)',
     'Mac mini docker VM cannot reach the internet (2 probes in a row)',
   ]);
+  // Noisy alerts (operator, 2026-12-03): a rule that fires often, or clears by itself, is a structural
+  // problem to fix at the cause or relax, not an incident. Per rule over the changes given (alertChanges):
+  // firings, the ones that cleared by themselves within 30 min, the median firing length, still firing.
+  // A rule at or over either NOISY bar is noisy. Muted rules count too: silent noise is still noise.
+  const NOISY = { fired: 5, selfCleared: 3, selfClearMs: 30 * 60e3 };
+  function alertNoise(changes) {
+    const open = {}, by = {};
+    for (const c of changes) {
+      const k = [c.name, c.instance, c.host, c.detail].join('\u0000');
+      const r = by[c.name] = by[c.name] || { name: c.name, severity: c.severity, muted: MUTED.has(c.name), fired: 0, selfCleared: 0, ms: [], firingNow: 0 };
+      if (c.change === 'fired') { r.fired++; if (!open[k]) open[k] = { at: c.at, name: c.name }; }
+      else if (open[k]) { const d = c.at - open[k].at; delete open[k]; r.ms.push(d); if (d < NOISY.selfClearMs) r.selfCleared++; }
+    }
+    for (const o of Object.values(open)) by[o.name].firingNow++;
+    const rules = Object.values(by).map(r => {
+      const s = r.ms.slice().sort((a, b) => a - b), med = s.length ? s[Math.floor((s.length - 1) / 2)] : null;
+      return { name: r.name, severity: r.severity, muted: r.muted, fired: r.fired, selfCleared: r.selfCleared,
+               medianMin: med == null ? null : Math.round(med / 60e3), firingNow: r.firingNow,
+               noisy: r.fired >= NOISY.fired || r.selfCleared >= NOISY.selfCleared };
+    }).sort((a, b) => (b.noisy - a.noisy) || (b.fired - a.fired) || a.name.localeCompare(b.name));
+    return { bar: { fired: NOISY.fired, selfCleared: NOISY.selfCleared, selfClearMin: NOISY.selfClearMs / 60e3 },
+             noisy: rules.filter(r => r.noisy).length, rules };
+  }
+  // one line per noisy rule, the same words in the briefing and on the hub
+  function noiseLine(r) {
+    return r.name + ': fired ' + r.fired + '×' + (r.selfCleared ? ', ' + r.selfCleared + ' cleared by itself within 30 min' : '')
+      + (r.medianMin != null ? ', median ' + r.medianMin + ' min' : '') + (r.firingNow ? ', firing now' : '') + (r.muted ? ' (muted)' : '');
+  }
   async function alerts(src) {
     let list = [];
     try { list = await src.alerts(); } catch (e) { return { ok: false, critical: [], warning: [], info: [], plumbing: 0 }; }
@@ -390,7 +418,7 @@
     return out;
   }
 
-  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, reminders, all, AREAS, MUTED };
+  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, reminders, all, AREAS, MUTED, alertNoise, noiseLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HubStatus = api;
 })(typeof window !== 'undefined' ? window : globalThis);

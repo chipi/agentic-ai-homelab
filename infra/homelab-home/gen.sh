@@ -250,6 +250,8 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
 </section>
 <section class=tab id=t-levels>
 <div id=slo_tab><p class=muted>loading&hellip;</p></div>
+<h2 style="margin-top:28px">Alert noise, last 7 days</h2>
+<div id=noise_tab><p class=muted>loading&hellip;</p></div>
 </section>
 <section class=tab id=t-ci>
 <div id=ci_tab><p class=muted>loading&hellip;</p></div>
@@ -2113,7 +2115,22 @@ async function overview(){
   const low=C.low;
   set('ov_credit','<div class=cv'+(low?' style="color:#f85149"':'')+'>'+usd(c)+'</div><div class=muted style="font-size:12px">'+(low?'under $1: auto top-up did not refill it':'of credit bought')+'</div>');
   set('ov_credit_s',usd(c));}
-function refresh(){sloLevels();ciTab();overview();services().then(projects);spendModels();siteGroups();fleetCards();automation();fleetDetail();hetzner();reminders();cloudflare();providers();uptime();alerts();podcastHealth();mini();dgx();x3();prod();fleet();delivery();fresh();if(document.getElementById('t-projects')?.classList.contains('on'))projectsPage();}
+// Alert noise (hub-status.js alertNoise): the status job's alert-noise.json as it is. A noisy rule is a
+// structural problem: fix the cause or relax the rule. The Monday briefing lists the same rules.
+async function alertNoise(){
+  const el=document.getElementById('noise_tab');if(!el)return;let d=null;
+  try{const r=await fetch('/alert-noise.json',{cache:'no-store'});d=r.ok?await r.json():null;}catch(e){d=null;}
+  let h;
+  if(!d||d.error)h='<p class=muted>not available'+(d&&d.error?': '+d.error:'')+'</p>';
+  else{const row=r=>'<tr><td>'+r.name.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+(r.muted?' <span class=muted>(muted)</span>':'')+'</td><td class=u>'+r.fired+'</td><td class=u>'+r.selfCleared+'</td><td class=u>'+(r.medianMin==null?'&mdash;':r.medianMin+' min')+'</td><td class=u>'+(r.firingNow?'yes':'')+'</td></tr>';
+    const head='<tr><th>Rule</th><th>Fired</th><th>Cleared by itself &lt;'+d.bar.selfClearMin+' min</th><th>Median</th><th>Now</th></tr>';
+    const noisy=d.rules.filter(r=>r.noisy),rest=d.rules.filter(r=>!r.noisy);
+    h='<p class=muted>Noisy: fired '+d.bar.fired+'+ times, or cleared by itself '+d.bar.selfCleared+'+ times. Fix the cause or relax the rule. As of '+new Date(d.takenAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'.</p>'
+      +(noisy.length?'<table>'+head+noisy.map(row).join('')+'</table>':'<p>No noisy rule.</p>')
+      +(rest.length?'<details><summary class=muted>'+rest.length+' other rule'+(rest.length>1?'s':'')+' fired</summary><table>'+head+rest.map(row).join('')+'</table></details>':'');}
+  if(el.innerHTML!==h)el.innerHTML=h;
+}
+function refresh(){sloLevels();ciTab();alertNoise();overview();services().then(projects);spendModels();siteGroups();fleetCards();automation();fleetDetail();hetzner();reminders();cloudflare();providers();uptime();alerts();podcastHealth();mini();dgx();x3();prod();fleet();delivery();fresh();if(document.getElementById('t-projects')?.classList.contains('on'))projectsPage();}
 refresh();setInterval(refresh,30000);
 </script>
 SCRIPT

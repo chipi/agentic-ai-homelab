@@ -60,7 +60,7 @@ async function newErrors(from) {
 }
 
 // what needs the operator, most urgent first, at most 5 (decided here, in code)
-function needsYou(st, errors, rem) {
+function needsYou(st, errors, rem, noise) {
   const items = [];
   // the operator's dated reminders (reminders.json, HS.reminders): overdue beside a site down, coming beside the fleet's queue
   for (const r of (rem && rem.items) || []) items.push({ rank: r.state === 'overdue' ? 1 : 3,
@@ -78,6 +78,7 @@ function needsYou(st, errors, rem) {
   if (st.credit && st.credit.low) items.push({ rank: 3, text: 'OpenRouter credit ' + usd(st.credit.leftUsd) + ', under $1: auto top-up did not refill it', link: 'https://openrouter.ai/settings/credits' });
   al.warning.filter(a => !/credit/i.test(a.name)).forEach(a => items.push({ rank: 4, text: 'Warning: ' + a.name + (a.instance ? ' (' + a.instance + ')' : ''), link: 'https://grafana.tail6d0ed4.ts.net/alerting/list' }));
   if (st.sites && st.sites.state === 'mid') st.sites.below999.forEach(h => items.push({ rank: 5, text: h.host + ' at ' + (h.avail24h * 100).toFixed(2) + '% over 24 h', link: PUBLIC + '/#sites' }));
+  if (noise && noise.noisy) items.push({ rank: 5, text: noise.noisy + ' noisy alert rule' + (noise.noisy > 1 ? 's' : '') + ' this week: fix the cause or relax', link: PUBLIC + '/briefing/' });
   items.sort((a, b) => a.rank - b.rank);
   return { items: items.slice(0, 5), more: Math.max(0, items.length - 5) };
 }
@@ -127,7 +128,11 @@ function render(b) {
       + '<p class=m>Containers started (deploys, restarts)</p>' + (b.restarts == null ? NA : (b.restarts.length ? '<ul>' + b.restarts.map(r => '<li>' + esc(hhmm(r.at)) + ' ' + esc(r.box) + ' · ' + esc(r.name) + '</li>').join('') + '</ul>' : '<p>None.</p>'))
       + '<p class=m>New GlitchTip issues</p>' + (b.errors == null ? NA : (b.errors.length ? '<ul>' + b.errors.map(e => li({ text: e.id + ' · ' + e.title + ' (' + e.count + ')', link: e.link })).join('') + '</ul>' : '<p>None open.</p>'))
       + (b.resolvedNew ? '<p class=m>plus ' + b.resolvedNew + ' new issue' + (b.resolvedNew > 1 ? 's' : '') + ' already resolved</p>' : ''))
-    + sect('Numbers', '<ul><li>OpenRouter yesterday ' + usd(sp.yesterdayUsd) + ' (7-day average ' + usd(sp.avg7dUsd) + ')</li><li>OpenRouter this month ' + usd(sp.monthUsd) + '</li><li>Credit left ' + usd(cr.leftUsd) + '</li></ul>')
+    + (b.noise === undefined ? '' : sect('Noisy alerts, last 7 days', b.noise == null ? NA
+        : (b.noise.noisy ? '<p class=m>Fired ' + b.noise.bar.fired + '+ times, or cleared by itself within ' + b.noise.bar.selfClearMin + ' min ' + b.noise.bar.selfCleared + '+ times: fix the cause or relax the rule.</p><ul>'
+          + b.noise.rules.filter(r => r.noisy).map(r => '<li>' + esc(HS.noiseLine(r)) + '</li>').join('') + '</ul>' : '<p>None: every rule fired under ' + b.noise.bar.fired + ' times.</p>')
+        + '<p class=m><a href="' + esc(PUBLIC) + '/#levels">every rule on the hub</a></p>'))
+    + sect('Numbers','<ul><li>OpenRouter yesterday ' + usd(sp.yesterdayUsd) + ' (7-day average ' + usd(sp.avg7dUsd) + ')</li><li>OpenRouter this month ' + usd(sp.monthUsd) + '</li><li>Credit left ' + usd(cr.leftUsd) + '</li></ul>')
     + sect('All green', '<p>' + esc(b.green.join(' · ') || '—') + '</p>')
     + (b.missing.length ? '<p class=m>Not available this morning: ' + esc(b.missing.join('; ')) + '</p>' : '')
     + '</html>';
@@ -142,11 +147,13 @@ async function main() {
   const safe = async (label, f) => { try { return await f(); } catch (e) { missing.push(label + ': ' + e.message); return null; } };
   const alertChangesL = await safe('alert history', () => alertChanges(from, now));
   const restartsL = await safe('container inventory', () => restarts(from, now));
+  // Mondays: the week's noisy alert rules, the structural review (fix the cause or relax the rule)
+  const noise = now.getDay() === 1 ? await safe('alert noise', async () => HS.alertNoise(await HS.alertChanges(S.statusSource(), now.getTime() - 7 * 86400e3, now.getTime()))) : undefined;
   // open new issues are listed; new ones already resolved/ignored only counted (same rule as status.json)
   const allNew = await safe('GlitchTip', () => newErrors(from));
   const errors = allNew ? allNew.filter(HS.isOpen) : null, resolvedNew = allNew ? allNew.length - errors.length : null;
   const rem = await safe('reminders.json', () => HS.reminders(JSON.parse(fs.readFileSync(process.env.HUB_REMINDERS || path.join(__dirname, 'reminders.json'), 'utf8')), now.getTime()));
-  const needs = needsYou(status, errors || [], rem);
+  const needs = needsYou(status, errors || [], rem, noise);
   const green = [];
   if (status.sites && status.sites.state === 'up') green.push('sites ' + status.sites.up + '/' + status.sites.total);
   for (const [box, b] of Object.entries(status.boxes || {})) if (b.state === 'up') green.push(box);
@@ -167,7 +174,7 @@ async function main() {
   const op = await opening(facts);
   if (!op.text) missing.push('opening: ' + op.why);
   const date = now.toLocaleDateString('en-CA');
-  const b = { date, madeAt: now.getTime(), windowLabel, headline, needs, alertChanges: alertChangesL, alertGroups: groups, restarts: restartsL, errors, resolvedNew, green, status, opening: op, missing };
+  const b = { date, madeAt: now.getTime(), windowLabel, headline, needs, alertChanges: alertChangesL, alertGroups: groups, restarts: restartsL, errors, resolvedNew, green, status, opening: op, missing, noise };
   const html = render(b);
   S.writeAtomic(path.join(DIR, date + '.html'), html);
   S.writeAtomic(path.join(DIR, date + '.json'), JSON.stringify(b, null, 1));

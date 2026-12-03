@@ -69,6 +69,26 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
     const hub = [...HS.MUTED].sort();
     check('alerts: MUTED equals policies.yaml\'s muted alertnames', names.length > 0 && JSON.stringify(names) === JSON.stringify(hub), { names, hub });
   }
+  {
+    // alert noise: per rule, firings, self-cleared within 30 min, median, still firing, muted, the bars
+    const M = 60e3, ch = (name, change, at, extra = {}) => Object.assign({ name, change, at, instance: null, host: null, detail: null, severity: 'warning' }, extra);
+    const flap = [0, 1, 2, 3, 4].flatMap(i => [ch('flappy', 'fired', i * 100 * M), ch('flappy', 'resolved', i * 100 * M + 10 * M)]);
+    const n = HS.alertNoise(flap.concat([
+      ch('slow', 'fired', 0), ch('slow', 'resolved', 300 * M),
+      ch('bouncy', 'fired', 0, { instance: 'a' }), ch('bouncy', 'resolved', 5 * M, { instance: 'a' }),
+      ch('bouncy', 'fired', 0, { instance: 'b' }), ch('bouncy', 'resolved', 6 * M, { instance: 'b' }),
+      ch('bouncy', 'fired', 50 * M, { instance: 'a' }), ch('bouncy', 'resolved', 52 * M, { instance: 'a' }),
+      ch('stuck', 'fired', 0), ch('orphan', 'resolved', 10 * M),
+      ch('Cloudflare incident on a component we use', 'fired', 0)]));
+    const by = Object.fromEntries(n.rules.map(r => [r.name, r]));
+    check('noise: 5 firings is noisy, with self-cleared count and median', by.flappy.noisy && by.flappy.fired === 5 && by.flappy.selfCleared === 5 && by.flappy.medianMin === 10, by.flappy);
+    check('noise: 3 self-cleared across instances is noisy at 3 firings', by.bouncy.noisy && by.bouncy.fired === 3 && by.bouncy.selfCleared === 3, by.bouncy);
+    check('noise: one long firing is not noisy', !by.slow.noisy && by.slow.selfCleared === 0 && by.slow.medianMin === 300, by.slow);
+    check('noise: an open firing counts as firing now, a resolve without its fire is ignored', by.stuck.firingNow === 1 && by.stuck.medianMin === null && by.orphan.fired === 0, n);
+    check('noise: muted rules are counted and marked', by['Cloudflare incident on a component we use'].muted === true, n);
+    check('noise: noisy rules first, count matches', n.noisy === 2 && n.rules[0].noisy && n.rules[1].noisy && !n.rules[2].noisy, n.rules.map(r => r.name));
+    check('noise: one line names the counts', HS.noiseLine(by.flappy) === 'flappy: fired 5×, 5 cleared by itself within 30 min, median 10 min', HS.noiseLine(by.flappy));
+  }
   const ae = await HS.alerts(src([], new Error('401')));
   check('alerts: a failing alertmanager is ok:false, not an empty all-clear', ae.ok === false, ae);
 

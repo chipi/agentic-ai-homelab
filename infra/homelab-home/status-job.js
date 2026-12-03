@@ -18,6 +18,8 @@ const OUT = process.env.HUB_OUT || path.join(__dirname, 'www/status.json');
 const TIMELINE = path.join(path.dirname(OUT), 'timeline.json'), TIMELINE_DIR = path.join(path.dirname(OUT), 'timeline');
 const TIMELINE_HOURS = 48;
 const ANALYTICS = path.join(path.dirname(OUT), 'analytics.json');
+// www/alert-noise.json: each rule's firings over 7 days, noisy ones first (served at /alert-noise.json)
+const NOISE = path.join(path.dirname(OUT), 'alert-noise.json'), NOISE_DAYS = 7;
 const FLEET = path.join(path.dirname(OUT), 'fleet.json'), FLEET_DIR = path.join(path.dirname(OUT), 'fleet');
 const SLO_CATALOGUE = path.join(__dirname, 'slo-catalogue.json'), SLO = path.join(path.dirname(OUT), 'slo.json');
 
@@ -65,6 +67,10 @@ async function main() {
   const head = { from: tl.from, to: tl.to, timezone: tl.timezone, missing: tl.missing };
   for (const [k, evs] of Object.entries(tl.byKind)) S.writeAtomic(path.join(TIMELINE_DIR, k + '.json'), JSON.stringify(Object.assign({ kind: k, count: evs.length }, head, { lines: evs.map(e => e.line) }), null, 1));
   S.writeAtomic(path.join(TIMELINE_DIR, 'last-night.json'), JSON.stringify(Object.assign({ kind: 'last-night', window: tl.lastNight.local, count: tl.lastNightLines.length }, head, { lines: tl.lastNightLines }), null, 1));
+  let noise;
+  try { noise = Object.assign({ takenAt: status.takenAt, days: NOISE_DAYS }, HS.alertNoise(await HS.alertChanges(src, to - NOISE_DAYS * 86400e3, to))); }
+  catch (e) { noise = { takenAt: status.takenAt, days: NOISE_DAYS, error: String(e && e.message || e) }; }
+  S.writeAtomic(NOISE, JSON.stringify(noise, null, 1));
   let an; try { an = await HS.analytics(src); } catch (e) { an = { ok: false, reason: String(e && e.message || e) }; }
   S.writeAtomic(ANALYTICS, JSON.stringify(an, null, 1));
   let fq; try { fq = await HS.fleetQueue(src); } catch (e) { fq = { ok: false, reason: String(e && e.message || e) }; }
@@ -84,6 +90,7 @@ async function main() {
   let slo; try { slo = await serviceLevels(src); } catch (e) { slo = 'failed: ' + (e && e.message || e); }
   console.log(status.takenAt + ' wrote ' + OUT + ' (' + body.length + ' bytes), ' + logged
     + '; timeline ' + tl.count + ' events' + (tl.missing.length ? ' (missing: ' + tl.missing.join('; ') + ')' : '')
+    + '; alert noise ' + (noise.error ? 'failed: ' + noise.error : noise.noisy + ' noisy of ' + noise.rules.length)
     + '; fleet ' + (fq.ok ? fq.needsYou + ' need you, ' + fq.openEscalatedCount + ' open escalated' + (fq.unreadable.length ? ' (unreadable: ' + fq.unreadable.join('; ') + ')' : '') : 'failed: ' + fq.reason)
     + '; analytics ' + (an.ok ? an.sites.length + ' sites' + (an.sites.some(x => x.error) ? ' (errors: ' + an.sites.filter(x => x.error).map(x => x.site).join(', ') + ')' : '') : 'failed: ' + an.reason)
     + '; service levels ' + slo
