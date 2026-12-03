@@ -61,9 +61,22 @@
   // Alerts: one notification surface (Grafana's alertmanager). Plumbing states are wiring problems,
   // counted apart and never shown as incidents. One entry per alertname + instance.
   const PLUMB = new Set(['DatasourceNoData', 'DatasourceError', 'Watchdog']);
+  // Good to know: the alertnames policies.yaml mutes (never sent; operator, 2026-12-03). Grafana reports
+  // them active like any other, so the hub keeps them out of the warning bar by name. test_status.js
+  // fails when this list and policies.yaml's muted routes differ.
+  const MUTED = new Set([
+    'Provider incident or maintenance on what we use (GitHub, OpenRouter)',
+    'Cloudflare incident on a component we use',
+    'Hetzner bulletin for our datacenter (prod-podcast, NBG1-DC3)',
+    'n8n egress proxy refused a host',
+    'Mac mini colima auto-restarted (host↔VM forward broke and was recovered)',
+    'Container near its memory limit on prod (>85%)',
+    'Home internet down (3m)',
+    'Mac mini docker VM cannot reach the internet (2 probes in a row)',
+  ]);
   async function alerts(src) {
     let list = [];
-    try { list = await src.alerts(); } catch (e) { return { ok: false, critical: [], warning: [], plumbing: 0 }; }
+    try { list = await src.alerts(); } catch (e) { return { ok: false, critical: [], warning: [], info: [], plumbing: 0 }; }
     const seen = new Set(), uniq = [];
     for (const a of list.filter(a => (a.status || {}).state === 'active')) {
       const l = a.labels || {}, k = l.alertname + '|' + (l.instance || '');
@@ -72,10 +85,12 @@
     const item = a => { const l = a.labels || {}, an = a.annotations || {};
       return { name: l.alertname, instance: l.instance || null, severity: l.severity || null, summary: an.summary || null, since: a.startsAt || null, substrate: l.meta === 'true' }; };
     const real = uniq.filter(a => !PLUMB.has((a.labels || {}).alertname));
+    const muted = a => MUTED.has((a.labels || {}).alertname);
     return {
       ok: true,
-      critical: real.filter(a => (a.labels || {}).severity === 'critical').map(item),
-      warning: real.filter(a => (a.labels || {}).severity !== 'critical').map(item),
+      critical: real.filter(a => (a.labels || {}).severity === 'critical' && !muted(a)).map(item),
+      warning: real.filter(a => (a.labels || {}).severity !== 'critical' && !muted(a)).map(item),
+      info: real.filter(muted).map(item),
       plumbing: uniq.length - real.length,
     };
   }
@@ -375,7 +390,7 @@
     return out;
   }
 
-  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, reminders, all, AREAS };
+  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, reminders, all, AREAS, MUTED };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HubStatus = api;
 })(typeof window !== 'undefined' ? window : globalThis);

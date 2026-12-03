@@ -845,13 +845,15 @@ async function alerts(){
   // wiring problems: shown muted, never as incidents.
   const el=document.getElementById('alertbar');if(!el)return;
   const A=await HubStatus.alerts(HS);if(!A.ok){el.innerHTML='';return;}
-  const crit=A.critical,warn=A.warning,plumb={length:A.plumbing};
+  const crit=A.critical,warn=A.warning,info=A.info||[],plumb={length:A.plumbing};
   const line=a=>'<b>'+a.name+(a.instance?' · '+a.instance:'')+'</b>'+(a.summary?' — '+a.summary.slice(0,110):'')+(a.substrate?' <span style="opacity:.7">[substrate — yours alone]</span>':'');
   let html='';
   if(crit.length)html+='<a class="abar crit" href="'+G+'/alerting/list">&#128308; '+crit.map(line).join('<br>')+'</a>';
   if(warn.length)html+='<a class="abar warn" href="'+G+'/alerting/list">&#9888;&#65039; '+warn.map(line).join('<br>')+'</a>';
+  // good to know (muted in policies.yaml, never sent): one grey line, so amber means "yours to act on"
+  if(info.length)html+='<a class="abar plumb info" href="'+G+'/alerting/list">Good to know (not sent): '+info.map(line).join('<br>')+'</a>';
   if(plumb.length)html+='<a class="abar plumb" href="'+G+'/alerting/list">'+plumb.length+' plumbing alert(s) (NoData/Error) — observability wiring, not incidents</a>';
-  el.innerHTML=html;el.dataset.warn=warn.length;el.dataset.plumb=plumb.length;
+  el.innerHTML=html;el.dataset.warn=warn.length;el.dataset.info=info.length;el.dataset.plumb=plumb.length;
 }
 async function fresh(){
   // box lamps from HubStatus.boxes: green under 3 minutes since the last sample, grey lagging, red gone
@@ -2096,7 +2098,7 @@ function notices(){
   const crit=bars.flatMap(b=>[...b.querySelectorAll('.abar.crit')]).map(e=>e.outerHTML).join('');
   const cb=document.getElementById('critbar');if(cb.innerHTML!==crit)cb.innerHTML=crit;
   const n=(b,sel)=>b.querySelectorAll(sel).length,a=bars[2].dataset;
-  const parts=[[+(a.warn||0),'alert'],[n(bars[0],'.abar:not(.crit)'),'Hetzner'],[n(bars[1],'.abar:not(.crit)'),'Cloudflare'],[n(bars[3],'.abar[data-provider="github"]:not(.crit)'),'GitHub'],[n(bars[3],'.abar[data-provider="openrouter"]:not(.crit)'),'OpenRouter'],[n(bars[4],'.abar.warn'),'reminder'],[+(a.plumb||0)+n(bars[4],'.abar.plumb'),'plumbing']]
+  const parts=[[+(a.warn||0),'alert'],[n(bars[0],'.abar:not(.crit)'),'Hetzner'],[n(bars[1],'.abar:not(.crit)'),'Cloudflare'],[n(bars[3],'.abar[data-provider="github"]:not(.crit)'),'GitHub'],[n(bars[3],'.abar[data-provider="openrouter"]:not(.crit)'),'OpenRouter'],[n(bars[4],'.abar.warn'),'reminder'],[+(a.info||0),'good to know'],[+(a.plumb||0)+n(bars[4],'.abar.plumb'),'plumbing']]
     .filter(p=>p[0]).map(p=>p[0]+' '+p[1]+((p[1]==='alert'||p[1]==='reminder')&&p[0]>1?'s':''));
   const det=document.getElementById('notices');det.hidden=!parts.length;
   const t=parts.length?'Notices: '+parts.join(' &middot; '):'';

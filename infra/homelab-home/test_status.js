@@ -58,6 +58,17 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
     act('slow', 'warning'), act('DatasourceNoData', 'critical'), { status: { state: 'suppressed' }, labels: { alertname: 'muted', severity: 'critical' } }]));
   check('alerts: critical deduped, warning kept, plumbing counted apart, inactive dropped',
     a.ok && a.critical.length === 1 && a.critical[0].instance === 'mini' && a.warning.length === 1 && a.plumbing === 1, a);
+  const am = await HS.alerts(src([], [act('Cloudflare incident on a component we use', 'warning'), act('Home internet down (3m)', 'critical'), act('slow', 'warning')]));
+  check('alerts: muted (good to know) names leave the warning and critical bars for info',
+    am.critical.length === 0 && am.warning.length === 1 && am.info.length === 2, am);
+  {
+    // the hub's list is policies.yaml's: every muted route matched by one exact alertname
+    const fs = require('fs'), path = require('path');
+    const pol = fs.readFileSync(path.join(__dirname, '../observability/backend/grafana/provisioning/alerting/policies.yaml'), 'utf8');
+    const names = [...pol.matchAll(/matchers: \['alertname = "([^"]+)"'\]\s*\n\s*mute_time_intervals: \[always\]/g)].map(m => m[1]).sort();
+    const hub = [...HS.MUTED].sort();
+    check('alerts: MUTED equals policies.yaml\'s muted alertnames', names.length > 0 && JSON.stringify(names) === JSON.stringify(hub), { names, hub });
+  }
   const ae = await HS.alerts(src([], new Error('401')));
   check('alerts: a failing alertmanager is ok:false, not an empty all-clear', ae.ok === false, ae);
 

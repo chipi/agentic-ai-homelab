@@ -30,7 +30,9 @@ policies:
       # operator has to act). Outside providers' status pages (theirs to fix; the impact on us has
       # its own rules), self-healing or self-enforcing events, a warning sign with a rule behind it,
       # and the two that cannot be delivered when they fire: Grafana sends from the mini, through
-      # the home internet and the VM's egress. Exact titles, one route each.
+      # the home internet and the VM's egress. Exact titles, one route each. The hub shows these on a
+      # grey "good to know" line from the same list (homelab-home/hub-status.js MUTED; test_status.js
+      # fails when the two differ).
       - receiver: default
         matchers: ['alertname = "Provider incident or maintenance on what we use (GitHub, OpenRouter)"']
         mute_time_intervals: [always]
