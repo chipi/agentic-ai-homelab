@@ -102,6 +102,7 @@ nav:
     - X3 storage separation (one-time migration): recipes/x3-storage-separation.md
     - X3 storage safety-copy retirement: recipes/x3-storage-safety-copy-retirement.md
     - X3 staging engine (robotics-lab): recipes/x3-staging-engine.md
+    - flotilla host agents: recipes/flotilla-host-agents.md
   - Reference:
     - Operator rules (reasons and incidents): reference/operator-rules.md
   - Reading:

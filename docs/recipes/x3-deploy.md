@@ -13,6 +13,7 @@ services are systemd **user** units, linked from a deploy checkout on `main`, so
 |---|---|
 | deploy a change | `git -C ~/deploy/agentic-ai-homelab pull --ff-only && systemctl --user daemon-reload && systemctl --user restart ollama alloy-research` (`x3-host` needs no restart: the timer runs the script fresh each minute) |
 | status | `systemctl --user status ollama alloy-research x3-host.timer dir-usage.timer` |
+| flotilla's host agent | a system unit, not ours: `systemctl status flotilla-host`; see [flotilla host agents](flotilla-host-agents.md) |
 | what is loaded | `curl -s http://100.92.54.65:11435/api/ps` |
 | logs | `tail -f ~/.local/state/ollama/ollama.log`; in VictoriaLogs `instance:x3 service:ollama` (`service:assistant` before 2026-11-19) |
 | a test of a model over ~35 GB | the operator's call (it swaps out the assistant's model; GPU memory rule in `infra/x3/AGENTS.md`) |

@@ -89,6 +89,13 @@ DGX in `prod`, no robotics job queued, no background watch open.
 - **subagent-model-guard:** one advisor at a time, ended by SubagentStop, 30 min expiry (06ec379), on
   all three machines.
 
+## flotilla host agents (2026-12-03)
+
+- `x3`, `homelab` (the mini) and `macbook` are installed and connected at flotilla sha-5605d8c; `mini`
+  is revoked. The mini's `worker-ops.env` and `flotillad.yaml` now name `homelab`, and fleets b36f09d
+  is deployed. The admin token file on the mini must follow any rotate of user `marko`. All of it:
+  [`recipes/flotilla-host-agents.md`](../recipes/flotilla-host-agents.md).
+
 ## Eval catalogs (evh-serve)
 
 - eval-harness 0.9 (d84bf4c, untagged): robotics-evals (09:44Z), podcast-evals 5df0002 (10:08Z) and
