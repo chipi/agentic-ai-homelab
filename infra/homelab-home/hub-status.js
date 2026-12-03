@@ -71,6 +71,7 @@
     'n8n egress proxy refused a host',
     'Mac mini colima auto-restarted (host↔VM forward broke and was recovered)',
     'Container near its memory limit on prod (>85%)',
+    'OpenRouter vertical spend high (over USD 100 month-to-date)',
     'Home internet down (3m)',
     'Mac mini docker VM cannot reach the internet (2 probes in a row)',
   ]);

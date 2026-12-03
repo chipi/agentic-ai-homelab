@@ -173,10 +173,14 @@ groups:
       # both boxes (DGX unified memory: a model load can eat it fast — 5m `for`
       # keeps one transient spike from paging). noDataState OK: these metrics
       # vanish when a box is DARK — that's the dead-man rules' job, not this one.
+      # `for` 15m since 2026-12-03 (operator: it kept coming back and recovering): 14-day replay
+      # (11-19..12-03), 5m gave 13 firings, 10 of them X3 dips of 1-17 min while a model loaded;
+      # 15m gives 3 and keeps the real one (DGX, 11-20 11:23 to 11-21 00:30). Below 5% still
+      # pages after 2 min (infra-mem-crit), so a fast squeeze is not hidden.
       - uid: infra-mem-low
         title: "Host memory low (<10% available)"
         condition: threshold
-        for: 5m
+        for: 15m
         noDataState: OK
         labels: { severity: warning, kind: infra }
         annotations:

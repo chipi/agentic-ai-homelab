@@ -57,6 +57,12 @@ policies:
         matchers: ['alertname = "Container near its memory limit on prod (>85%)"']
         mute_time_intervals: [always]
         continue: false
+      # Month-to-date spend over USD 100 stays true until the 1st, so it re-sent every 24 h; the Spend tab
+      # shows it, and an empty account has its own rule (billing-openrouter-credit-low). 2026-12-03.
+      - receiver: default
+        matchers: ['alertname = "OpenRouter vertical spend high (over USD 100 month-to-date)"']
+        mute_time_intervals: [always]
+        continue: false
       - receiver: default
         matchers: ['alertname = "Home internet down (3m)"']
         mute_time_intervals: [always]

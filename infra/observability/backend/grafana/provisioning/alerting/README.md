@@ -51,7 +51,7 @@ Review of 2026-12-03 (the week to 12-03: 139 firings, about 280 messages with th
 backups older than 26h, podcast ingestion 36h, homelab and prod logs dark, prod Alloy dropping,
 delivery worker down and outbox unreachable, flotilla silent, the mini VM's internet, home internet;
 the last two are also muted),
-because none gets worse by the minute; 8 rules muted (the list in `policies.yaml`); the DGX model
+because none gets worse by the minute; 8 rules muted (the list in `policies.yaml`; a 9th, OpenRouter month-to-date spend, the same day); the DGX model
 rules stopped firing in robotics mode; the CI runner rule's nightly window covers every runner. The DGX
 follows prod's logic: dark, memory and OOM were already critical, and prod's DGX models (vLLM :8003
 and :8005) not served are critical too, as the site not answering is, outside robotics mode.
@@ -66,7 +66,7 @@ Routing model: **route by severity, not by channel**. The tree stays stable as c
 
 - **Root receiver:** `default`, email to `$ALERT_EMAIL_TO`. Grouped by `alertname` and `job`; **group wait 30m** (a warning that clears within 30 min sends nothing), group interval 5m, **repeat every 24h**.
 - **Plumbing states** (`DatasourceNoData`, `DatasourceError`, `Watchdog`): muted. They are wiring problems, not incidents; still visible in Grafana and on the hub banner.
-- **Good to know** (8 rules by exact title, list in `policies.yaml`): muted, see "Severity" above. The hub shows them on a grey "Good to know (not sent)" line, not the amber bar; its copy of the list (`infra/homelab-home/hub-status.js` `MUTED`) is held equal by `test_status.js`.
+- **Good to know** (9 rules by exact title, list in `policies.yaml`): muted, see "Severity" above. The hub shows them on a grey "Good to know (not sent)" line, not the amber bar; its copy of the list (`infra/homelab-home/hub-status.js` `MUTED`) is held equal by `test_status.js`.
 - **`severity: critical`** → contact point `critical` (email + Slack #ops-critical), group wait 30s. Matched before the meta route, so a critical substrate alert still pushes. Warnings never reach Slack: email only, and the hub's amber bar. (The #ops-daily morning summary is parked, never built: `docs/recipes/slack-ops.md`.)
 - **`meta: "true"`** (fleetd, the VM, Grafana's own health): non-critical ones matched next, email only, never to the triage fleet.
 - **No GlitchTip route.** The old `severity=critical → glitchtip` route was removed on 2026-08-05: a matched child route stops the fall-back to the root receiver, so every critical was swallowed, and GlitchTip is a triage-fleet source, so bridging alerts into it would ingest each event twice. The `glitchtip` contact point still exists with a placeholder value; no route uses it.
