@@ -302,8 +302,8 @@ Expect it again at every gateway restart until #118 lands or HA leaves the prod 
 **Detect.** `mini-metrics/push.sh` pushes `mini_vm_usernet_syn_sent` (slots held, every
 loop) and `mini_vm_egress_ok{target="internet"|"lan"}` (an in-guest TCP connect to
 1.1.1.1:443 / 192.168.0.1:443, every third loop, ~2m20s). Alerts in `rules.yaml`:
-`mini-vm-usernet-slots-full` (warning, all 10 held ~2m), `mini-vm-egress-down` (critical,
-no internet for two probes in a row), `mini-vm-egress-lan-down` (warning, gateway
+`mini-vm-usernet-slots-full` (warning, all 10 held ~2m), `mini-vm-egress-down` (muted since
+2026-12-03, no internet for two probes in a row; Grafana could not send it anyway), `mini-vm-egress-lan-down` (warning, gateway
 unreachable >10m).
 
 **Find the holder** (read-only):

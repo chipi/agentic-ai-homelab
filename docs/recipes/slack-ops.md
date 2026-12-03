@@ -79,7 +79,9 @@ Everything runs in Grafana's own alerting on the Mac mini:
 
 What counts as critical was reviewed on 2026-11-01 against 30 days of firings: 20 rules.
 `infra-target-down` (59 firings, mostly flapping exporters) and `sec-fail2ban-ban` (routine
-bans) were demoted to warning. "Home internet down" stays critical and reaches `#ops-critical`.
+bans) were demoted to warning. Reviewed again on 2026-12-03: critical now means "broken and worse
+every minute you wait", 16 rules; "Home internet down" is muted, since Grafana sends from the
+mini through that internet. The definition and the list: the alerting README, "Severity".
 
 ## The Slack side
 

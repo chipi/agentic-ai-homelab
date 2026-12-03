@@ -34,16 +34,39 @@ Each channel is **pluggable** — its secret is sourced from the backend `.env` 
 - **`glitchtip`** (webhook → issue ingestion)  
   GlitchTip webhook URL configured in `.env` as `ALERT_GLITCHTIP_WEBHOOK_URL`. Unused since 2026-08-05 (see "No GlitchTip route" below).
 
+## Severity: what may send a message
+
+The operator's rule (2026-12-03): **a message only when the operator has to act and it will not fix
+itself.** Everything else is for the UIs (Grafana, the hub). Check a new rule against this before
+choosing its severity; a rule without a reason for `critical` is a `warning`.
+
+| Severity | The test | What is sent |
+|---|---|---|
+| `critical` | Broken right now **and worse every minute you wait**: prod or the DGX dark, Postgres down, the site not answering, a host about to run out of memory or disk, a crashloop | email + Slack #ops-critical within ~30 s, and a resolved message |
+| `warning` | Broken and needs the operator, but it waits for a desk: a backup a day late, ingestion stalled, telemetry dark, a failing job | email after **30 min**, only if still firing then; a resolved message later. Anything that clears inside 30 min sends nothing |
+| muted (`policies.yaml`) | Not the operator's to act on: an outside provider's status page, a self-healing or self-enforcing event, a warning sign with a rule behind it, an alert that cannot be delivered when it fires (Grafana sends from the mini, so "home internet down" and "VM cannot reach the internet" arrive only afterwards) | nothing; visible in Grafana |
+
+Review of 2026-12-03 (the week to 12-03: 139 firings, about 280 messages with their resolved ones;
+78 of the cleared firings lasted under 30 min): 13 rules moved from critical to warning (the four
+backups older than 26h, podcast ingestion 36h, homelab and prod logs dark, prod Alloy dropping,
+delivery worker down and outbox unreachable, flotilla silent, the mini VM's internet, home internet;
+the last two are also muted),
+because none gets worse by the minute; 8 rules muted (the list in `policies.yaml`); the DGX model
+rules stopped firing in robotics mode; the CI runner rule's nightly window covers every runner. The DGX
+follows prod's logic: dark, memory and OOM were already critical, and prod's DGX models (vLLM :8003
+and :8005) not served are critical too, as the site not answering is, outside robotics mode.
+
 ## Notification policies
 
 Routing model: **route by severity, not by channel**. The tree stays stable as channels are added/removed; only the receiver reference changes. What `policies.yaml` does today:
 
-- **Root receiver:** `default`, email to `$ALERT_EMAIL_TO`. Grouped by `alertname` and `job`; group wait 30s, group interval 5m, **repeat every 24h**.
+- **Root receiver:** `default`, email to `$ALERT_EMAIL_TO`. Grouped by `alertname` and `job`; **group wait 30m** (a warning that clears within 30 min sends nothing), group interval 5m, **repeat every 24h**.
 - **Plumbing states** (`DatasourceNoData`, `DatasourceError`, `Watchdog`): muted. They are wiring problems, not incidents; still visible in Grafana and on the hub banner.
-- **`severity: critical`** → contact point `critical` (email + Slack #ops-critical). Matched before the meta route, so a critical substrate or household alert (fleetd silent, home internet down) still pushes. Warnings never reach Slack directly; they appear in the #ops-daily morning summary.
+- **Good to know** (8 rules by exact title, list in `policies.yaml`): muted, see "Severity" above.
+- **`severity: critical`** → contact point `critical` (email + Slack #ops-critical), group wait 30s. Matched before the meta route, so a critical substrate alert still pushes. Warnings never reach Slack directly; they appear in the #ops-daily morning summary.
 - **`meta: "true"`** (fleetd, the VM, Grafana's own health): non-critical ones matched next, email only, never to the triage fleet.
 - **No GlitchTip route.** The old `severity=critical → glitchtip` route was removed on 2026-08-05: a matched child route stops the fall-back to the root receiver, so every critical was swallowed, and GlitchTip is a triage-fleet source, so bridging alerts into it would ingest each event twice. The `glitchtip` contact point still exists with a placeholder value; no route uses it.
-- **What is critical** (2026-11-01 review, 30 days of firings): 20 rules. `infra-target-down` (59 firings, mostly flapping exporters) and `sec-fail2ban-ban` (routine) were demoted to warning.
+- **What is critical:** 16 rules since the 2026-12-03 review ("Severity" above). The 2026-11-01 review (30 days of firings) had demoted `infra-target-down` (59 firings, mostly flapping exporters) and `sec-fail2ban-ban` (routine) to warning.
 
 **Who acts on a firing alert.** The triage fleet (signal-fleet) reads every firing Grafana alert, not a list. When you add a rule:
 

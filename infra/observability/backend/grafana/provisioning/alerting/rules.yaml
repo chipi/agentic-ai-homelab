@@ -758,7 +758,8 @@ groups:
       # Tuned 2026-10-29, after a 3-min episode (02:45-02:49Z: the UniFi gateway restarted, 11
       # HomeWizard polls through it hung and filled the 10 slots) that the first thresholds
       # missed. These episodes recur at every gateway restart, so: the slots being full pages
-      # (warning) within ~2 min; losing the INTERNET from the VM is critical; the LAN probe
+      # (warning) within ~2 min; losing the INTERNET from the VM is a warning too (critical until
+      # 2026-12-03; it waits for a desk, see README "Severity"); the LAN probe
       # (the gateway itself) only warns after a sustained 10 min, since a gateway restart is
       # routine. The probe runs every ~2m20s, so the egress windows are 5m (>= 2 probes):
       # "every probe in 5m failed" = two failures in a row, never one. Replayed over all
@@ -768,7 +769,7 @@ groups:
         condition: threshold
         for: 0s
         noDataState: OK
-        labels: { severity: critical, kind: infra, host: homelab, service: host-metrics, environment: operations }
+        labels: { severity: warning, kind: infra, host: homelab, service: host-metrics, environment: operations }
         annotations:
           summary: "From inside the mini's prod docker VM, every TCP connect to 1.1.1.1:443 in the last 5m failed (two probes in a row), while the mini host itself may be fine. Delivery email/push, LiteLLM and Alloy cannot reach anything new. Likely the usernet in-flight limit (see mini-vm-usernet-slots-full): find the container holding SYN_SENT connections (`colima ssh`, then `nsenter -t <pid> -n ss -tan state syn-sent` per container) and stop or fix it; a colima restart only clears it until that container refills it."
         data:
@@ -1097,9 +1098,11 @@ groups:
 
       # --- CI runners (RFC-0011): the collector (infra/homelab-home/ci-job.js) pushes gh_* every 5 minutes ---
       # A runner GitHub reports offline for 15 minutes (gh_runner_up 0); one alert per repo and runner.
-      # Not while every runner of a machine is offline at once in 02:55-03:45Z: GitHub shows all X3 runners
-      # offline about 03:05-03:30Z each night while they take jobs (a job sent at 03:15Z on 2026-11-29 started
-      # on x3-infra-1 in 2 s and passed; RFC-0011 item 28). The added term is 1 then, so the runner reads up.
+      # Not in 02:55-03:45Z: GitHub shows the X3 runners offline about 03:05-03:30Z each night while they take
+      # jobs (a job sent at 03:15Z on 2026-11-29 started on x3-infra-1 in 2 s and passed; RFC-0011 item 28).
+      # The added term is 1 then, so every runner reads up. Until 2026-12-03 it applied only when all of a
+      # machine's runners were offline at once; they drop a few at a time, so it fired 39 times in the week to
+      # 12-03, every one at 03:18-03:38Z and cleared in 5-15 min. A runner still offline at 03:45Z fires at 04:00Z.
       - uid: gh-runner-offline
         title: "CI runner offline"
         condition: threshold
@@ -1113,7 +1116,7 @@ groups:
             relativeTimeRange: { from: 1800, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (repo, runner, machine) (last_over_time(gh_runner_up[10m])) + on(machine) group_left() ((max by (machine) (last_over_time(gh_runner_up[10m])) == bool 0) * on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55))))'
+              expr: 'min by (repo, runner, machine) (last_over_time(gh_runner_up[10m])) + on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55)))'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1379,12 +1382,13 @@ groups:
       # --- The page-speed check itself failing ---------------------------------------------------
       # No load of a page worked for 3 hours (a 4xx/5xx, a timeout, the page gone), or the job stopped
       # pushing at all (no sample in 3 h). A site that is down already pages through the probes; this
-      # catches a page the probes do not watch (Orrery's /fly, /explore) and the job dying.
+      # catches a page the probes do not watch (Orrery's /fly, /explore) and the job dying: with no sample
+      # at all, `or on() vector(0)` gives one series at 0, so NoData never stands in for the alert.
       - uid: pagespeed-loads-failing
         title: "Page-speed check: no successful load for 3h"
         condition: threshold
         for: 0s
-        noDataState: Alerting
+        noDataState: OK
         labels: { severity: warning, kind: app }
         annotations:
           summary: "{{ if $labels.site }}{{ $labels.site }} {{ $labels.page }} ({{ $labels.profile }}): no load worked in 3 h{{ else }}The page-speed check pushed nothing for 3 h{{ end }}. On the mini: tail /tmp/com.homelab.pagespeed.log; sudo launchctl print system/com.homelab.pagespeed."
@@ -1393,7 +1397,7 @@ groups:
             relativeTimeRange: { from: 10800, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max by (site, page, profile) (max_over_time(pagespeed_success[3h]))'
+              expr: 'max by (site, page, profile) (max_over_time(pagespeed_success[3h])) or on() vector(0)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1696,7 +1700,7 @@ groups:
         condition: threshold
         for: 0s
         noDataState: Alerting
-        labels: { severity: critical, kind: fleet, meta: "true" }
+        labels: { severity: warning, kind: fleet, meta: "true" }
         annotations:
           summary: "No flotilla_up samples for 10m — flotillad is down, or its metrics push (through the egress proxy) is broken. Check on the mini: docker ps --filter name=flotilla; docker logs flotillad; docker exec flotillad flotilla status."
         data:
@@ -2001,7 +2005,7 @@ groups:
         # 2026-09-30 NoData replay — every real outage was already alerted by
         # mini-forward-down (the mini metrics pipeline dark).
         noDataState: OK
-        labels: { severity: critical, kind: delivery }
+        labels: { severity: warning, kind: delivery }
         annotations:
           summary: "Delivery worker down 5m — {{ $labels.channel }}. Digests/pushes are not going out. cd ~/chipi-infra/infra/delivery && docker compose up -d."
         data:
@@ -2029,7 +2033,7 @@ groups:
         condition: threshold
         for: 5m
         noDataState: OK
-        labels: { severity: critical, kind: delivery }
+        labels: { severity: warning, kind: delivery }
         annotations:
           summary: "delivery-{{ $labels.channel }} (tenant {{ $labels.tenant }}) has not reached its upstream for {{ $values.q }}s — nothing is being sent. Check the app API on prod (compose-api-1) and the mini's tailnet; reasons: delivery_outbox_poll_failures_total."
         data:
@@ -2383,8 +2387,10 @@ groups:
       # --- Prod's DGX model not served ---------------------------------------------
       # vLLM :8003 (NVFP4 Qwen3-30B-A3B, LiteLLM's hosted_vllm route for prod) is down in every GPU mode but
       # prod: 16 h on 2026-11-27 (robotics 12.2 h, free 4.2 h), while prod sent it ~2,000 requests a day and
-      # LiteLLM logged "Cannot connect to host dgx:8003" (LITELLM-PROD-9, 224 events on 11-26). It fires in a
-      # deliberate robotics or code session too, since prod is hit either way; the summary names the mode.
+      # LiteLLM logged "Cannot connect to host dgx:8003" (LITELLM-PROD-9, 224 events on 11-26). Not in
+      # robotics mode, or within 20 min of it (the swap), as dgx-moss-not-ready (operator, 2026-12-03: a
+      # deliberate robotics session is not a problem to be told about; 8 firings in the week to 12-03, all
+      # robotics). It still fires in free or code mode; the summary names the mode.
       # dgx_service_up is the mini's TCP check (infra/dgx-scrape); the `vllm` scrape job is the code-mode
       # coder on :9000, down outside code mode, so it is no signal here. Operator's ask, 2026-11-28.
       - uid: dgx-prod-model-down
@@ -2392,7 +2398,7 @@ groups:
         condition: threshold
         for: 15m
         noDataState: OK
-        labels: { severity: warning, kind: infra, host: dgx-llm-1, service: vllm8003, environment: prod }
+        labels: { severity: critical, kind: infra, host: dgx-llm-1, service: vllm8003, environment: prod }
         annotations:
           summary: "vLLM :8003 on dgx-llm-1 has been down for 15 min, DGX mode {{ if $labels.mode }}{{ $labels.mode }}{{ else }}unknown{{ end }}: prod's LiteLLM route to the DGX model fails meanwhile. If the mode is not prod, it is a mode swap left open: ~/bin/gpu-mode-swap.sh status on dgx-llm-1, and prod is back after ~/bin/gpu-mode-swap.sh prod."
         data:
@@ -2400,7 +2406,7 @@ groups:
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: '((max(dgx_service_up{service="vllm8003"}) == bool 0) * on() group_left(mode) (max by (mode) (dgx_gpu_mode) == 1)) or on() (max(dgx_service_up{service="vllm8003"}) == bool 0)'
+              expr: '(((max(dgx_service_up{service="vllm8003"}) == bool 0) * on() group_left(mode) (max by (mode) (dgx_gpu_mode) == 1)) or on() (max(dgx_service_up{service="vllm8003"}) == bool 0)) unless on() (max(last_over_time(dgx_gpu_mode{mode="robotics"}[20m])) == 1)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -2419,7 +2425,7 @@ groups:
         condition: threshold
         for: 15m
         noDataState: OK
-        labels: { severity: warning, kind: infra, host: dgx-llm-1, service: translate, environment: prod }
+        labels: { severity: critical, kind: infra, host: dgx-llm-1, service: translate, environment: prod }
         annotations:
           summary: "vLLM :8005 (translate) on dgx-llm-1 has been down for 15 min, DGX mode {{ if $labels.mode }}{{ $labels.mode }}{{ else }}unknown{{ end }}: prod's translation through the DGX fails meanwhile. If the mode is not prod, it is a mode swap left open: ~/bin/gpu-mode-swap.sh status on dgx-llm-1, and prod is back after ~/bin/gpu-mode-swap.sh prod."
         data:
@@ -2427,7 +2433,7 @@ groups:
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: '((max(dgx_service_up{service="translate"}) == bool 0) * on() group_left(mode) (max by (mode) (dgx_gpu_mode) == 1)) or on() (max(dgx_service_up{service="translate"}) == bool 0)'
+              expr: '(((max(dgx_service_up{service="translate"}) == bool 0) * on() group_left(mode) (max by (mode) (dgx_gpu_mode) == 1)) or on() (max(dgx_service_up{service="translate"}) == bool 0)) unless on() (max(last_over_time(dgx_gpu_mode{mode="robotics"}[20m])) == 1)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -2608,15 +2614,16 @@ groups:
       # mask a dead nightly.
       #
       # `or vector(99999999)` makes "the gauge is absent" fire rather than pass silently. Absent
-      # means the nightly has NEVER succeeded, or the api is not exporting — both warrant
-      # waking someone, and silent-pass is precisely how this alert spent its whole life.
+      # means the nightly has NEVER succeeded, or the api is not exporting — both need the
+      # operator, and silent-pass is precisely how this alert spent its whole life. A warning
+      # (critical until 2026-12-03): ingestion 36 h late does not get worse by the minute.
       - uid: podcast-ingest-stalled
         title: "Podcast ingestion has not run in 36h"
         condition: threshold
         for: 30m
         noDataState: Alerting
         execErrState: Alerting
-        labels: { severity: critical, kind: podcast, instance: prod-podcast, service: podcast-pipeline, environment: prod }
+        labels: { severity: warning, kind: podcast, instance: prod-podcast, service: podcast-pipeline, environment: prod }
         annotations:
           summary: "No successful full_incremental_pipeline job on prod-podcast for 36h — the nightly (cron 0 3 * * *) is not completing. Check the scheduler is registered (`scheduler: started with N enabled job(s)` in the api logs) and the job ledger at corpus/.viewer/jobs.jsonl. If the value is 99999999 the gauge is absent entirely: either the nightly has never succeeded, or the api is not exporting podcast_pipeline_last_success_age_seconds (check PODCAST_METRICS_ENABLED and that /metrics is being scraped)."
         data:
@@ -3023,7 +3030,7 @@ groups:
         for: 0m
         noDataState: Alerting
         execErrState: Alerting
-        labels: { severity: critical, kind: telemetry, host: prod-podcast, service: telemetry, environment: prod }
+        labels: { severity: warning, kind: telemetry, host: prod-podcast, service: telemetry, environment: prod }
         annotations:
           # NO Go-template syntax in this text. Grafana expands annotations as templates, so the
           # `docker inspect --format '{{index .Config.Labels ...}}'` recipe that used to live here
@@ -3210,7 +3217,7 @@ groups:
         for: 0m
         noDataState: Alerting
         execErrState: Alerting
-        labels: { severity: critical, kind: telemetry, host: homelab, service: telemetry, environment: operations }
+        labels: { severity: warning, kind: telemetry, host: homelab, service: telemetry, environment: operations }
         annotations:
           summary: "No log lines from homelab for 15m (normally ~9k/15m). Check the local Alloy/collector on the mini before assuming a host problem."
         data:
@@ -3338,7 +3345,7 @@ groups:
         for: 5m
         noDataState: OK
         execErrState: Alerting
-        labels: { severity: critical, kind: telemetry, host: prod-podcast, service: telemetry, environment: prod }
+        labels: { severity: warning, kind: telemetry, host: prod-podcast, service: telemetry, environment: prod }
         annotations:
           summary: "Alloy on prod-podcast dropped log entries in the last 15m — the sink is rejecting or unreachable. Check `reason` (queue_is_full / ingester_error / rate_limited). Most likely cause: alloy was recreated without its endpoints override and reverted to the raw, ACL-revoked homelab:9428 — verify `docker inspect alloy` lists .vps-observability-endpoints.override.yml in config_files, and re-run deploy-vps-observability-endpoints.yml if not."
         data:
@@ -3538,7 +3545,7 @@ groups:
         condition: threshold
         for: 0s
         noDataState: OK
-        labels: { severity: critical, kind: household, host: homelab, service: home-assistant, namespace: home-automation, environment: prod, meta: "true" }
+        labels: { severity: warning, kind: household, host: homelab, service: home-assistant, namespace: home-automation, environment: prod, meta: "true" }
         annotations:
           summary: "The UniFi gateway reports the home internet down for 3m (binary_sensor.internet_up, read from the gateway over the LAN). This email itself may only arrive once the internet is back."
         data:
@@ -3996,7 +4003,7 @@ groups:
         condition: threshold
         for: 0s
         noDataState: Alerting
-        labels: { severity: critical, kind: infra, instance: prod-podcast, service: podcast-postgres, environment: prod }
+        labels: { severity: warning, kind: infra, instance: prod-podcast, service: podcast-postgres, environment: prod }
         annotations:
           summary: "No successful backup-postgres-prod run for over 26 hours (closelistening_pg_backup_last_success_timestamp_seconds). The nightly 03:47Z run failed or did not start: chipi/infra Actions → backup-postgres-prod. Until it runs, a lost volume loses everything since the last good backup."
         data:
@@ -4027,7 +4034,7 @@ groups:
         condition: threshold
         for: 0s
         noDataState: Alerting
-        labels: { severity: critical, kind: infra, instance: prod-podcast, service: podcast-backups, environment: prod }
+        labels: { severity: warning, kind: infra, instance: prod-podcast, service: podcast-backups, environment: prod }
         annotations:
           summary: "No successful player app-data backup for over 26 hours (VictoriaLogs ops events: event_type:backup surface:player-appdata status:success). The nightly 04:17Z backup-player-appdata-prod failed or did not start: chipi/infra Actions → backup-player-appdata-prod. GitHub runs it 5.5-8 h late on a normal day."
         data:
@@ -4055,7 +4062,7 @@ groups:
         condition: threshold
         for: 0s
         noDataState: Alerting
-        labels: { severity: critical, kind: infra, instance: prod-podcast, service: podcast-backups, environment: prod }
+        labels: { severity: warning, kind: infra, instance: prod-podcast, service: podcast-backups, environment: prod }
         annotations:
           summary: "No successful operator app-data backup for over 26 hours (VictoriaLogs ops events: event_type:backup surface:operator-appdata status:success). The nightly 04:37Z backup-operator-appdata-prod failed or did not start: chipi/infra Actions → backup-operator-appdata-prod. GitHub runs it 5.5-8 h late on a normal day."
         data:
@@ -4087,7 +4094,7 @@ groups:
         condition: threshold
         for: 0s
         noDataState: Alerting
-        labels: { severity: critical, kind: infra, instance: prod-podcast, service: podcast-backups, environment: prod }
+        labels: { severity: warning, kind: infra, instance: prod-podcast, service: podcast-backups, environment: prod }
         annotations:
           summary: "No successful corpus snapshot backup for over 26 hours (VictoriaLogs ops events: event_type:backup surface:corpus status:success). The nightly 05:37Z backup-corpus-prod failed or did not start: chipi/infra Actions → backup-corpus-prod. GitHub runs it 5.5-8 h late on a normal day. Until it runs, a lost volume loses every episode processed since the last snapshot."
         data:

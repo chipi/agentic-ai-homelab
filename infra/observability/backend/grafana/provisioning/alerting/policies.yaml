@@ -9,7 +9,11 @@ policies:
   - orgId: 1
     receiver: default
     group_by: ["alertname", "job"]
-    group_wait: 30s
+    # Warnings wait 30 min before their first message (operator, 2026-12-03: nothing that fixes
+    # itself within 30 min sends anything). A group whose alerts all cleared inside the wait is
+    # never sent: Alertmanager sends a first notification only for a firing alert. Criticals
+    # override this below. Severity: README "Severity".
+    group_wait: 30m
     group_interval: 5m
     repeat_interval: 24h
     routes:
@@ -22,13 +26,50 @@ policies:
           - alertname =~ "DatasourceNoData|DatasourceError|Watchdog"
         mute_time_intervals: [always]
         continue: false
+      # GOOD TO KNOW: visible in Grafana, never sent (operator, 2026-12-03: messages only when the
+      # operator has to act). Outside providers' status pages (theirs to fix; the impact on us has
+      # its own rules), self-healing or self-enforcing events, a warning sign with a rule behind it,
+      # and the two that cannot be delivered when they fire: Grafana sends from the mini, through
+      # the home internet and the VM's egress. Exact titles, one route each.
+      - receiver: default
+        matchers: ['alertname = "Provider incident or maintenance on what we use (GitHub, OpenRouter)"']
+        mute_time_intervals: [always]
+        continue: false
+      - receiver: default
+        matchers: ['alertname = "Cloudflare incident on a component we use"']
+        mute_time_intervals: [always]
+        continue: false
+      - receiver: default
+        matchers: ['alertname = "Hetzner bulletin for our datacenter (prod-podcast, NBG1-DC3)"']
+        mute_time_intervals: [always]
+        continue: false
+      - receiver: default
+        matchers: ['alertname = "n8n egress proxy refused a host"']
+        mute_time_intervals: [always]
+        continue: false
+      - receiver: default
+        matchers: ['alertname = "Mac mini colima auto-restarted (host↔VM forward broke and was recovered)"']
+        mute_time_intervals: [always]
+        continue: false
+      - receiver: default
+        matchers: ['alertname = "Container near its memory limit on prod (>85%)"']
+        mute_time_intervals: [always]
+        continue: false
+      - receiver: default
+        matchers: ['alertname = "Home internet down (3m)"']
+        mute_time_intervals: [always]
+        continue: false
+      - receiver: default
+        matchers: ['alertname = "Mac mini docker VM cannot reach the internet (2 probes in a row)"']
+        mute_time_intervals: [always]
+        continue: false
       # CRITICALS -> email + Slack #ops-critical (contact point `critical`). Before the meta
-      # route on purpose: a critical substrate or household alert (fleetd silent, home
-      # internet down) is still "act now". Warnings fall through to email only and reach
+      # route on purpose: a critical substrate alert is still "act now". Warnings fall through to email only and reach
       # Slack solely through the #ops-daily morning summary. (Operator, 2026-11-01.)
       - receiver: critical
         matchers:
           - severity = "critical"
+        group_wait: 30s
         continue: false
       # prod one-offs outside the budget (chipi/infra IADR-007): one alert per container, one
       # email per hour listing every container firing in it (infra, 2026-11-08: a habit to fix,
@@ -37,7 +78,7 @@ policies:
         matchers:
           - alertname = "prod one-off container outside cl-oneoff.slice"
         group_by: ["alertname"]
-        group_wait: 2m
+        group_wait: 30m
         group_interval: 1h
         repeat_interval: 12h
         continue: false
