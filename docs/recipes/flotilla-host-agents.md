@@ -155,13 +155,18 @@ deletes the key and the next install needs a new enrolment token. For the mini, 
 
 ## Not covered
 
-- No read has run through flotillad on any of the three agents yet: the deployed flotilla (sha-e6c5193)
-  has no host-read step. The allowlists are checked by the agents loading them, not by use.
+- No read has run through flotillad on any of the three agents yet. The host-read step arrived with
+  flotilla sha-238f098 (deployed on the mini 2026-12-03 11:30Z); no case has used it since. The
+  allowlists are checked by the agents loading them, not by use.
 - The backup rerun (the mini's one write) has not been triggered through flotilla.
 - `dgx-llm-1` has a draft config and no agent; prod has neither.
 - The MacBook's file layout and audit log are not checked (above).
-- flotillad logs `versions: tolerated ... ops/{backup-monitor,case-review,process-change,rerun-backup,
-  verify-backup} has recorded versions and no spec` at startup; not checked whether it predates
-  2026-12-03; with flotilla.
+- flotillad logged `versions: tolerated ... ops/{backup-monitor,case-review,process-change,rerun-backup,
+  verify-backup} has recorded versions and no spec` at startup (routines renamed to `operator/` on
+  2026-11-27). Their only version, v1, was retired on 2026-12-03 after the sha-238f098 deploy; a
+  flotillad start without the line has not been seen yet.
+- The sha-238f098 deploy left the X3's four bugfix workers (`w-bugfix-*-omarchy`, sha-e6c5193)
+  disconnected: flotillad refuses a worker of another version. Their routines are stopped; upgrading
+  them is flotilla's.
 - No alert fires on an agent that stops connecting. `flotilla host list` shows it; nothing pages.
 - The agents' certificates end 2027-01-02; renewal is not described here (flotilla ADR-0006).
