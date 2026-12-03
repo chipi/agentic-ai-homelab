@@ -3868,7 +3868,13 @@ groups:
               # have been gone 15 minutes: on 2026-11-03 it resolved at 04:42Z and fired again at
               # 04:52Z for the same Cloudflare incident. Grafana 11.6 has no keep_firing_for.
               # Replayed on that night: two alerts (03:35-04:37, 04:43-05:19) become one (03:35-05:33).
-              expr: 'max_over_time(sum(last_over_time(cloudflare_edge_5xx{instance="homelab",window="5m",status=~"520|522|525",host!~".*:.*|mail\\..*|(www\\.)?airandspacehistory\\.com|(www\\.)?markodragoljevic\\.com"}[6m]))[15m:1m])'
+              # And at least 0.5% of the hour's requests to these hosts unreachable (operator, 2026-12-03).
+              # Replay 11-01..12-03 (Cloudflare's 5m data starts ~11-01): 22 firings -> 1 (11-03 03:40, 32
+              # in the hour, ~1%). The rest were 3-16 an hour, 0.02-0.44%: 522s spread over many hosts
+              # with no accept-queue drop on prod (ListenDrops +0), the path to Hetzner, nothing to act
+              # on. A 5-minute share floor does not work: prod's traffic is low enough that 3 errors in
+              # 5 min pass 0.5% (22 -> 15). 10-29 (29 in ~72 min) predates the data; ~1%, unreplayed.
+              expr: 'max_over_time(sum(last_over_time(cloudflare_edge_5xx{instance="homelab",window="5m",status=~"520|522|525",host!~".*:.*|mail\\..*|(www\\.)?airandspacehistory\\.com|(www\\.)?markodragoljevic\\.com"}[6m]))[15m:1m]) and on() ((sum(last_over_time(cloudflare_edge_requests{instance="homelab",class="5xx_unreachable",window="1h",host!~".*:.*|mail\\..*|(www\\.)?airandspacehistory\\.com|(www\\.)?markodragoljevic\\.com"}[15m])) / sum(last_over_time(cloudflare_edge_requests{instance="homelab",window="1h",host!~".*:.*|mail\\..*|(www\\.)?airandspacehistory\\.com|(www\\.)?markodragoljevic\\.com"}[15m]))) >= 0.005)'
               instant: true
               queryType: instant
           - refId: r
