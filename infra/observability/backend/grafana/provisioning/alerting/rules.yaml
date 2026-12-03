@@ -1722,6 +1722,33 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: lt, params: [1] } }]
 
+      # flotillad's own host check, per host agent (flotilla 4afc7f2, RFC-0018 §10): 1 when observe,
+      # diagnose and act all pass. flotillad reads each agent hourly itself, so for 75m tolerates one
+      # failed hourly read (flotilla, 2026-12-03). A laptop asleep is hosts_intermittent in flotillad.yaml
+      # and does not drop the gauge. No data is OK: flotillad down is flotilla-silent.
+      - uid: flotilla-host-check-failing
+        title: "flotilla host check failing"
+        condition: threshold
+        for: 75m
+        noDataState: OK
+        labels: { severity: warning, kind: fleet, meta: "true" }
+        annotations:
+          summary: "flotilla's host check on {{ $labels.host }} has not passed for 75 minutes (observe, diagnose or act). On the mini: docker exec -i -e FLOTILLA_TOKEN_FILE=/dev/stdin flotillad /usr/local/bin/flotilla host check < ~/flotilla/admin-marko.token. Recipe: docs/recipes/flotilla-host-agents.md."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'max by (host) (last_over_time(flotilla_host_check{layer="all"}[15m]))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+
       # A routine is stale when its last ok run is older than the freshness its spec declares
       # (flotilla_routine_freshness_seconds, pushed per routine), or it has none in a day. platform/heartbeat
       # stale = the platform is broken whatever the fleets say. 10m grace covers a deploy.
