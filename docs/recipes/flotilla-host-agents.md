@@ -29,13 +29,13 @@ The flotilla CLI on the mini, with the operator's token on stdin, never on a com
 docker exec -i -e FLOTILLA_TOKEN_FILE=/dev/stdin flotillad /usr/local/bin/flotilla host list < ~/flotilla/admin-marko.token
 ```
 
-## What runs where (2026-12-03)
+## What runs where (2026-12-03, 17:20Z)
 
 | Agent name | Machine | Service | Built from | Allowlist (flotilla-fleets `hosts/<name>/config.json`) |
 |---|---|---|---|---|
-| `x3` | the X3 (`omarchy`) | systemd system unit `flotilla-host.service` | flotilla 5605d8c | `disk.btrfs_df`, `disk.df`, `disk.mounts`, `host.uptime`, `mem.free`, `proc.top_rss` |
-| `homelab` | the Mac mini | launchd daemon `com.flotilla.host` | flotilla 5605d8c | `backup.rerun_observability` (write, 1 an hour), `disk.df`, `host.uptime`, `proc.top` |
-| `macbook` | the MacBook | launchd daemon `com.flotilla.host` | flotilla 5605d8c | `disk.df`, `host.uptime`, `proc.top` |
+| `x3` | the X3 (`omarchy`) | systemd system unit `flotilla-host.service` | flotilla 67b600c | `disk.btrfs_df`, `disk.df`, `disk.mounts`, `host.uptime`, `mem.free`, `proc.top_rss` |
+| `homelab` | the Mac mini | launchd daemon `com.flotilla.host` | flotilla 67b600c | `backup.rerun_observability` (write, 1 an hour), `disk.df`, `host.uptime`, `proc.top` |
+| `macbook` | the MacBook | launchd daemon `com.flotilla.host` | flotilla 67b600c | `disk.df`, `host.uptime`, `proc.top` |
 | `mini` | the Mac mini | — | flotilla efbf975 | revoked 2026-12-03 09:33:52Z, replaced by `homelab` |
 
 The names are the metrics `instance` label of each host on purpose: flotillad sends a case's reads to
@@ -127,8 +127,19 @@ ACL.
 
 ### Upgrade
 
+Since flotilla 67b600c (ADR-0006 section 9 amendment) an agent updates itself: flotillad's image carries
+signed agent builds in `/opt/flotilla/host-releases` (flotillad logs "host agent releases ...
+signed=true" at start), and a connected agent new enough to update itself fetches the build for
+flotillad's tag. From then on a flotillad deploy moves the agents too. Agents older than 67b600c do not
+update themselves.
+
 `deploy/host/install.sh upgrade <ssh target> --ref <sha> --os ... --arch ... [--config FILE]` replaces
-the binary and, with `--config`, the config; the enrolment and key stay.
+the binary and, with `--config`, the config; the enrolment and key stay. It still changes an agent's
+config, or moves an agent too old to update itself. It needs an ssh alias for the target and sudo
+on the host.
+
+After any upgrade, prove each host end to end: `flotilla host probe NAME host.uptime` (operator
+token), then `flotilla host check`. On 2026-12-03 that read `HOST CHECK PASS: 3 hosts`.
 
 ### Remove
 
