@@ -118,7 +118,26 @@ if oc.parent.exists():
                    for m in models}}
     write_json(oc, d)
     print(f"opencode: provider alibaba, {len(models)} models ({oc})")
+    # 2.x reads a `permissions:` list (action, resource, effect); 1.x a `permission:` map keyed by tool name and
+    # ignores the list (opencode 1.18.33 on the MacBook Pro let ali-planner write and run bash, 2026-12-04)
+    oc_bin = find_tool("opencode")
+    ver = subprocess.run([oc_bin, "--version"], capture_output=True, text=True, timeout=30).stdout if oc_bin else ""
+    major = int(m.group(1)) if (m := re.search(r"(\d+)\.\d+", ver)) else 2
     for r, v in roles.items():
+        if major < 2:
+            perm = ["permission:"]
+            if not can(r, "bash"):  # everything off, its own tools back on (an MCP server's shell is a tool too)
+                perm.append('  "*": deny')
+                perm += [f"  {a}: allow" for a in ("read", "grep", "glob", "list")
+                         if can(r, "glob" if a == "list" else a)]
+                perm.append("  bash: deny")
+            if not (can(r, "edit") or can(r, "write")):
+                perm.append("  edit: deny")
+            perm += ["  task:", '    "*": deny'] + (['    "ali-advisor": allow'] if can(r, "advisor") else [])
+            write_text(oc.parent / "agents" / f"ali-{r}.md", frontmatter(
+                [f"description: {q(v['description'])}", "mode: subagent", f"model: alibaba/{v['alias']}"] + perm,
+                prompt(r, "ali-advisor")))
+            continue
         rules = []
         if not can(r, "bash"):
             # a shell denial does not cover an MCP server's tools (lean-ctx's shell wrote a file for the planner), so a
@@ -135,7 +154,7 @@ if oc.parent.exists():
         write_text(oc.parent / "agents" / f"ali-{r}.md", frontmatter(
             [f"description: {q(v['description'])}", "mode: subagent", f"model: alibaba/{v['alias']}"] + perms,
             prompt(r, "ali-advisor")))
-    print(f"opencode: {len(roles)} subagents ali-<role> ({oc.parent / 'agents'})")
+    print(f"opencode {major}.x: {len(roles)} subagents ali-<role> ({oc.parent / 'agents'})")
 else:
     print("opencode: not installed here (no ~/.config/opencode), skipped")
 
