@@ -35,6 +35,12 @@ GT_ADDR = "100.121.204.22"           # GlitchTip's tailnet address (SSRF guard)
 # the read-only GlitchTip token (GlitchTip token "assistant chat read-only": event/project/org read)
 ENV = dict(l.strip().split("=", 1) for l in open(os.path.join(HERE, ".env")) if "=" in l and not l.startswith("#"))
 GT_TOKEN = ENV["ASSISTANT_GLITCHTIP_TOKEN"]
+# The second brain's three read-only MCP servers (the Slack agent's own, on the mini), through
+# second-brain.tail6d0ed4.ts.net; each checks its own bearer token (copied from the mini into .env).
+SB = "second-brain.tail6d0ed4.ts.net"
+SB_SERVERS = [("library", "/mcp", "SB_LIBRARY_TOKEN", "Second brain library", "the operator's notes, papers and saved articles: search, read"),
+              ("docs", "/mcp/case1-docs", "SB_DOCS_TOKEN", "Second brain docs", "the operator's Google Drive meeting notes and Docs: search, read"),
+              ("tasks", "/mcp/case1-tasks", "SB_TASKS_TOKEN", "Second brain tasks", "the operator's Google Tasks: list")]
 
 
 def functions_of(spec):
@@ -193,6 +199,10 @@ def openwebui():
         {"url": f"https://{GT}", "path": f"https://{HUB}/glitchtip-openapi.json", "type": "openapi", "auth_type": "bearer",
          "key": GT_TOKEN, "config": {"enable": True},
          "info": {"id": "glitchtip", "name": "Homelab errors (GlitchTip)", "description": GT_SPEC["info"]["description"]}},
+    ] + [
+        {"url": f"https://{SB}{path}", "path": "", "type": "mcp", "auth_type": "bearer", "key": ENV[var],
+         "config": {"enable": True}, "info": {"id": sid, "name": name, "description": desc}}
+        for sid, path, var, name, desc in SB_SERVERS
     ]
     call(OPENWEBUI, "POST", "/api/v1/configs/tool_servers", tok, {"TOOL_SERVER_CONNECTIONS": servers})
     # Web search through the homelab's SearXNG (infra/searxng; the chat route's C4). Three results, whose
@@ -220,9 +230,10 @@ def openwebui():
                       "capabilities": caps},
              "params": {"system": PROMPT.replace("{{DATE}}", "{{CURRENT_DATETIME}}")}}
     # "Chat": the everyday ChatGPT-style model (docs/reference/x3-chat-model.md C1-C4), the same `assistant`
-    # route, with web search on by default and no homelab tools.
+    # route, with web search on by default, the second brain's tools, and no homelab tools.
     chat = {"id": "chat", "base_model_id": "assistant", "name": "Chat",
-            "meta": {"description": "everyday chat on the homelab's own model, with web search",
+            "meta": {"description": "everyday chat on the homelab's own model, with web search and the second brain",
+                     "toolIds": [f"server:mcp:{sid}" for sid, *_ in SB_SERVERS],
                      "capabilities": caps, "defaultFeatureIds": ["web_search", "memory"]},
             # legacy: with the Web Search toggle on, Open WebUI searches before every answer. Under native
             # tool calling the model decides, and Qwen3-30B answered from memory with an invented link
