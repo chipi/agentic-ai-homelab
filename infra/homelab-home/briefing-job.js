@@ -7,7 +7,7 @@
 // phone through Home Assistant's companion app, and records its last success in VictoriaMetrics.
 //
 // --dry-run: build and write the page, but no push, no metric. Env: HUB_BRIEFING_DIR, HUB_PUBLIC,
-// HUB_BRIEFING_MODEL (assistant: the X3, failing over to OpenRouter), HUB_BRIEFING_NOTIFY (mobile_app_iphone); sources: hub-sources.js.
+// HUB_BRIEFING_MODEL (assistant: the chat route, X3 then the DGX then the cloud), HUB_BRIEFING_NOTIFY (mobile_app_iphone); sources: hub-sources.js.
 'use strict';
 const fs = require('fs');
 const path = require('path');

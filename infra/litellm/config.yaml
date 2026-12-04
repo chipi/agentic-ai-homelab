@@ -150,7 +150,7 @@ model_list:
 
   # `vision`: the chat route's image reader (C5, the team pattern): Open WebUI's image filter sends it each
   # image with the question and hands its description to the text model. gemma4:12b on the X3
-  # (infra/x3/llama-vision.service), then the same model family on OpenRouter (the assistant's key). A
+  # (infra/x3/llama-vision.service), then Qwen3.8-Flash on the Alibaba token plan (`vision-cloud`). A
   # 12B on one picture answers in a few seconds; 60 s covers a large one.
   - model_name: vision
     litellm_params:
@@ -162,11 +162,18 @@ model_list:
       cooldown_time: 60
       input_cost_per_token: 0
       output_cost_per_token: 0
+  # vision-cloud: Qwen3.8-Flash on the Alibaba token plan, like assistant-cloud (operator 2026-12-04: not
+  # OpenRouter); it read the test invoice correctly in 4.5 s.
   - model_name: vision-cloud
     litellm_params:
-      model: openrouter/google/gemma-4-26b-a4b-it
-      api_key: os.environ/OPENROUTER_API_KEY_ASSISTANT
+      model: anthropic/qwen3.8-flash
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
       timeout: 60
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.15e-6
+      output_cost_per_token: 0.47e-6
 
   - model_name: second-brain
     litellm_params:
