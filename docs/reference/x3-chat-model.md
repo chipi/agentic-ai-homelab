@@ -123,6 +123,13 @@ U7 and U8 (operator, 2026-12-04) grow from what exists:
 - U8 adds reading a whole conversation (`channels:history`, `groups:history`) and writing notes back.
 - U8 sends other people's messages to the model. With a cloud last-resort fallback, they can reach the
   cloud when both local backends are down.
+- **For the bake-off** (operator, 2026-12-04; building U7 and U8 comes later):
+  - U7's actions: create a task, add to the second brain library, check the homelab's status, draft a
+    message, with the tooling that exists.
+  - U8 runs only when asked. Action items go to Google Tasks (or Google notes), the easiest path from
+    the n8n Google flows, with no new authentication now. Other people's messages stay local only.
+  - In the bake-off the tools are recorded and replayed, so no Slack or Google access is needed to
+    score them.
 
 **The principle: the most value from the least memory** (operator, 2026-12-04). This is a chat model,
 not a coding one: large context is not a goal.
@@ -179,6 +186,27 @@ question; how that model does on the X3 against its hosted copy is another.
   The chat bake-off calls each provider's OpenAI-style chat endpoint, with its own aliases and a cap.
 - **Hosted arms are judged on quality and latency only:** memory has no meaning for them. Their cost per
   run is reported.
+
+## One route for every use case (operator, 2026-12-04)
+
+Every caller goes to LiteLLM on the mini, through one model group with the same rules:
+
+1. Ollama on the X3 (local)
+2. llama-server on the X3 (local)
+3. vLLM on the DGX (local, production)
+4. the hosted copy (cloud, last resort)
+
+- **The DGX step is the same model:** `NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4` on the DGX's production
+  vLLM, which serves Close Listening first.
+  - It takes the triage fleet's terms: one call at a time, a short timeout, and no calls 00:00–05:30
+    UTC or during an announced reprocess.
+  - The production side agrees to it before it is added.
+  - Whether LiteLLM can switch a backend off by time of day is not checked yet.
+- **Callers keep their alias names** (`assistant`, `second-brain`) as names for the group, and their own
+  keys, so traces and spend still show who called.
+- **`second-brain` now falls back to the cloud** as the last step, which replaces the 2026-11-26 "no cloud".
+  U8, a different case, stays local only.
+- **Home Assistant joins last, as its own item.** Its Ollama integration cannot point at LiteLLM.
 
 ## The runtime as an axis (operator, 2026-12-04)
 
