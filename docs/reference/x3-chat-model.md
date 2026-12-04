@@ -142,8 +142,8 @@ What the new cases change:
   - **The team is wired as a tool** (operator, 2026-12-04). The vision model is only a tool the text
     model calls (`describe_image`: an image and a question in, text out). The operator never talks to it
     directly, and the text model writes every answer.
-- **Web browsing needs a search backend, and none exists:** no SearXNG, Brave or Tavily is set up. Choosing
-  and running one is a decision before C4 can run.
+- **Web browsing needs a search backend, and none exists yet.** The choice is SearXNG, self-hosted
+  and free (operator, 2026-12-04). It is not set up yet.
   - Open WebUI and LibreChat each have a web search feature that takes such a backend.
   - For the bake-off, frozen search results and pages keep the arms comparable.
 - **C1–C3 have no truth from a snapshot:** they need a judge or a rubric, and the judge must first be
@@ -192,7 +192,7 @@ question; how that model does on the X3 against its hosted copy is another.
 
 1. **Lay out what we have.** This page.
 2. **Solidify the use cases:** done above (U1, U2 and C1–C5 primary; U3–U6 secondary). The
-   measure is value per GB held. Open: a hard memory ceiling, if any, and the search backend for C4.
+   measure is value per GB held. Memory band 8–32 GB, SearXNG for search, and vision as a tool are decided.
 3. **Design the chat bake-off** on eval-harness 0.9:
    - one dataset per use case, with frozen tool responses for the tool-using ones;
    - the scoring per item, the repeats, and the latency and memory limits as guards.
