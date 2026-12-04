@@ -1,0 +1,21 @@
+[Unit]
+Description=llama.cpp llama-server with gemma4:12b on the X3, port 11437 (the chat route's image reader behind LiteLLM's vision alias)
+After=network-online.target
+
+[Service]
+# The vision half of the chat team (docs/reference/x3-chat-model.md, C5; operator 2026-12-04): the text
+# model never sees an image. Open WebUI's image filter sends each image to LiteLLM's `vision` alias, and
+# the text model answers from the description. Ollama's gemma4:12b files, by digest (`ollama rm` breaks this
+# unit): the model and its image projector (mmproj).
+# Memory: about 10 GiB of GTT. With Ollama and llama-server (Qwen) that is ~59 of 62 GiB, measured 2026-12-04.
+# -b/-ub 2048: an image needs non-causal attention over all its tokens in one batch; at the default 512
+# llama.cpp caps an image at 512 tokens.
+Environment=MODEL=%h/.ollama/models/blobs/sha256-bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391
+Environment=MMPROJ=%h/.ollama/models/blobs/sha256-0cb0cd0a5c499d92942caa22fe5abb98f6e8874868d590e2b094ece4ac8e6d28
+Environment=LOG_DIR=%h/.local/state/llama-vision
+ExecStart=/bin/sh -c 'mkdir -p "$$LOG_DIR" && exec %h/.local/opt/llama.cpp-1.1.1/llama-server -m "$$MODEL" --mmproj "$$MMPROJ" --alias gemma4:12b -c 8192 -b 2048 -ub 2048 -np 1 -ngl 999 --jinja --metrics --host 100.92.54.65 --port 11437 >>"$$LOG_DIR/llama-vision.log" 2>&1'
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

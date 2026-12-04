@@ -28,9 +28,12 @@ the same box for its own runs.
   - Both stay loaded: about 49 of the 62 GiB GTT together (measured 2026-12-04), so ~13 GiB is left. A
     test of another model now has that much room beside them, not ~35 GB.
   - Upgrading llama.cpp, like Ollama, names the version in the unit and is the operator's call.
+- **The image reader: the `llama-vision` unit** (gemma4:12b, `100.92.54.65:11437`, 2026-12-04), behind LiteLLM's `vision`
+  alias. With it the three servers hold ~59 of the 62 GiB GTT: a further model test on the X3 needs one of them
+  stopped first.
 - **Ollama upgrades are the operator's call.** The unit runs `~/.local/opt/ollama-<version>` and names
   the version; the eval harness's results were measured on it, so ask first.
-- **Ports 11435 (Ollama) and 11436 (llama-server, 2026-12-04) are the only ones open to the tailnet**
+- **Ports 11435 (Ollama), 11436 (llama-server) and 11437 (llama-vision, 2026-12-04) are the only ones open to the tailnet**
   for our services, and only `tag:homelab-host` may reach them (chipi/infra `tailscale/policy.hujson`). Don't publish another port without the
   ACL and ufw change being agreed.
 - `assistant-ui-eval/` is the throwaway UI comparison (RFC-0008 phase 3); it runs from the dev

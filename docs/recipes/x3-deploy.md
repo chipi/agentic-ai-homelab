@@ -11,8 +11,8 @@ services are systemd **user** units, linked from a deploy checkout on `main`, so
 
 | What | Command (on the X3) |
 |---|---|
-| deploy a change | `git -C ~/deploy/agentic-ai-homelab pull --ff-only && systemctl --user daemon-reload && systemctl --user restart ollama llama-server alloy-research` (`x3-host` needs no restart: the timer runs the script fresh each minute) |
-| status | `systemctl --user status ollama llama-server alloy-research x3-host.timer dir-usage.timer` |
+| deploy a change | `git -C ~/deploy/agentic-ai-homelab pull --ff-only && systemctl --user daemon-reload && systemctl --user restart ollama llama-server llama-vision alloy-research` (`x3-host` needs no restart: the timer runs the script fresh each minute) |
+| status | `systemctl --user status ollama llama-server llama-vision alloy-research x3-host.timer dir-usage.timer` |
 | flotilla's host agent | a system unit, not ours: `systemctl status flotilla-host`; see [flotilla host agents](flotilla-host-agents.md) |
 | what is loaded | `curl -s http://100.92.54.65:11435/api/ps`; llama-server: `curl -s http://100.92.54.65:11436/v1/models` |
 | logs | `tail -f ~/.local/state/ollama/ollama.log`; in VictoriaLogs `instance:x3 service:ollama` (`service:assistant` before 2026-11-19) |
@@ -38,6 +38,7 @@ git clone https://github.com/chipi/agentic-ai-homelab.git ~/deploy/agentic-ai-ho
 D=~/deploy/agentic-ai-homelab
 ln -sfn $D/infra/x3/ollama.service ~/.config/systemd/user/ollama.service
 ln -sfn $D/infra/x3/llama-server.service ~/.config/systemd/user/llama-server.service
+ln -sfn $D/infra/x3/llama-vision.service ~/.config/systemd/user/llama-vision.service
 ln -sfn $D/infra/observability/hosts/x3/alloy-research.service ~/.config/systemd/user/alloy-research.service
 ln -sfn $D/infra/x3/x3-host.service ~/.config/systemd/user/x3-host.service
 ln -sfn $D/infra/x3/x3-host.timer ~/.config/systemd/user/x3-host.timer
@@ -46,7 +47,7 @@ ln -sfn $D/infra/x3/dev-engine-prune.timer ~/.config/systemd/user/dev-engine-pru
 ln -sfn $D/infra/x3/dir-usage.service ~/.config/systemd/user/dir-usage.service
 ln -sfn $D/infra/x3/dir-usage.timer ~/.config/systemd/user/dir-usage.timer
 systemctl --user daemon-reload
-systemctl --user enable --now ollama llama-server x3-host.timer dev-engine-prune.timer dir-usage.timer
+systemctl --user enable --now ollama llama-server llama-vision x3-host.timer dev-engine-prune.timer dir-usage.timer
 systemctl --user restart alloy-research
 ```
 
@@ -58,7 +59,7 @@ sudo ufw allow in on tailscale0 to any port 11435 proto tcp comment 'homelab ass
 ```
 
 The Tailscale ACL (chipi/infra `tailscale/policy.hujson`) lets `tag:homelab-host` reach
-`omarchy:11435` and `omarchy:11436` (llama-server, 2026-12-04), and nothing else on the X3.
+`omarchy:11435`, `omarchy:11436` (llama-server) and `omarchy:11437` (llama-vision, 2026-12-04), and nothing else on the X3.
 
 ## Verification
 
@@ -77,8 +78,8 @@ The Tailscale ACL (chipi/infra `tailscale/policy.hujson`) lets `tag:homelab-host
 ## Undo
 
 ```bash
-systemctl --user disable --now ollama llama-server x3-host.timer dir-usage.timer
-rm ~/.config/systemd/user/ollama.service ~/.config/systemd/user/llama-server.service ~/.config/systemd/user/x3-host.service ~/.config/systemd/user/x3-host.timer ~/.config/systemd/user/dir-usage.service ~/.config/systemd/user/dir-usage.timer && systemctl --user daemon-reload
+systemctl --user disable --now ollama llama-server llama-vision x3-host.timer dir-usage.timer
+rm ~/.config/systemd/user/ollama.service ~/.config/systemd/user/llama-server.service ~/.config/systemd/user/llama-vision.service ~/.config/systemd/user/x3-host.service ~/.config/systemd/user/x3-host.timer ~/.config/systemd/user/dir-usage.service ~/.config/systemd/user/dir-usage.timer && systemctl --user daemon-reload
 sudo ufw delete allow in on tailscale0 to any port 11435 proto tcp
 ```
 
