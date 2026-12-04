@@ -98,9 +98,16 @@ model_list:
   #   order 3  the DGX's prod vLLM, FP4 (the transparent proxy below); the operator runs it and changes
   #            GPU modes in the day: used whenever it is up, with no time window (operator, 2026-12-04)
   #   then     `assistant-cloud` (the fallbacks at the end)
-  # A failed call goes to the next order at once (LiteLLM's order fallback), and a failed deployment
-  # sits out 60 s (cooldown_time), so a hung X3 no longer costs its timeout on every call as it did
-  # with one deployment (measured 2026-11-03: ~31 s each). No retries: the next backend is the retry.
+  # A failed call goes to the next order at once (LiteLLM's order fallback). No retries: the next
+  # backend is the retry. Measured 2026-12-04 through the gateway:
+  #   - Ollama stopped: llama-server answered in 0.2-0.4 s.
+  #   - Both X3 backends stopped: the DGX answered in 0.3 s.
+  #   - A refused backend sits out 60 s (cooldown_time).
+  #   - A HUNG Ollama (SIGSTOP) still costs its 30 s timeout on every call (5 of 5 at 29.5 s, then
+  #     llama-server). LiteLLM 1.96's default cooldown needs a failure rate over a minimum of requests
+  #     per minute, which 30 s timeouts never reach. Its allowed_fails_policy is router-wide, so it
+  #     would also cool down the single-deployment prod aliases. Not changed; the x3-ollama-down
+  #     alert covers it.
   # The callers keep their alias and key; only the patience differs: `assistant` (the briefing, the
   # chat UIs, Grafana, the judge) 30 s, `second-brain` (the n8n agent's long tool turns) 120 s.
   # `second-brain` falls back to the cloud too (operator 2026-12-04, replacing 2026-11-26's none).
