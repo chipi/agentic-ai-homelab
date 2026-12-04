@@ -161,8 +161,8 @@ question; how that model does on the X3 against its hosted copy is another.
 ## The runtime as an axis (operator, 2026-12-04)
 
 - **Today:** Ollama serves the X3 chat model; vLLM serves the DGX's models.
-- **The candidate:** llama.cpp 1.0 (`llama-server`), released 2026-11-13 by ggml-org, the llama.cpp team
-  that joined Hugging Face in February 2026.
+- **The candidate (operator, 2026-12-04):** llama.cpp 1.0 (`llama-server`), released 2026-11-13 by
+  ggml-org, the llama.cpp team that joined Hugging Face in February 2026.
   - Its release notes name an FP8 KV cache and an MoE expert cache. Both bear on memory held, which is
     the bake-off's measure.
   - `llama-server` speaks the OpenAI chat API, with tool calls, so LiteLLM and the harness reach it as
