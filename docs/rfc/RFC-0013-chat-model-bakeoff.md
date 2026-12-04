@@ -118,7 +118,22 @@ the run's fingerprint shows exactly what differs.
 - **Local candidates (8–32 GB):**
   - Already on the X3: qwen3.8:27b (multimodal), gemma4 12b and 31b, gpt-oss:20b, nemotron-3.5 lightning,
     ministral-3:14b, phi4:14b.
-  - Plus Qwen4 and newer Qwen3 builds in the band, listed in stage 5.
+  - New, per the table below (sizes from the Hugging Face file listings, 2026-12-04).
+
+| Candidate | Why | Held (expected) | Runtime | Notes |
+|---|---|---|---|---|
+| **Qwen4-35B-A3B** Q4_K_M (Apache 2.0, 2026-12-04) | the direct successor of today's model; same 3B active; images built in | 21.9 GB resident per the ggml-org card; the file is 36.0 GB | llama.cpp only | its 20B n-gram embedding table (14.1 GB at Q4) stays on disk under `--lazy-mode auto`. On the X3's unified memory the page cache may hold it anyway, so the measured figure decides. The 1.1.1 build has the `qwen4` architecture and `--lazy-mode`; not loaded yet. Ollama support unknown. |
+| Qwen4-35B-A3B UD-IQ4_XS (unsloth) | the same model, smaller | ~32 GB file, resident unknown | llama.cpp | only if Q4_K_M is over the band |
+| **Gemma 4 26B-A4B** QAT q4_0 (Google) | MoE, 4B active, multimodal, a Google-made 4-bit | 14.4 GB file + 1.2 GB vision | both | the strongest value-per-GB bet on paper |
+| Gemma 4 E4B | the smallest useful multimodal Gemma | ~8 GB (as nemotron-3.5-bolt:e4b on the X3: 7.9 GB) | both | a lighter image reader for the team arm |
+
+- **Considered and left out:**
+  - Amazon's small open models are not chat models. LAR-9B and LAR-27B are Qwen fine-tunes for coding
+    agents (SWE-rebench). ALoDLM-8B is a research diffusion model under CC-BY-NC. Amazon's strands-decider
+    models are classifiers.
+  - Amazon Ergo 1.0 (1.1T total, 55B active, 626 GB at MXFP4) and Qwen3.8-Flash-Next (180B) are far
+    outside the band. Each is a hosted reference where a provider serves it.
+  - Qwen4-27B (dense) appears in Transformers code and is not released. It is added when it ships.
 - **Image arms:**
   - each multimodal candidate on its own;
   - the team: the chosen text model with the image reader, the same filter prompt as Open WebUI's.

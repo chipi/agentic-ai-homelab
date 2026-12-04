@@ -259,5 +259,5 @@ Every caller goes to LiteLLM on the mini, through one model group with the same 
    - one dataset per use case, with frozen tool responses for the tool-using ones;
    - the scoring per item, the repeats, and the latency and memory limits as guards.
 4. **Run the current model through it:** the baseline.
-5. **List the candidates:** newer Qwen (Qwen4, newer Qwen3 and 3.5 builds) and the models already on the X3.
+5. **List the candidates:** done in [RFC-0013 §5](../rfc/RFC-0013-chat-model-bakeoff.md#5-arms): Qwen4-35B-A3B, Gemma 4 26B-A4B and E4B, and the models already on the X3. Amazon has no open chat model in the band.
 6. **Compare them** against the baseline, then decide.
