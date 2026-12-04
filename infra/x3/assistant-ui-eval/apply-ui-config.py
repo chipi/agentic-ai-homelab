@@ -266,7 +266,16 @@ def openwebui():
             # tool calling the model decides, and Qwen3-30B answered from memory with an invented link
             # instead of searching (2026-12-04).
             "params": {"system": CHAT_PROMPT, "function_calling": "legacy"}}
-    for m in (model, chat):
+    # "Chat (Alibaba auto)": Chat on the Alibaba token plan's `auto` router (the plan picks the model; LiteLLM's
+    # `ali-auto`, $0 a call on the subscription), everything else as Chat, to compare the two (operator 2026-12-04).
+    # The prompt's identity line names Qwen3-30B on the homelab's hardware; this one says what it is instead.
+    ident = next(l for l in CHAT_PROMPT.splitlines() if l.startswith("You are Qwen3-30B"))
+    chat_ali = dict(chat, id="chat-ali-auto", base_model_id="ali-auto", name="Chat (Alibaba auto)",
+                    meta=dict(chat["meta"], description="Chat on the Alibaba token plan's auto router, through the homelab LiteLLM"),
+                    params=dict(chat["params"], system=CHAT_PROMPT.replace(ident, (
+                        "You run on Alibaba's hosted models (its auto router picks one per request), reached through the "
+                        "homelab's gateway, not on the operator's own hardware. If asked what you are, say exactly that."))))
+    for m in (model, chat, chat_ali):
         try:
             call(OPENWEBUI, "POST", f"/api/v1/models/model/update?id={m['id']}", tok, m)
         except urllib.error.HTTPError:
