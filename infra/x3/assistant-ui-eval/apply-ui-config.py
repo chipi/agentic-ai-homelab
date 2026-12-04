@@ -24,6 +24,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROMPT = open(os.path.join(HERE, "system-prompt.txt")).read().strip()
+CHAT_PROMPT = open(os.path.join(HERE, "chat-prompt.txt")).read().strip()   # the "Chat" model (Open WebUI)
 SPECS_DIR = os.path.join(HERE, "..", "..", "homelab-home")
 SPEC_TEXT = open(os.path.join(SPECS_DIR, "openapi.json")).read()
 SPEC = json.loads(SPEC_TEXT)
@@ -56,6 +57,7 @@ ACTIONS = [
     (GT, GT_SPEC_TEXT, GT_SPEC, {"auth": {"type": "service_http", "authorization_type": "bearer"}, "api_key": GT_TOKEN}),
 ]
 HUB = "hub.tail6d0ed4.ts.net"
+SEARXNG = "searxng.tail6d0ed4.ts.net"   # infra/searxng, behind the mini's reverse proxy
 HUB_ADDR = "100.120.76.68"          # the hub's tailnet address: LibreChat's SSRF guard checks the resolved IP
 MARK = "\n# The same system prompt as Open WebUI's"
 LIBRECHAT, OPENWEBUI = "http://127.0.0.1:3080", "http://127.0.0.1:3081"
@@ -193,14 +195,38 @@ def openwebui():
          "info": {"id": "glitchtip", "name": "Homelab errors (GlitchTip)", "description": GT_SPEC["info"]["description"]}},
     ]
     call(OPENWEBUI, "POST", "/api/v1/configs/tool_servers", tok, {"TOOL_SERVER_CONNECTIONS": servers})
+    # Web search through the homelab's SearXNG (infra/searxng; the chat route's C4). Three results, whose
+    # pages Open WebUI fetches, splits and ranks itself, so only the relevant parts reach the model: the
+    # chat route keeps context small. The operator switches it on per chat (the Web Search toggle).
+    rc = call(OPENWEBUI, "GET", "/api/v1/retrieval/config", tok)
+    web = dict(rc.get("web") or {}, ENABLE_WEB_SEARCH=True, WEB_SEARCH_ENGINE="searxng",
+               SEARXNG_QUERY_URL=f"https://{SEARXNG}/search?q=<query>", WEB_SEARCH_RESULT_COUNT=3)
+    call(OPENWEBUI, "POST", "/api/v1/retrieval/config/update", tok, {"web": web})
+    got_web = call(OPENWEBUI, "GET", "/api/v1/retrieval/config", tok).get("web") or {}
+    print(f"Open WebUI: web search {got_web.get('ENABLE_WEB_SEARCH')} via {got_web.get('WEB_SEARCH_ENGINE')} "
+          f"{got_web.get('SEARXNG_QUERY_URL')}")
+    # Open WebUI offers its search_web and fetch_url tools only to a model with the web_search
+    # capability; the model then decides when to search (native tool calling).
+    caps = {"file_upload": True, "web_search": True, "citations": True, "usage": True}
     model = {"id": "assistant", "base_model_id": None, "name": "assistant",
              "meta": {"description": "assistant on the X3 (OpenRouter as failover), Grafana tools, hub status",
-                      "toolIds": ["server:mcp:grafana", "server:hubstatus", "server:glitchtip"]},
+                      "toolIds": ["server:mcp:grafana", "server:hubstatus", "server:glitchtip"],
+                      "capabilities": caps},
              "params": {"system": PROMPT.replace("{{DATE}}", "{{CURRENT_DATETIME}}")}}
-    try:
-        call(OPENWEBUI, "POST", "/api/v1/models/model/update?id=assistant", tok, model)
-    except urllib.error.HTTPError:
-        call(OPENWEBUI, "POST", "/api/v1/models/create", tok, model)
+    # "Chat": the everyday ChatGPT-style model (docs/reference/x3-chat-model.md C1-C4), the same `assistant`
+    # route, with web search on by default and no homelab tools.
+    chat = {"id": "chat", "base_model_id": "assistant", "name": "Chat",
+            "meta": {"description": "everyday chat on the homelab's own model, with web search",
+                     "capabilities": caps, "defaultFeatureIds": ["web_search"]},
+            # legacy: with the Web Search toggle on, Open WebUI searches before every answer. Under native
+            # tool calling the model decides, and Qwen3-30B answered from memory with an invented link
+            # instead of searching (2026-12-04).
+            "params": {"system": CHAT_PROMPT, "function_calling": "legacy"}}
+    for m in (model, chat):
+        try:
+            call(OPENWEBUI, "POST", f"/api/v1/models/model/update?id={m['id']}", tok, m)
+        except urllib.error.HTTPError:
+            call(OPENWEBUI, "POST", "/api/v1/models/create", tok, m)
     got = call(OPENWEBUI, "GET", "/api/v1/models/model?id=assistant", tok)
     if (got.get("params") or {}).get("system") != model["params"]["system"]:
         raise SystemExit("Open WebUI: the stored system prompt differs from system-prompt.txt")
