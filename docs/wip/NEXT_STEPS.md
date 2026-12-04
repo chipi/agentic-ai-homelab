@@ -248,6 +248,16 @@ gateway (`proj-podcast-dev`, the DGX model).
 - [ ] **Idea: the Hub in the chat** (operator, 2026-12-04, for later). Ask questions about the Hub's data
       directly, as an alternative to Open WebUI or inside it. Today the `assistant` model in Open WebUI reads
       `status.json` and the timeline through the hub's OpenAPI tools; Chat does not.
+- [ ] **Idea: the DGX's prod vLLM as the centre of the chat route** (operator, 2026-12-04, long run, after the
+      chat bake-off). Prod uses it at night; in the day it is free, and light night use is fine. Converge the X3's
+      chat serving onto it, so the X3's memory goes to the dev agents. To evaluate:
+      - how many hours a day the DGX is in the mode that serves it (GPU modes change in the day);
+      - chat latency under the night batch, and vLLM's priority scheduling for interactive calls;
+      - the model: prod runs Qwen3-30B FP4; if the bake-off picks another chat model, prod changes (its own
+        eval) or the DGX serves two;
+      - the fallback when the DGX is down: an X3 model loaded on demand (not resident), then the cloud;
+      - the image reader moving too.
+      The bake-off's finalist gets a DGX vLLM arm, so the decision is measured on the runtime it would run on.
 - [x] ~~**Langfuse setup is not in a repo script**~~ — *done 2026-11-04: the three calls are `infra/langfuse/judge/`,
       explained in its README ("The briefing judge"); two are internal tRPC, fragile across upgrades.*
 - [x] ~~**No log rotation** for `~/.local/state/ollama-assistant/ollama.log` on the X3.~~ — *done 2026-11-04 (eb4e57b):
