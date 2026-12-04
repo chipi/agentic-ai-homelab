@@ -135,7 +135,10 @@ What the new cases change:
   capabilities: completion, tools, thinking).
   - Local models with vision: qwen3.8:27b, qwen3.5:122b, gemma4 12b and 31b, mistral-medium-3.5,
     nemotron-3.5 bolt and super, llama4:scout and ministral-3:14b.
-  - The current model scores zero on C5 unless the bake-off allows a second, vision-only model.
+  - The bake-off compares two shapes for C5 (operator, 2026-12-04):
+    - **one multimodal model** for everything;
+    - **a team:** a text model plus a small vision model it hands images to, whose memory counts
+      together against the 8–32 GB band.
 - **Web browsing needs a search backend, and none exists:** no SearXNG, Brave or Tavily is set up. Choosing
   and running one is a decision before C4 can run.
   - Open WebUI and LibreChat each have a web search feature that takes such a backend.
