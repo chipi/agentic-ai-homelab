@@ -484,7 +484,7 @@ model_list:
       model: anthropic/deepseek-v4-flash-0731
       api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
       api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
-      timeout: 120
+      timeout: 600  # the plan graders reason at length; 120 s timed out 3 of ~180 verdicts (2026-12-04)
     model_info:
       mode: chat
       input_cost_per_token: 0
@@ -494,7 +494,7 @@ model_list:
       model: anthropic/glm-5.3
       api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
       api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
-      timeout: 120
+      timeout: 600
     model_info:
       mode: chat
       input_cost_per_token: 0
