@@ -119,6 +119,11 @@ not a coding one: large context is not a goal.
 - The bake-off ranks arms by quality for the memory they hold while loaded (`/api/ps`, the model plus
   its KV cache at the chosen context), not by quality alone.
 - A smaller model that comes close wins over a bigger one that is a little better.
+- **The band is 8–32 GB held** (operator, 2026-12-04). This is not a hard cap: it is what a machine with
+  64 GB in total can give these use cases.
+  - Local candidates are chosen inside the band. The X3's big models (qwen3.5:122b, gpt-oss:120b,
+    nemotron-3.5-super, mistral-medium-3.5 and llama4:scout) stay out.
+  - The hosted references stand in for "what more memory would buy".
 - Context is sized to the use cases, not to the model's maximum.
   - Each arm runs at the smallest context the U1/U2 tool lists and the C3 documents fit in.
   - Today 64k is set for Home Assistant, not for need. The 32k overflow on 2026-11-04 came from 22 tools
