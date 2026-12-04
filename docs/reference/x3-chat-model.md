@@ -108,10 +108,21 @@ above.
 | Primary | **U2 ops chat** | Picking the right tool with valid arguments, no loops; facts copied exactly |
 | Primary | **C1 conversation** | Everyday questions and follow-ups over several turns; knowing when it does not know |
 | Primary | **C2 writing** | Drafting and rewriting (messages, docs, emails) to a brief, in the asked tone and length |
-| Primary | **C3 summarising a document** | A long document (up to the context limit) summarised or questioned, faithfully, no invented content |
+| Primary | **C3 summarising a document** | An everyday document (an article, a report, a long email thread) summarised or questioned, faithfully, no invented content |
 | Primary | **C4 web browsing** | Searching the web, reading pages, and answering with sources |
 | Primary | **C5 images** | Reading a screenshot, photo, chart or scanned page, and answering about it |
 | Secondary | U3 briefing, U4 judge, U5 panel descriptions, U6 Home Assist | As in the table above |
+
+**The principle: the most value from the least memory** (operator, 2026-12-04). This is a chat model,
+not a coding one: large context is not a goal.
+
+- The bake-off ranks arms by quality for the memory they hold while loaded (`/api/ps`, the model plus
+  its KV cache at the chosen context), not by quality alone.
+- A smaller model that comes close wins over a bigger one that is a little better.
+- Context is sized to the use cases, not to the model's maximum.
+  - Each arm runs at the smallest context the U1/U2 tool lists and the C3 documents fit in.
+  - Today 64k is set for Home Assistant, not for need. The 32k overflow on 2026-11-04 came from 22 tools
+    in one prompt.
 
 What the new cases change:
 
@@ -131,8 +142,8 @@ What the new cases change:
 ## Stages (operator, 2026-12-04)
 
 1. **Lay out what we have.** This page.
-2. **Solidify the use cases:** done above (U1, U2 and C1–C5 primary; U3–U6 secondary). Open: the
-   memory and first-token limits, and the search backend for C4.
+2. **Solidify the use cases:** done above (U1, U2 and C1–C5 primary; U3–U6 secondary). The
+   measure is value per GB held. Open: a hard memory ceiling, if any, and the search backend for C4.
 3. **Design the chat bake-off** on eval-harness 0.9:
    - one dataset per use case, with frozen tool responses for the tool-using ones;
    - the scoring per item, the repeats, and the latency and memory limits as guards.
