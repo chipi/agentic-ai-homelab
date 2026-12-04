@@ -91,34 +91,65 @@ model_list:
       api_key: os.environ/OPENROUTER_API_KEY_ASSISTANT
       timeout: 60
 
-  # `assistant`: the X3's local copy first (infra/x3/ollama.service, Ollama's
-  # OpenAI-compatible /v1, reachable from the mini only), `assistant-cloud` when it does not answer
-  # (the fallbacks below). 30 s and no retries on the local one. Measured 2026-11-03: a stopped X3
-  # fails over in ~3 s; a hung one (SIGSTOP) costs ~31 s on EVERY call, because LiteLLM does not
-  # cool down the only deployment of a group, until the X3 recovers or is stopped (the
-  # x3-ollama-down alert); a recovered X3 serves the next call. Local calls cost nothing.
+  # The chat route (docs/reference/x3-chat-model.md, operator 2026-12-04): every chat use case takes
+  # the same local backends in the same order, then the cloud. All three serve Qwen3-30B-A3B-Instruct-2507:
+  #   order 1  Ollama on the X3 (infra/x3/ollama.service)
+  #   order 2  llama.cpp's llama-server on the X3, the same model file (infra/x3/llama-server.service)
+  #   order 3  the DGX's prod vLLM, FP4 (the transparent proxy below); the operator runs it and changes
+  #            GPU modes in the day: used whenever it is up, with no time window (operator, 2026-12-04)
+  #   then     `assistant-cloud` (the fallbacks at the end)
+  # A failed call goes to the next order at once (LiteLLM's order fallback), and a failed deployment
+  # sits out 60 s (cooldown_time), so a hung X3 no longer costs its timeout on every call as it did
+  # with one deployment (measured 2026-11-03: ~31 s each). No retries: the next backend is the retry.
+  # The callers keep their alias and key; only the patience differs: `assistant` (the briefing, the
+  # chat UIs, Grafana, the judge) 30 s, `second-brain` (the n8n agent's long tool turns) 120 s.
+  # `second-brain` falls back to the cloud too (operator 2026-12-04, replacing 2026-11-26's none).
   - model_name: assistant
-    litellm_params:
+    litellm_params: &chat-x3-ollama
       model: openai/qwen3:30b-a3b-instruct-2507-q4_K_M
       api_base: http://100.92.54.65:11435/v1
       api_key: ollama
+      order: 1
       timeout: 30
       num_retries: 0
+      cooldown_time: 60
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: assistant
+    litellm_params: &chat-x3-llamacpp
+      model: openai/qwen3:30b-a3b-instruct-2507-q4_K_M
+      api_base: http://100.92.54.65:11436/v1
+      api_key: none
+      order: 2
+      timeout: 30
+      num_retries: 0
+      cooldown_time: 60
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: assistant
+    litellm_params: &chat-dgx
+      model: hosted_vllm/NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4
+      api_base: http://100.69.49.126:8003/v1
+      api_key: EMPTY
+      order: 3
+      timeout: 30
+      num_retries: 0
+      cooldown_time: 60
       input_cost_per_token: 0
       output_cost_per_token: 0
 
-  # `second-brain`: the n8n second brain agent's model (infra/n8n README, RFC-0010 A4): the same X3
-  # copy as `assistant`, with tool calling (Ollama's /v1 takes OpenAI tools), and no cloud fallback
-  # (operator, 2026-11-26): when the X3 does not answer, the agent says so instead.
   - model_name: second-brain
     litellm_params:
-      model: openai/qwen3:30b-a3b-instruct-2507-q4_K_M
-      api_base: http://100.92.54.65:11435/v1
-      api_key: ollama
+      <<: *chat-x3-ollama
       timeout: 120
-      num_retries: 0
-      input_cost_per_token: 0
-      output_cost_per_token: 0
+  - model_name: second-brain
+    litellm_params:
+      <<: *chat-x3-llamacpp
+      timeout: 120
+  - model_name: second-brain
+    litellm_params:
+      <<: *chat-dgx
+      timeout: 120
 
   - model_name: homelab-qwen37-flash
     litellm_params:
@@ -468,9 +499,9 @@ litellm_settings:
   failure_callback: ["langfuse", "sentry"]
   num_retries: 6
   request_timeout: 120
-  # The local assistant fails over to the same model on OpenRouter (RFC-0008 phase 5). Only this
-  # alias: every other model keeps failing loudly.
-  fallbacks: [{"assistant": ["assistant-cloud"]}]
+  # The chat route's last step: the same model on OpenRouter, after the local backends (RFC-0008
+  # phase 5; the chat route above). Only these aliases: every other model keeps failing loudly.
+  fallbacks: [{"assistant": ["assistant-cloud"]}, {"second-brain": ["assistant-cloud"]}]
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
