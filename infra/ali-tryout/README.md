@@ -146,7 +146,13 @@ tools allowed back.
 On the MacBook Pro (same day, by the laptop session): Qwen Code, Crush, goose and `dsh-ali headless` each answered a
 prompt, goose through its custom provider on `ali-qwen37-plus`. pi's `subagent` tool ran `ali-explore` on
 `alibaba/ali-deepseek-v41-flash` with both pis there (npm under nvm, 0.80.2, and Homebrew, 0.87.1); `install.sh` links
-the extension from the npm one, found past a cmux shim that comes first on `PATH`.
+the extension from the npm one, found past a cmux shim that comes first on `PATH`. opencode there is 1.18.33, which
+reads a `permission:` map keyed by tool name and ignores 2.x's `permissions:` list (the planner wrote a file and ran
+bash under the list); `configure.py` reads `opencode --version` and writes the map for 1.x. With the map,
+`ali-planner` was offered no write, edit or bash tool, wrote nothing and still read files; `ali-explore` ran on
+`ali-deepseek-v41-flash`. That was with oh-my-openagent parked (its `plugin` entry taken out of `opencode.json`, backup
+`opencode.json.bak-omo-20261204`): it runs the operator's Claude Code hooks, and `subagent-model-guard` denied every
+opencode subagent call, since opencode's tool has no `model` field.
 
 Not verified:
 
@@ -155,8 +161,8 @@ Not verified:
 - goose recipes as subagents (`delegate` with a recipe's `settings.goose_model`), and goose's tool limits (a recipe
   has none; "read-only" is in the prompt).
 - dsh's `subagent` tool.
-- opencode subagents on the laptop: oh-my-openagent runs the operator's Claude Code hooks there, and
-  `subagent-model-guard` denies every opencode subagent call (opencode's tool has no `model` field).
+- opencode 1.x: the permission maps of the six roles other than the planner, and a planner call to `ali-advisor`.
+- opencode subagents with oh-my-openagent enabled (blocked by the operator's `subagent-model-guard`, see above).
 
 ## Cost and limits
 
