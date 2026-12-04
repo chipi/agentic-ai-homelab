@@ -97,10 +97,42 @@ From [x3-assistant-evals](../wip/x3-assistant-evals.md) and the UI eval results 
 - **Home Assistant** pins the model tag itself, so a model change touches three places: the Ollama unit,
   the LiteLLM aliases and HA's integration (also n8n's default in `gen_sb_agent.js`).
 
+## Use cases the bake-off scores (operator, 2026-12-04)
+
+The aim: a local model that replaces the operator's daily ChatGPT use, and still does the homelab jobs
+above.
+
+| Tier | Case | What it needs from the model |
+|---|---|---|
+| Primary | **U1 second brain** | Tool calls over library, docs and tasks; answers that cite only what the tools returned |
+| Primary | **U2 ops chat** | Picking the right tool with valid arguments, no loops; facts copied exactly |
+| Primary | **C1 conversation** | Everyday questions and follow-ups over several turns; knowing when it does not know |
+| Primary | **C2 writing** | Drafting and rewriting (messages, docs, emails) to a brief, in the asked tone and length |
+| Primary | **C3 summarising a document** | A long document (up to the context limit) summarised or questioned, faithfully, no invented content |
+| Primary | **C4 web browsing** | Searching the web, reading pages, and answering with sources |
+| Primary | **C5 images** | Reading a screenshot, photo, chart or scanned page, and answering about it |
+| Secondary | U3 briefing, U4 judge, U5 panel descriptions, U6 Home Assist | As in the table above |
+
+What the new cases change:
+
+- **Images rule the current model out of C5:** `qwen3:30b-a3b-instruct-2507` has no vision (Ollama
+  capabilities: completion, tools, thinking).
+  - Local models with vision: qwen3.8:27b, qwen3.5:122b, gemma4 12b and 31b, mistral-medium-3.5,
+    nemotron-3.5 bolt and super, llama4:scout and ministral-3:14b.
+  - The current model scores zero on C5 unless the bake-off allows a second, vision-only model.
+- **Web browsing needs a search backend, and none exists:** no SearXNG, Brave or Tavily is set up. Choosing
+  and running one is a decision before C4 can run.
+  - Open WebUI and LibreChat each have a web search feature that takes such a backend.
+  - For the bake-off, frozen search results and pages keep the arms comparable.
+- **C1–C3 have no truth from a snapshot:** they need a judge or a rubric, and the judge must first be
+  checked against the operator's own ratings on a sample (G5 in
+  [x3-assistant-evals](../wip/x3-assistant-evals.md)).
+
 ## Stages (operator, 2026-12-04)
 
 1. **Lay out what we have.** This page.
-2. **Solidify the use cases:** which of U1–U6 the bake-off scores, with weights and pass criteria.
+2. **Solidify the use cases:** done above (U1, U2 and C1–C5 primary; U3–U6 secondary). Open: the
+   memory and first-token limits, and the search backend for C4.
 3. **Design the chat bake-off** on eval-harness 0.9:
    - one dataset per use case, with frozen tool responses for the tool-using ones;
    - the scoring per item, the repeats, and the latency and memory limits as guards.
