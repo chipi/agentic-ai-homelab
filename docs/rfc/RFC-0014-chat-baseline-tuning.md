@@ -152,8 +152,29 @@ calibrated against Claude on 40 answers per set (27 on contrast), Gemini beside 
 | SimpleQA | 1.00 | 1.00 | 1.00 | 0.97 |
 | WildBench (within one point) | 0.75 | **0.86** | 0.72 | 0.73 |
 
-No Qwen grades (it would grade its own family). v3's three runs are re-scored with the new graders, so the steps
-after the lock compare under the same graders.
+No Qwen grades (it would grade its own family). v3's three runs were re-scored with the new graders: the same means
+as Claude's on four sets, and WildBench 0.46 against Claude's 0.37 (Flash scores about a point higher on its 1-10
+scale), so WildBench numbers before and after the switch are not comparable; within the new graders they are.
+
+### Steps 3 and 4: output length and presence penalty
+
+Three runs each on WildBench and MultiChallenge, new graders (2026-12-04, `scripts/arm_means.py`):
+
+| Measure | v3, P2, 4,096 tokens | v4, + max_tokens 16,384 | v5, + presence_penalty 1.0 |
+|---|---|---|---|
+| MultiChallenge correct | 0.36 ± 0.07 | 0.43 ± 0.02 | 0.37 ± 0.02 |
+| WildBench score / 10 | 0.46 ± 0.01 | **0.49 ± 0.00** | 0.51 ± 0.04 |
+| WildBench longest answer | 14,181 chars | 19,225 chars | 16,978 chars |
+
+Read: MultiChallenge answers average 2,500 characters and none came near 4,096 tokens, so neither step can move them;
+v4's 0.43 beside v5's 0.37 at the same limit is the runs' noise, about ±0.07. On WildBench the longer limit lets the
+answers the old one cut short finish, +0.03 with no spread: real. Presence penalty adds 0.02, inside v5's own spread,
+and Qwen warns it can mix languages. Ollama 0.40.13 does pass it to llama.cpp, which applies it over the last 64
+tokens only.
+
+**Locked baseline: v4** (`qwen3_30b_ollama_v4`): prompt P2, max_tokens 16,384, Qwen's sampling (temperature 0.7,
+top_p 0.8, top_k 20), no presence penalty. Every candidate runs with the same prompt and max_tokens and its own
+vendor's sampling.
 
 ## Open points
 
