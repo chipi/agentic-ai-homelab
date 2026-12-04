@@ -160,8 +160,10 @@ What the new cases change:
   - **The team is wired as a tool** (operator, 2026-12-04). The vision model is only a tool the text
     model calls (`describe_image`: an image and a question in, text out). The operator never talks to it
     directly, and the text model writes every answer.
-- **Web browsing needs a search backend, and none exists yet.** The choice is SearXNG, self-hosted
-  and free (operator, 2026-12-04). It is not set up yet.
+- **Web browsing's search backend is SearXNG**, self-hosted and free (operator, 2026-12-04).
+  - It has been live on the mini since 2026-12-04 ([`infra/searxng`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/searxng)):
+    `127.0.0.1:8095`, and `http://searxng:8080` on its Docker network. It holds about 96 MiB.
+  - No chat UI or agent calls it yet.
   - Open WebUI and LibreChat each have a web search feature that takes such a backend.
   - For the bake-off, frozen search results and pages keep the arms comparable.
 - **C1–C3 have no truth from a snapshot:** they need a judge or a rubric, and the judge must first be
