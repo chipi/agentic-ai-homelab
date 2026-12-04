@@ -205,9 +205,15 @@ def openwebui():
     got_web = call(OPENWEBUI, "GET", "/api/v1/retrieval/config", tok).get("web") or {}
     print(f"Open WebUI: web search {got_web.get('ENABLE_WEB_SEARCH')} via {got_web.get('WEB_SEARCH_ENGINE')} "
           f"{got_web.get('SEARXNG_QUERY_URL')}")
+    # Memory: facts about the operator carried across chats (Settings, Personalization, Memory lists and
+    # edits them). The background review lets the model extract them every 10 turns, on the same local
+    # route; without it memories are added only by hand.
+    call(OPENWEBUI, "POST", "/api/v1/configs/import", tok, {"config": {"memories.background_review.enable": True}})
+    mem = call(OPENWEBUI, "GET", "/api/v1/configs/namespace/memories", tok)
+    print(f"Open WebUI: memories {mem.get('memories.enable')}, background review {mem.get('memories.background_review.enable')}")
     # Open WebUI offers its search_web and fetch_url tools only to a model with the web_search
     # capability; the model then decides when to search (native tool calling).
-    caps = {"file_upload": True, "web_search": True, "citations": True, "usage": True}
+    caps = {"file_upload": True, "web_search": True, "citations": True, "usage": True, "memory": True}
     model = {"id": "assistant", "base_model_id": None, "name": "assistant",
              "meta": {"description": "assistant on the X3 (OpenRouter as failover), Grafana tools, hub status",
                       "toolIds": ["server:mcp:grafana", "server:hubstatus", "server:glitchtip"],
@@ -217,7 +223,7 @@ def openwebui():
     # route, with web search on by default and no homelab tools.
     chat = {"id": "chat", "base_model_id": "assistant", "name": "Chat",
             "meta": {"description": "everyday chat on the homelab's own model, with web search",
-                     "capabilities": caps, "defaultFeatureIds": ["web_search"]},
+                     "capabilities": caps, "defaultFeatureIds": ["web_search", "memory"]},
             # legacy: with the Web Search toggle on, Open WebUI searches before every answer. Under native
             # tool calling the model decides, and Qwen3-30B answered from memory with an invented link
             # instead of searching (2026-12-04).
