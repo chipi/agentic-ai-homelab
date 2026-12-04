@@ -11,19 +11,33 @@ services are systemd **user** units, linked from a deploy checkout on `main`, so
 
 | What | Command (on the X3) |
 |---|---|
-| deploy a change | `git -C ~/deploy/agentic-ai-homelab pull --ff-only && systemctl --user daemon-reload && systemctl --user restart ollama alloy-research` (`x3-host` needs no restart: the timer runs the script fresh each minute) |
-| status | `systemctl --user status ollama alloy-research x3-host.timer dir-usage.timer` |
+| deploy a change | `git -C ~/deploy/agentic-ai-homelab pull --ff-only && systemctl --user daemon-reload && systemctl --user restart ollama llama-server alloy-research` (`x3-host` needs no restart: the timer runs the script fresh each minute) |
+| status | `systemctl --user status ollama llama-server alloy-research x3-host.timer dir-usage.timer` |
 | flotilla's host agent | a system unit, not ours: `systemctl status flotilla-host`; see [flotilla host agents](flotilla-host-agents.md) |
-| what is loaded | `curl -s http://100.92.54.65:11435/api/ps` |
+| what is loaded | `curl -s http://100.92.54.65:11435/api/ps`; llama-server: `curl -s http://100.92.54.65:11436/v1/models` |
 | logs | `tail -f ~/.local/state/ollama/ollama.log`; in VictoriaLogs `instance:x3 service:ollama` (`service:assistant` before 2026-11-19) |
 | a test of a model over ~35 GB | the operator's call (it swaps out the assistant's model; GPU memory rule in `infra/x3/AGENTS.md`) |
 
 ## One-time setup
 
+llama.cpp is a release build unpacked under `~/.local/opt`, the way Ollama is. Release v1.1.1 points at
+build `b12977`, named in its `nightly-tag.txt`. The Vulkan build needs only the system's Radeon Vulkan
+driver, not ROCm. Check the digest against the one GitHub lists for the asset:
+
+```bash
+gh release download b12977 -R ggml-org/llama.cpp -p 'llama-b12977-bin-ubuntu-vulkan-x64.tar.gz'
+sha256sum llama-b12977-bin-ubuntu-vulkan-x64.tar.gz   # 0c594d3959fc30b3bec61f7a6a488552bc78d97f3793ebd9e96400a4c168381a
+mkdir -p ~/.local/opt/llama.cpp-1.1.1 && tar -xzf llama-b12977-bin-ubuntu-vulkan-x64.tar.gz -C ~/.local/opt/llama.cpp-1.1.1 --strip-components=1
+~/.local/opt/llama.cpp-1.1.1/llama-server --list-devices   # Vulkan0: AMD Radeon 8060S Graphics (RADV STRIX_HALO)
+```
+
+Then the units:
+
 ```bash
 git clone https://github.com/chipi/agentic-ai-homelab.git ~/deploy/agentic-ai-homelab
 D=~/deploy/agentic-ai-homelab
 ln -sfn $D/infra/x3/ollama.service ~/.config/systemd/user/ollama.service
+ln -sfn $D/infra/x3/llama-server.service ~/.config/systemd/user/llama-server.service
 ln -sfn $D/infra/observability/hosts/x3/alloy-research.service ~/.config/systemd/user/alloy-research.service
 ln -sfn $D/infra/x3/x3-host.service ~/.config/systemd/user/x3-host.service
 ln -sfn $D/infra/x3/x3-host.timer ~/.config/systemd/user/x3-host.timer
@@ -32,7 +46,7 @@ ln -sfn $D/infra/x3/dev-engine-prune.timer ~/.config/systemd/user/dev-engine-pru
 ln -sfn $D/infra/x3/dir-usage.service ~/.config/systemd/user/dir-usage.service
 ln -sfn $D/infra/x3/dir-usage.timer ~/.config/systemd/user/dir-usage.timer
 systemctl --user daemon-reload
-systemctl --user enable --now ollama x3-host.timer dev-engine-prune.timer dir-usage.timer
+systemctl --user enable --now ollama llama-server x3-host.timer dev-engine-prune.timer dir-usage.timer
 systemctl --user restart alloy-research
 ```
 
@@ -40,10 +54,11 @@ The operator's `sudo` steps (once):
 
 ```bash
 sudo ufw allow in on tailscale0 to any port 11435 proto tcp comment 'homelab assistant (RFC-0008)'   # the rule's comment predates the rename; the port is ollama's
+sudo ufw allow in on tailscale0 to any port 11436 proto tcp comment 'llama-server (chat route, 2026-12-04)'
 ```
 
 The Tailscale ACL (chipi/infra `tailscale/policy.hujson`) lets `tag:homelab-host` reach
-`omarchy:11435` and nothing else on the X3.
+`omarchy:11435` and `omarchy:11436` (llama-server, 2026-12-04), and nothing else on the X3.
 
 ## Verification
 
@@ -62,9 +77,10 @@ The Tailscale ACL (chipi/infra `tailscale/policy.hujson`) lets `tag:homelab-host
 ## Undo
 
 ```bash
-systemctl --user disable --now ollama x3-host.timer dir-usage.timer
-rm ~/.config/systemd/user/ollama.service ~/.config/systemd/user/x3-host.service ~/.config/systemd/user/x3-host.timer ~/.config/systemd/user/dir-usage.service ~/.config/systemd/user/dir-usage.timer && systemctl --user daemon-reload
+systemctl --user disable --now ollama llama-server x3-host.timer dir-usage.timer
+rm ~/.config/systemd/user/ollama.service ~/.config/systemd/user/llama-server.service ~/.config/systemd/user/x3-host.service ~/.config/systemd/user/x3-host.timer ~/.config/systemd/user/dir-usage.service ~/.config/systemd/user/dir-usage.timer && systemctl --user daemon-reload
 sudo ufw delete allow in on tailscale0 to any port 11435 proto tcp
+sudo ufw delete allow in on tailscale0 to any port 11436 proto tcp
 ```
 
 Then revert the ACL rule in chipi/infra, and point LiteLLM's `assistant` alias at

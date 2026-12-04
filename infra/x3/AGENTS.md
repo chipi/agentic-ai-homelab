@@ -22,10 +22,16 @@ the same box for its own runs.
   request for another model swaps the assistant's model out until the next call reloads it. Phase 1
   measured gpt-oss:120b beside the assistant: 37% CPU offload and swap 16 → 41 GB. A test of a model over
   ~35 GB is the operator's call.
+- **The second local backend: the `llama-server` unit** (llama.cpp 1.1.1, Vulkan build, operator's go
+  2026-12-04). It serves the same model file as Ollama on `100.92.54.65:11436`, as the next step after
+  Ollama in LiteLLM's chat route (`docs/reference/x3-chat-model.md`).
+  - Both stay loaded: about 49 of the 62 GiB GTT together (measured 2026-12-04), so ~13 GiB is left. A
+    test of another model now has that much room beside them, not ~35 GB.
+  - Upgrading llama.cpp, like Ollama, names the version in the unit and is the operator's call.
 - **Ollama upgrades are the operator's call.** The unit runs `~/.local/opt/ollama-<version>` and names
   the version; the eval harness's results were measured on it, so ask first.
-- **Port 11435 is the only one open to the tailnet** for our services, and only `tag:homelab-host`
-  may reach it (chipi/infra `tailscale/policy.hujson`). Don't publish another port without the
+- **Ports 11435 (Ollama) and 11436 (llama-server, 2026-12-04) are the only ones open to the tailnet**
+  for our services, and only `tag:homelab-host` may reach them (chipi/infra `tailscale/policy.hujson`). Don't publish another port without the
   ACL and ufw change being agreed.
 - `assistant-ui-eval/` is the throwaway UI comparison (RFC-0008 phase 3); it runs from the dev
   tree and is removed after the decision.

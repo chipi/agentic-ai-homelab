@@ -1,0 +1,22 @@
+[Unit]
+Description=llama.cpp llama-server on the X3, on the tailnet, port 11436 (the second local backend behind LiteLLM's chat route)
+After=network-online.target
+
+[Service]
+# The second local backend beside the `ollama` unit (docs/reference/x3-chat-model.md, operator 2026-12-04):
+# the same model file Ollama serves, so a request falls over to identical weights. Both stay loaded:
+# about 23 GiB each of the GPU's 62 GiB GTT, measured 2026-12-04.
+# Bound to the tailnet address only (ufw allows 11436 on tailscale0; the ACL lets only tag:homelab-host
+# in). Binding fails while tailscaled is down, so it restarts until the address exists.
+# The model is Ollama's blob by its digest: `ollama rm` of the model leaves this unit unable to start.
+Environment=MODEL=%h/.ollama/models/blobs/sha256-78b329e716e7e9775973d392cd132b1f1ff1c8287a992887caeb6fd6c56ba9cc
+Environment=ALIAS=qwen3:30b-a3b-instruct-2507-q4_K_M
+Environment=LOG_DIR=%h/.local/state/llama-server
+# Context and slots match the `ollama` unit (65536, one request at a time); --jinja is the model's own
+# chat template, which carries its tool calls.
+ExecStart=/bin/sh -c 'mkdir -p "$$LOG_DIR" && exec %h/.local/opt/llama.cpp-1.1.1/llama-server -m "$$MODEL" --alias "$$ALIAS" -c 65536 -np 1 -ngl 999 --jinja --metrics --host 100.92.54.65 --port 11436 >>"$$LOG_DIR/llama-server.log" 2>&1'
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target
