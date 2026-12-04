@@ -45,6 +45,13 @@ https://langfuse.tail6d0ed4.ts.net {
 	reverse_proxy langfuse-langfuse-web-1:3000
 }
 
+# SearXNG (infra/searxng), the chat route's web search: the chat UIs on the X3 call its JSON API. No login
+# of its own, like vm/vlogs: tailnet-only is the control.
+https://searxng.tail6d0ed4.ts.net {
+	bind tailscale/searxng
+	reverse_proxy searxng:8080
+}
+
 https://umami.tail6d0ed4.ts.net {
 	bind tailscale/umami
 	reverse_proxy umami:3000

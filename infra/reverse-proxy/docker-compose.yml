@@ -29,6 +29,7 @@ services:
       - home-automation_default
       - flotilla_ui
       - n8n_ui
+      - searxng
 
   # flotilla's host-agent endpoint (chipi/flotilla ADR-0006): the agents' mutual TLS is flotillad's
   # own, so this node only passes TCP 8487 through to flotillad (TS_SERVE_CONFIG, raw TCP forward);
@@ -88,4 +89,7 @@ networks:
     external: true
   # n8n's editor network (infra/n8n), internal, created by n8n's compose: deploy n8n first, for the same reason.
   n8n_ui:
+    external: true
+  # SearXNG's network (infra/searxng), created by its compose: deploy searxng first, for the same reason.
+  searxng:
     external: true
