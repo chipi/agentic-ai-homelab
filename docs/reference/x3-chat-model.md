@@ -163,7 +163,12 @@ What the new cases change:
 - **Web browsing's search backend is SearXNG**, self-hosted and free (operator, 2026-12-04).
   - It has been live on the mini since 2026-12-04 ([`infra/searxng`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/searxng)):
     `127.0.0.1:8095`, and `http://searxng:8080` on its Docker network. It holds about 96 MiB.
-  - No chat UI or agent calls it yet.
+  - Open WebUI on the X3 uses it, through `https://searxng.tail6d0ed4.ts.net` (the mini's reverse proxy).
+  - Its **Chat** model is the everyday model: a general prompt, and web search on by default and run
+    before every answer.
+  - It is reachable from the operator's devices at `https://omarchy.tail6d0ed4.ts.net:8444`. LibreChat at
+    `:8443` has no web search yet: its search needs a page scraper (Firecrawl) and a reranker, which are
+    new dependencies.
   - Open WebUI and LibreChat each have a web search feature that takes such a backend.
   - For the bake-off, frozen search results and pages keep the arms comparable.
 - **C1–C3 have no truth from a snapshot:** they need a judge or a rubric, and the judge must first be
