@@ -32,7 +32,7 @@ From [the reference](../reference/x3-chat-model.md); this RFC does not reopen th
     - C1–C5, everyday chat: conversation, writing, summarising a document, web, images.
   - Secondary: U3 briefing, U4 judge, U5 panel descriptions, U6 Home Assist.
   - Later, once built: U7 Slack as a chat window, U8 the note taker.
-- **The measure is value per GB held.** The band is 8–32 GB, for a 64 GB machine. A smaller model that comes
+- **The measure is value per GB held.** The band is 8–32 GB, for a 64 GB machine, as a target; the guard allows up to 38 GB (§6). A smaller model that comes
   close wins over a bigger one that is a little better. Context is sized to the use cases, not to the model's
   maximum.
 - **Arms.**
@@ -43,7 +43,8 @@ From [the reference](../reference/x3-chat-model.md); this RFC does not reopen th
   - On the finalists, Ollama against llama.cpp on the same file.
 - **Images come in two shapes:** one multimodal model, or a text model with a vision model as its tool (the
   team; memory counted together).
-- **Tooling:** eval-harness `main` (0.9, work in progress), pinned to the commit of each run.
+- **Tooling:** eval-harness `main` (0.9, work in progress), pinned to the commit of each run. When 0.9 is
+  released, the project moves to the release; it keeps following the harness as it evolves (operator).
 
 ## Proposal
 
@@ -91,8 +92,10 @@ separate anything (§6).
     items.
 - **Several questions on one document** (C3) are not independent: the items carry `doc_id` and the dataset
   declares `cluster: doc_id`.
-- **Items from real use:** C1–C3 items may come from the operator's own Chat traces in Langfuse (eval-harness
-  tutorial 6, datasets from production), with the operator's pick of which to keep.
+- **Items from real use:** C1–C3 items come from the operator's own Chat traces in Langfuse (operator,
+  2026-12-04), through eval-harness's capture lane: `evh capture --importer langfuse`, then
+  `dataset-from-capture` (tutorial 6), with the operator's pick of which to keep. The same lane feeds the
+  monitoring loop (§8).
 - **Size:** about 125 items pooled. Statistical power comes from items: `evh rank-stability` after the
   baseline shows whether that is enough, and slices grow where the decision is close.
 
@@ -128,9 +131,8 @@ separate anything (§6).
 | Context | one fixed context per slice, the same for every arm (the smallest that fits the slice's longest item) | memory is comparable only at the same context |
 | Cost | hosted arms only, per run; capped with `EVAL_MAX_COST_USD` as well as the key | references are not free |
 
-- **Page cache counts.** Qwen4 reads its 14 GB n-gram table from disk on demand; on the X3 the GPU and the
-  page cache share one memory, so a file kept in cache competes with everything else. The proposal counts it
-  (open question 8).
+- **Page cache counts** (operator, 2026-12-04). Qwen4 reads its 14 GB n-gram table from disk on demand; on
+  the X3 the GPU and the page cache share one memory, so a file kept in cache competes with everything else.
 - **Fingerprint:** context, parallel slots, KV cache type, flash attention and reasoning mode go in the
   system's `deployment.server_settings`, so the run fingerprint differs when they do. Each system has a
   `warmup()`, so loading the model is not the first item's latency.
@@ -201,7 +203,8 @@ An eval-harness goal makes the rule explicit before any run:
   slice, every arm would be inseparable (the detectable gap is about 0.4), and the smallest model would win by
   construction.
 - **Guards** (`success_criteria.axes`, an arm outside them is out):
-  - memory held ≤ 32 GB;
+  - memory held ≤ 38 GB: today's setup (about 35 GB) plus a little. The band's 32 GB is a target, not a wall
+    (operator, 2026-12-04: "we are fluid");
   - time to first token ≤ 3 s median on a 4k-token prompt, quiet window (a project axis; the built-in
     `speed` is total latency);
   - generation ≥ 20 tokens/s;
@@ -212,10 +215,11 @@ An eval-harness goal makes the rule explicit before any run:
 - **Failed items:** a transport error fails the item and is re-run; a "no such result" answer is scored.
 
 Today's arm is a team: Qwen3-30B (about 25 GB) plus gemma4:12b (about 10 GB), about 35 GB, over the 32 GB
-guard. The bake-off starts from a setup outside its own band.
+target. The guard is set around it, and the choice still prefers the least memory.
 
-The guard numbers are proposals. The operator sets them after the quiet-window baseline: today's time to
-first token, 2.2 s on a 3.3k prompt, passes 3 s only narrowly.
+The operator takes the proposed numbers (2026-12-04). The quiet-window baseline checks them: today's time to
+first token, 2.2 s on a 3.3k prompt, passes 3 s only narrowly. If the baseline itself fails a guard, the
+number is reset from the baseline, and the change is recorded here.
 
 ### 7. Stages
 
@@ -250,21 +254,47 @@ baseline, on eval-harness; then, once the baseline is trusted, how the candidate
    - slices grown where the decision is close.
 5. **Decide and change:** the chosen model goes behind the chat route (the Ollama unit, the llama-server unit,
    the aliases). The decision and its numbers go in an ADR.
+6. **Monitor:** the loop in §8 starts on the model that went live.
+
+### 8. After the decision: from bake-off to monitoring
+
+The operator's aim for eval-harness is the whole loop (2026-12-04): a bake-off picks a model, the model goes
+to production, and production is evaluated continuously, feeding the next bake-off. This section is the
+outline; it is worked out in detail after stage 5.
+
+1. **Capture:** a scheduled job on the mini runs `evh capture --importer langfuse --since-capture`, sampled
+   (`--sample-rate`), over the Chat's traces since the last capture. A scrubber (`capture-scrub`) removes what
+   must not sit in the repo.
+2. **Score what production did:** the same validated judges and rule checks score the captured answers
+   (RUNBOOK §15b). Production's answers are scored as they were, without re-running a model.
+3. **Watch:** the scores per slice go to VictoriaMetrics, with a Grafana panel and an alert when one drops
+   below the bake-off's baseline by more than the margin.
+4. **Grow the dataset:** answers that scored badly become candidate items. The operator picks which to keep,
+   and they go into the next version of `chat-v1`. Each new candidate meets a harder dataset.
+
+What eval-harness does not do today (its PRD-014 and ADR-0019 Non-Goals): a schedule, a server, and drift
+detection between captures. "The commands are what a schedule would call." So the schedule is a launchd job
+here, and the comparison between captures is this project's code. Each gap is a candidate for the harness's
+own roadmap, reported as eval-harness feedback rather than built around it.
 
 ## Open questions
 
-1. **The guard numbers:** 32 GB, 3 s, 20 tok/s, and the quality margin. Set after the quiet-window baseline.
-2. **The judges:** Claude and Gemini as proposed? Is the operator willing to rate 30 outputs once to
-   validate them?
-3. **Items from real use:** may C1–C3 items come from the operator's Chat traces in Langfuse? They are
-   private, and they would sit in a private repo.
-4. **The hosted cap:** $30 for the whole bake-off?
-5. **The project repo:** `chipi/chat-bakeoff`, separate and private as proposed, or a folder here like
-   `provider-bakeoff/`?
-6. **Secondary use cases:** score U3–U6 in a later round, or leave them to their own checks?
-7. **Weights:** the pooled pass rate weighs items, so slice sizes are the weights. Equal slices, or fewer
+Decided by the operator, 2026-12-04:
+
+- **Guard numbers:** as proposed (38 GB, 3 s, 20 tok/s), checked by the baseline. The 32 GB band is a target.
+- **Judges:** Claude and Gemini; the operator rates the 30 outputs.
+- **Items from real use:** yes, Chat traces from Langfuse become items, in the private repo.
+- **The hosted cap:** $30.
+- **The project repo:** `chipi/chat-bakeoff`, separate and private, like chipi/harness-bakeoff.
+- **Page cache:** counts as memory held.
+
+Still open:
+
+1. **Secondary use cases:** score U3–U6 in a later round, or leave them to their own checks?
+2. **Weights:** the pooled pass rate weighs items, so slice sizes are the weights. Equal slices, or fewer
    image and web items than second-brain and ops?
-8. **Page cache:** does a model file held in the page cache count as memory held (proposed: yes)?
+3. **The quality margin:** how much worse than today's model the pooled pass rate may be. Proposed: set
+   from the baseline's own spread and the references' gap, before the candidates run.
 
 ## Alternatives considered
 
