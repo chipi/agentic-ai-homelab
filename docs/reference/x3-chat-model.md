@@ -69,8 +69,8 @@ From [x3-assistant-evals](../wip/x3-assistant-evals.md) and the UI eval results 
 - **Second brain proof:** [`sb-agent-proof`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/n8n/flows/sb-agent-proof).
 - **Home Assist eval:** in the home-automation repo.
 - **eval-harness:** [chipi/eval-harness](https://github.com/chipi/eval-harness), checkout `/work/eval-harness/main`.
-  - 0.9.0 (2026-11-29, RFC-042) is in the CHANGELOG on `main`, but is not tagged or released yet;
-    the latest tag is v0.8.3.
+  - The bake-off uses `main` (0.9, work in progress; operator, 2026-12-04), pinned to the commit of each
+    run. 0.9.0 is in the CHANGELOG but is not tagged or released yet; the latest tag is v0.8.3.
   - The plug-in flow is `dataset-create` → a `systems/<id>.yaml` with an `adapter.py`
     (`call_system`, `score`) → `evh run --repeat N` → `run-compare`, plus a round per goal.
   - 0.9 adds `chart progression`, guards on another dataset, and `served:` models in a run record.
