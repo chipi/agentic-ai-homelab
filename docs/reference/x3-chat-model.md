@@ -158,6 +158,25 @@ question; how that model does on the X3 against its hosted copy is another.
 - **Hosted arms are judged on quality and latency only:** memory has no meaning for them. Their cost per
   run is reported.
 
+## The runtime as an axis (operator, 2026-12-04)
+
+- **Today:** Ollama serves the X3 chat model; vLLM serves the DGX's models.
+- **The candidate:** llama.cpp 1.0 (`llama-server`), released 2026-11-13 by ggml-org, the llama.cpp team
+  that joined Hugging Face in February 2026.
+  - Its release notes name an FP8 KV cache and an MoE expert cache. Both bear on memory held, which is
+    the bake-off's measure.
+  - `llama-server` speaks the OpenAI chat API, with tool calls, so LiteLLM and the harness reach it as
+    they reach Ollama.
+- **How it enters the bake-off:** the same model and the same GGUF quantization, served by Ollama and by
+  `llama-server`. This yields one paired difference per model: the runtime's effect on quality,
+  latency and memory.
+  - It runs on the finalists only, not on every candidate.
+- **Not decided:** installing llama.cpp on the X3 is a new dependency (the operator's go). The X3 runs
+  one model server at a time ([`infra/x3/AGENTS.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/AGENTS.md)).
+  - A runtime arm therefore needs Ollama's model unloaded while it runs, which stops `assistant` and
+    `second-brain` for that time. `assistant` fails over to the cloud; `second-brain` does not.
+- **vLLM is out of scope:** the DGX's vLLM is a different box with a different job.
+
 ## Stages (operator, 2026-12-04)
 
 1. **Lay out what we have.** This page.
