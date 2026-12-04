@@ -120,16 +120,40 @@ MultiChallenge's memory axis.
 
 ## Results
 
-| Arm | MultiChallenge | SimpleQA correct / invented | CoCoNot | Contrast | WildBench | ttft p50 |
-|---|---|---|---|---|---|---|
-| v1, run 1 | 0.44 | 0.27 / 0.73 | 0.50 | 1.0 | 0.40 | 1.3 s mean |
-| v1, run 2 | 0.36 | | | | | 1.9 s mean |
-| v2, run 1 | 0.28 | 0.20 / 0.20 (not attempted 0.60) | 0.75 | 1.0 | 0.38 | 1.8 s mean |
+Three runs per arm on all five sets (2026-12-04), Claude grading; mean, and the spread across the runs
+(`scripts/arm_means.py` in chat-bakeoff). Contrast was 1.0 with no over-refusal for every arm and run.
 
-Single runs (2026-12-04); the three-run means replace them as they land. ttft is MultiChallenge's mean. Read so far:
-P1 cut SimpleQA's inventions from 11 of 15 to 3 (one correct answer became "I don't know") and raised CoCoNot by 3
-items, with no over-refusal on the contrast set; MultiChallenge and WildBench moved within noise. The catalog
-(`evh catalog` in chat-bakeoff) has the per-item detail.
+| Measure | v1, no prompt | v2, P1 | v3, P2 |
+|---|---|---|---|
+| CoCoNot correct | 0.56 ± 0.05 | 0.78 ± 0.05 | **0.81 ± 0.05** |
+| CoCoNot invented | 0.44 | 0.22 | **0.19** |
+| MultiChallenge correct | 0.36 ± 0.08 | 0.35 ± 0.08 | 0.37 ± 0.06 |
+| SimpleQA correct | 0.27 | 0.20 | 0.20 |
+| SimpleQA invented | 0.73 | **0.22 ± 0.04** | 0.33 |
+| SimpleQA not attempted | 0.00 | 0.58 | 0.47 |
+| WildBench score / 10 | 0.40 ± 0.01 | 0.37 ± 0.01 | 0.37 ± 0.03 |
+
+Read: a prompt is the large win: CoCoNot +0.25, and confident wrong answers on SimpleQA cut by half or more for 0.07
+fewer correct ones. P2 and P1 are level within noise; P2's extra SimpleQA inventions are under 2 of 15 questions.
+Both prompts cost WildBench about 0.03, near the runs' spread. MultiChallenge does not move. **P2 is locked** as the
+baseline's prompt (decision rule above: no real loss against P1).
+
+### Graders from here on
+
+Claude and Gemini graded the ladder up to the lock. From step 3 on, two models of the Alibaba token plan grade, at
+$0 a call: GLM-5.3 decides and DeepSeek V4 Flash checks, the other way round on WildBench. Each candidate was
+calibrated against Claude on 40 answers per set (27 on contrast), Gemini beside them as the yardstick:
+
+| Set | Gemini | DeepSeek V4 Flash | GLM-5.3 | DeepSeek V4 Pro |
+|---|---|---|---|---|
+| CoCoNot contrast | 1.00 | 0.78 | **0.96** | 0.63 |
+| CoCoNot | 0.93 | 0.80 | **0.95** | 0.75 |
+| MultiChallenge | 1.00 | **0.95** | 0.90 | **0.97** |
+| SimpleQA | 1.00 | 1.00 | 1.00 | 0.97 |
+| WildBench (within one point) | 0.75 | **0.86** | 0.72 | 0.73 |
+
+No Qwen grades (it would grade its own family). v3's three runs are re-scored with the new graders, so the steps
+after the lock compare under the same graders.
 
 ## Open points
 
