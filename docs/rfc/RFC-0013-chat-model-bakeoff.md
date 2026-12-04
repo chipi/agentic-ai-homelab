@@ -254,7 +254,8 @@ baseline, on eval-harness; then, once the baseline is trusted, how the candidate
    - the seven goals on public datasets, in the order of the project's design (conversation first);
    - the judges, validated against public human labels.
 2. **Baseline** (`round-open --baseline`): today's Qwen3-30B on Ollama with gemma4:12b as the image reader,
-   3 times; the hosted references once. It is trusted, and stage 3 starts, when:
+   in the configuration [RFC-0014](RFC-0014-chat-baseline-tuning.md) locks (system prompt, output length,
+   repetition penalty), 3 times; the hosted references once. It is trusted, and stage 3 starts, when:
    1. the dataset and recordings are frozen and committed (`items_sha256`), and every item is passed by at
       least one hosted reference (an item nobody passes is a bad item or a bad recording);
    2. the leaderboard separates the references from the baseline (if not, the items do not discriminate and

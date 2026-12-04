@@ -47,3 +47,4 @@ landed on an answer.
 - [RFC-0011 — A self-hosted CI runner fleet across the homelab, with a CI view in the hub](RFC-0011-ci-runner-fleet.md) — *Accepted*, phase A done, the CI box chosen (B2)
 - [RFC-0012 — A services box: the production Docker stacks off the Mac mini](RFC-0012-services-box.md) — *Proposed*
 - [RFC-0013 — The chat model bake-off: how we evaluate chat models](RFC-0013-chat-model-bakeoff.md) — *Proposed*
+- [RFC-0014 — Tuning the chat baseline before the bake-off](RFC-0014-chat-baseline-tuning.md) — *In progress*

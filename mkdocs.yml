@@ -148,6 +148,7 @@ nav:
     - RFC-0011 — A self-hosted CI runner fleet, with a CI view in the hub: rfc/RFC-0011-ci-runner-fleet.md
     - RFC-0012 — A services box, the production stacks off the Mac mini: rfc/RFC-0012-services-box.md
     - RFC-0013 — The chat model bake-off: rfc/RFC-0013-chat-model-bakeoff.md
+    - RFC-0014 — Tuning the chat baseline: rfc/RFC-0014-chat-baseline-tuning.md
   - In progress:
     - Overview: wip/README.md
     - Next steps: wip/NEXT_STEPS.md
