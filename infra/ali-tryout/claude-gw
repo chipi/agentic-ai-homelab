@@ -1,0 +1,26 @@
+#!/bin/bash
+# Claude Code as the harness, on the Alibaba token plan's models behind the mini's LiteLLM (installed by
+# infra/ali-tryout/install.sh). Your normal `claude` (Anthropic subscription) is untouched.
+#   claude-gw                     start on the default (ali-qwen37-plus); switch with /model (the plan's models only)
+#   claude-gw ali-glm-53          start on another model (any alias from /model); other args go to claude
+# Subagents (opus/sonnet/haiku tiers) run on the model you start with.
+set -euo pipefail
+DIR="$HOME/.config/ali-tryout"
+M="$(sed -n 's/^default=//p' "$DIR/env")"
+if [ $# -gt 0 ] && [[ "$1" != -* ]]; then M="$1"; shift; fi
+ANTHROPIC_AUTH_TOKEN="$(tr -d '\n' < "$DIR/litellm.key")"
+export ANTHROPIC_AUTH_TOKEN
+unset ANTHROPIC_API_KEY
+export ANTHROPIC_BASE_URL="$(sed -n 's/^base_url=//p' "$DIR/env")"
+export ANTHROPIC_MODEL="$M"
+export ANTHROPIC_DEFAULT_OPUS_MODEL="$M" ANTHROPIC_DEFAULT_SONNET_MODEL="$M" ANTHROPIC_DEFAULT_HAIKU_MODEL="$M"
+export CLAUDE_CODE_SUBAGENT_MODEL="$M"
+export CLAUDE_CODE_MAX_CONTEXT_TOKENS=131072
+# Enter in /model writes the pick into ~/.claude/settings.json as the global default, which would put plain
+# `claude` (the Anthropic subscription) on a gateway model it can't reach: save it now, put it back after.
+STATE="$(mktemp "${TMPDIR:-/tmp}/claude-gw-model.XXXXXX")"
+python3 "$DIR/restore_model.py" save "$STATE"
+rc=0
+claude --settings "$DIR/claude-gw-settings.json" --model "$M" "$@" || rc=$?
+python3 "$DIR/restore_model.py" restore "$STATE"
+exit $rc

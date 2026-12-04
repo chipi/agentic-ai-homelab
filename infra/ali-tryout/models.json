@@ -1,0 +1,21 @@
+{
+  "_": "The Alibaba token plan's chat models, as LiteLLM aliases for trying them in coding harnesses (claude-gw, opencode, pi). One list; install.sh writes each harness's config from it. Probed 2026-12-04: each answered on the plan's Anthropic endpoint.",
+  "default": "ali-qwen37-plus",
+  "models": [
+    {"alias": "ali-qwen4-max", "plan": "qwen4-max", "label": "Qwen 4 Max"},
+    {"alias": "ali-qwen38-max", "plan": "qwen3.8-max", "label": "Qwen 3.8 Max"},
+    {"alias": "ali-qwen38-flash", "plan": "qwen3.8-flash", "label": "Qwen 3.8 Flash"},
+    {"alias": "ali-qwen37-max", "plan": "qwen3.7-max", "label": "Qwen 3.7 Max"},
+    {"alias": "ali-qwen37-plus", "plan": "qwen3.7-plus", "label": "Qwen 3.7 Plus"},
+    {"alias": "ali-qwen36-flash", "plan": "qwen3.6-flash", "label": "Qwen 3.6 Flash"},
+    {"alias": "ali-glm-54", "plan": "glm-5.4", "label": "GLM-5.4"},
+    {"alias": "ali-glm-53", "plan": "glm-5.3", "label": "GLM-5.3"},
+    {"alias": "ali-glm-52", "plan": "glm-5.2", "label": "GLM-5.2"},
+    {"alias": "ali-deepseek-v4-pro", "plan": "deepseek-v4-pro", "label": "DeepSeek V4 Pro"},
+    {"alias": "ali-deepseek-v4-pro-0813", "plan": "deepseek-v4-pro-0813", "label": "DeepSeek V4 Pro (0813)"},
+    {"alias": "ali-deepseek-v41-flash", "plan": "deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash"},
+    {"alias": "ali-deepseek-v41-flash-1017", "plan": "deepseek-v4.1-flash-1017", "label": "DeepSeek V4.1 Flash (1017)"},
+    {"alias": "ali-deepseek-v4-flash-0731", "plan": "deepseek-v4-flash-0731", "label": "DeepSeek V4 Flash (0731)"},
+    {"alias": "ali-auto", "plan": "auto", "label": "Alibaba auto (the plan picks the model)"}
+  ]
+}

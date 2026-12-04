@@ -476,14 +476,19 @@ model_list:
       timeout: 120
 
   # Cheaper graders, calibrated against Claude's verdicts before any grades a run (RFC-0014; operator 2026-12-04:
-  # DeepSeek V4 Flash for sure, and two from the Alibaba plan). GLM-5.3 and DeepSeek-V4-Pro are on the Alibaba token
-  # plan, its only non-Qwen models (a Qwen grader would grade its own family); DeepSeek V4 Flash is not on that plan
-  # (access denied), so it goes through OpenRouter.
+  # DeepSeek V4 Flash for sure, and two from the Alibaba plan). All three are on the Alibaba token plan, $0 a call;
+  # none is a Qwen model (a Qwen grader would grade its own family). The plan names DeepSeek V4 Flash
+  # `deepseek-v4-flash-0731` (plain `deepseek-v4-flash` is refused there).
   - model_name: chatbake-grader-dsflash
     litellm_params:
-      model: openrouter/deepseek/deepseek-v4-flash
-      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      model: anthropic/deepseek-v4-flash-0731
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
       timeout: 120
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
   - model_name: chatbake-grader-glm
     litellm_params:
       model: anthropic/glm-5.3
@@ -500,6 +505,162 @@ model_list:
       api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
       api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
       timeout: 120
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+
+  # ── Alibaba token plan, for trying its models in coding harnesses (operator 2026-12-04) ────────────────────
+  #
+  # Every chat model the plan serves, generated from infra/ali-tryout/models.json (install.sh writes claude-gw,
+  # opencode and pi from the same list). The plan is a subscription: $0 a call here, its quota is the limit.
+  # Key: ali-tryout (README).
+  - model_name: ali-qwen4-max
+    litellm_params:
+      model: anthropic/qwen4-max
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-qwen38-max
+    litellm_params:
+      model: anthropic/qwen3.8-max
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-qwen38-flash
+    litellm_params:
+      model: anthropic/qwen3.8-flash
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-qwen37-max
+    litellm_params:
+      model: anthropic/qwen3.7-max
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-qwen37-plus
+    litellm_params:
+      model: anthropic/qwen3.7-plus
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-qwen36-flash
+    litellm_params:
+      model: anthropic/qwen3.6-flash
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-glm-54
+    litellm_params:
+      model: anthropic/glm-5.4
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-glm-53
+    litellm_params:
+      model: anthropic/glm-5.3
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-glm-52
+    litellm_params:
+      model: anthropic/glm-5.2
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-deepseek-v4-pro
+    litellm_params:
+      model: anthropic/deepseek-v4-pro
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-deepseek-v4-pro-0813
+    litellm_params:
+      model: anthropic/deepseek-v4-pro-0813
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-deepseek-v41-flash
+    litellm_params:
+      model: anthropic/deepseek-v4.1-flash
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-deepseek-v41-flash-1017
+    litellm_params:
+      model: anthropic/deepseek-v4.1-flash-1017
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-deepseek-v4-flash-0731
+    litellm_params:
+      model: anthropic/deepseek-v4-flash-0731
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: ali-auto
+    litellm_params:
+      model: anthropic/auto
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
     model_info:
       mode: chat
       input_cost_per_token: 0
