@@ -74,6 +74,8 @@ read independently, and compared across goals afterwards (§6). This replaces th
 The advisor's statistical point stands: a goal on 20 items detects only a large gap. Each goal says which
 margin it can detect, and the goals that decide most (U1, U2) grow first.
 
+The goals' measures and datasets, public sets first, are worked out in the project: [chat-bakeoff docs/design.md](https://github.com/chipi/chat-bakeoff/blob/main/docs/design.md) (private). The table below is the first cut it replaces.
+
 Every arm must see the same world, or a difference between arms is the world moving. So each tool-using item
 carries its tool answers, recorded once, and the adapter replays them.
 
