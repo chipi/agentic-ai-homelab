@@ -139,6 +139,9 @@ What the new cases change:
     - **one multimodal model** for everything;
     - **a team:** a text model plus a small vision model it hands images to, whose memory counts
       together against the 8–32 GB band.
+  - **The team is wired as a tool** (operator, 2026-12-04). The vision model is only a tool the text
+    model calls (`describe_image`: an image and a question in, text out). The operator never talks to it
+    directly, and the text model writes every answer.
 - **Web browsing needs a search backend, and none exists:** no SearXNG, Brave or Tavily is set up. Choosing
   and running one is a decision before C4 can run.
   - Open WebUI and LibreChat each have a web search feature that takes such a backend.
