@@ -50,7 +50,7 @@ async function main() {
   try { status.assistantSpend = await HS.assistantSpend(src); } catch (e) { status.assistantSpend = { error: String(e && e.message || e) }; }
   if (status.assistantSpend && status.assistantSpend.ok) {
     for (const [w, v] of Object.entries(status.assistantSpend.windows)) {
-      for (const b of ['x3', 'openrouter']) {
+      for (const b of ['x3', 'dgx', 'alibaba', 'openrouter']) {
         try { await S.pushGauge('hub_assistant_calls', v[b].calls, { backend: b, window: w });
               await S.pushGauge('hub_assistant_usd', v[b].usd, { backend: b, window: w }); } catch (e) { console.error('assistant gauges: ' + e.message); }
       }

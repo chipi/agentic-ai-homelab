@@ -293,11 +293,14 @@
              counts: Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, v.length])), byKind, missing };
   }
 
-  // The assistant's answers by backend (RFC-0008: the local / failover line): calls to the `assistant` and
-  // `assistant-cloud` model groups in the mini LiteLLM's spend log, split by api_base (the X3's address =
-  // local, free; anything else = OpenRouter, paid). Windows are the Spend tab's: completed UTC days (month,
-  // 30d, 7d, yesterday). src.litellmSql(sql) -> rows of strings ('|' separated); the page has no source.
+  // The chat route's answers by backend (docs/reference/x3-chat-model.md): calls to its model groups in the
+  // mini LiteLLM's spend log, split by api_base: the X3 (Ollama, llama-server, the image reader) and the DGX
+  // are the homelab's own, free; the cloud step is the Alibaba token plan since 2026-12-04, OpenRouter before.
+  // Windows are the Spend tab's: completed UTC days (month, 30d, 7d, yesterday). src.litellmSql(sql) -> rows
+  // of strings ('|' separated); the page has no source.
   const SPEND_DAYS = { '30d': 30, '7d': 7, yesterday: 1 };
+  const CHAT_BACKENDS = ['x3', 'dgx', 'alibaba', 'openrouter'];
+  const CHAT_GROUPS = ['assistant', 'assistant-cloud', 'second-brain', 'vision', 'vision-cloud'];
   async function assistantSpend(src) {
     if (!src.litellmSql) return { ok: false, reason: 'no LiteLLM source' };
     const n = new Date(src.now * 1000), mid = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
@@ -305,16 +308,19 @@
     const windows = {};
     for (const p of ['month', '30d', '7d', 'yesterday']) {
       const days = p === 'month' ? Math.round((mid - m0) / 86400e3) : SPEND_DAYS[p];
-      const w = { days, x3: { calls: 0, usd: 0, tokens: 0 }, openrouter: { calls: 0, usd: 0, tokens: 0 } };
+      const w = { days };
+      for (const b of CHAT_BACKENDS) w[b] = { calls: 0, usd: 0, tokens: 0 };
       if (days > 0) {
         const rows = await src.litellmSql(
-          "select case when api_base ilike '%100.92.54.65%' then 'x3' else 'openrouter' end, count(*), coalesce(sum(spend),0), coalesce(sum(prompt_tokens),0) + coalesce(sum(completion_tokens),0) " +
-          "from \"LiteLLM_SpendLogs\" where model_group in ('assistant','assistant-cloud') " +
+          "select case when api_base ilike '%100.92.54.65%' then 'x3' when api_base ilike '%100.69.49.126%' then 'dgx' " +
+          "when api_base ilike '%aliyuncs.com%' then 'alibaba' else 'openrouter' end, count(*), coalesce(sum(spend),0), coalesce(sum(prompt_tokens),0) + coalesce(sum(completion_tokens),0) " +
+          "from \"LiteLLM_SpendLogs\" where model_group in (" + CHAT_GROUPS.map(g => "'" + g + "'").join(',') + ") " +
           "and \"startTime\" >= to_timestamp(" + (mid - days * 86400e3) / 1000 + ") and \"startTime\" < to_timestamp(" + mid / 1000 + ") group by 1");
         for (const r of rows) { const [b, c, u, t] = r.split('|'); if (w[b]) { w[b].calls = +c; w[b].usd = +(+u).toFixed(6); w[b].tokens = +t || 0; } }
       }
-      const t = w.x3.calls + w.openrouter.calls;
+      const t = CHAT_BACKENDS.reduce((a, b) => a + w[b].calls, 0);
       w.localShare = t ? +(w.x3.calls / t).toFixed(4) : null;
+      w.homelabShare = t ? +((w.x3.calls + w.dgx.calls) / t).toFixed(4) : null;
       windows[p] = w;
     }
     return { ok: true, windows };

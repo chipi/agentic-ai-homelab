@@ -129,11 +129,12 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   median firing length, firing now, muted. A rule that fired 5+ times or cleared by itself 3+ times is **noisy**:
   a structural problem, fixed at the cause or relaxed in `rules.yaml`. The Levels tab draws the table; the
   Monday briefing lists the noisy rules (a "Noisy alerts" section and one needs-you line).
-  `status.json` also carries `assistantSpend`: the assistant's answers by backend (X3 local, free; OpenRouter
-  `assistant-cloud`, paid) per Spend-tab window, read from the mini LiteLLM's spend log through
-  `docker exec litellm-postgres psql` (the container's own credentials), and pushed as
-  `hub_assistant_calls` / `hub_assistant_usd{backend,window}` for the Spend tab's "Assistant: local or
-  OpenRouter" cards.
+  `status.json` also carries `assistantSpend`: the chat route's answers by backend (model groups `assistant`,
+  `assistant-cloud`, `second-brain`, `vision`, `vision-cloud`; backends `x3` and `dgx`, free, `alibaba`, the
+  cloud step since 2026-12-04 at list price on a prepaid plan, and `openrouter`, the cloud step before) per
+  Spend-tab window, read from the mini LiteLLM's spend log through `docker exec litellm-postgres psql` (the
+  container's own credentials), and pushed as `hub_assistant_calls` / `hub_assistant_usd{backend,window}`
+  for the Spend tab's "Chat route: which backend answered" cards.
 - **The Automation tab** (since 2026-11-23, was Fleets; `#fleets` still opens it). One time frame throughout: counts
   and spend over the last 7 days against the 7 before, lines over 14 days, states as they are now. Flotilla first, one card per
   fleet with a row per routine from `flotilla_run`, `flotilla_routine_last_success_timestamp_seconds`,
@@ -173,7 +174,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
 - `briefing-job.js` — the morning briefing (RFC-0008 use case H1), at 07:00 (launchd
   `com.homelab.hub-briefing`): needs-you first, then the night (alert changes from Grafana's state
   history, containers started, new GlitchTip issues), numbers, all-green. Every number comes from
-  code; the model (`assistant-cloud` through the mini's LiteLLM, key `~/hub-briefing-litellm.env`)
+  code; the model (`assistant`, the chat route, through the mini's LiteLLM, key `~/hub-briefing-litellm.env`)
   writes only the two-sentence opening, and the briefing goes out without it if it fails. Writes
   `www/briefing/<date>.html` and `index.html` (the last 30 kept; `https://hub.tail6d0ed4.ts.net/briefing/`),
   pushes the headline to the phone through Home Assistant (`notify.mobile_app_iphone`, token

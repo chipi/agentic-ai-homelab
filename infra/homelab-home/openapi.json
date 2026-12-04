@@ -70,7 +70,7 @@
                     },
                     "assistantSpend": {
                       "type": "object",
-                      "description": "The assistant's own answers by backend, from the gateway's spend log: windows month, 30d, 7d, yesterday (completed UTC days, as the Spend tab), each with x3 {calls, usd} (local, free), openrouter {calls, usd} (assistant-cloud: a failover or a direct call) and localShare (0-1). Use it for 'how much did the assistant run locally' or 'what did failover cost'."
+                      "description": "The chat route's answers by backend (model groups assistant, assistant-cloud, second-brain, vision, vision-cloud), from the gateway's spend log: windows month, 30d, 7d, yesterday (completed UTC days, as the Spend tab), each with x3 and dgx {calls, usd, tokens} (the homelab's own, free), alibaba {calls, usd, tokens} (the cloud step on the Alibaba token plan since 2026-12-04; usd is list price, the plan is prepaid), openrouter {calls, usd, tokens} (the cloud step before 2026-12-04), localShare (the X3's share, 0-1) and homelabShare (X3 plus DGX, 0-1). Use it for 'how much of the chat ran at home' or 'what did failover cost'."
                     }
                   }
                 }

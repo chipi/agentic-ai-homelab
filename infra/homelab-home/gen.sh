@@ -316,7 +316,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   <h2>Totals</h2>
   <p class=sec style="margin:-6px 0 10px">Where these come from: <a href="$LL/ui/">LiteLLM on the mini</a> (its UI) &middot; <a href="$G/d/llm-gateway">LLM Gateway dashboard</a> (both gateways; the VPS LiteLLM has no UI on the tailnet) &middot; <a href="https://openrouter.ai/activity">OpenRouter activity</a> &middot; vendor consoles: <a href="https://platform.deepseek.com/usage">DeepSeek</a>, <a href="https://platform.moonshot.ai/console">Kimi</a>, <a href="https://z.ai/manage-apikey/billing">Z</a>, <a href="https://modelstudio.console.alibabacloud.com/">Qwen (Alibaba)</a></p>
   <div class=charts id=sp_totals>&hellip;</div>
-  <h2>Assistant: local or OpenRouter</h2>
+  <h2>Chat route: which backend answered</h2>
   <div class=charts id=sp_assistant>&hellip;</div>
   <h2>By caller</h2>
   <div class=charts id=sp_callers>&hellip;</div>
@@ -1332,13 +1332,17 @@ async function spendModels(){
   const hx=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const rg=spendRange(p),W='window="'+p+'"',L='[2h]';
   set('sp_range',rg.label);
-  // the assistant's answers by backend (status-job.js from the mini LiteLLM's spend log, same windows)
+  // the chat route's answers by backend (status-job.js from the mini LiteLLM's spend log, same windows): the X3
+  // and the DGX are free; the cloud step is the Alibaba token plan (list price; the plan is prepaid), OpenRouter
+  // before 2026-12-04 (its card only while the window still holds OpenRouter answers)
   {const by2=async qq=>{const m={};(await q(qq)).forEach(r=>m[r.metric.backend]=+r.value[1]);return m;};
    const ac=await by2('last_over_time(hub_assistant_calls{'+W+'}'+L+')'),au=await by2('last_over_time(hub_assistant_usd{'+W+'}'+L+')');
-   const x=ac.x3||0,o=ac.openrouter||0,t=x+o;
-   set('sp_assistant',(ac.x3==null&&ac.openrouter==null)?'<div class=muted>no data yet (the hub job writes it every 5 minutes)</div>':
-     '<a class=card href="#hosts/x3" target=_self><h3>X3, local</h3><div class=cv>'+x+' answers</div><span class=muted>free'+(t?' &middot; '+Math.round(100*x/t)+'% of the assistant&#39;s answers':'')+'</span></a>'+
-     '<a class=card href="https://openrouter.ai/activity"><h3>OpenRouter (assistant-cloud)</h3><div class=cv>'+o+' answers</div><span class=muted>'+usd(au.openrouter||0)+(t?' &middot; '+Math.round(100*o/t)+'%':'')+' &middot; failover or a direct call</span></a>');}
+   const B=[['x3','X3, local','#hosts/x3',' target=_self','free'],['dgx','DGX, prod vLLM','#hosts/dgx',' target=_self','free'],
+     ['alibaba','Cloud: Alibaba token plan','https://modelstudio.console.alibabacloud.com/','',null],['openrouter','Cloud: OpenRouter (before 4 Dec)','https://openrouter.ai/activity','',null]];
+   const t=B.reduce((a,[k])=>a+(ac[k]||0),0),pct=n=>t?' &middot; '+Math.round(100*n/t)+'%':'';
+   set('sp_assistant',!Object.keys(ac).length?'<div class=muted>no data yet (the hub job writes it every 5 minutes)</div>':
+     B.filter(([k])=>k!=='openrouter'||(ac[k]||0)>0).map(([k,h,href,tgt,free])=>{const n=ac[k]||0;
+       return '<a class=card href="'+href+'"'+tgt+'><h3>'+h+'</h3><div class=cv>'+n+' answers</div><span class=muted>'+(free||usd(au[k]||0)+(k==='alibaba'?' list price':''))+pct(n)+'</span></a>';}).join(''));}
   const one=async qq=>{const r=await q(qq);return r.length?+r[0].value[1]:0;};
   const vm=expr=>expr.replace(/\[R\]/g,'['+rg.R+'s] offset '+rg.O+'s');
   // ---- one row per (source, key, vendor, model, served by) ----
