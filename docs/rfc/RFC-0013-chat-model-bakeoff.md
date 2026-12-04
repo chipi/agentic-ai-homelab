@@ -60,16 +60,24 @@ chipi/harness-bakeoff:
 eval-harness records the git commit of every run, and the runs and recorded tool answers would flood this
 repo's history. This repo keeps the design (this RFC) and the results summary (a page under `docs/reference/`).
 
-### 2. One dataset, a slice per use case, recorded inputs
+### 2. One goal per use case, each with its own dataset; recorded inputs
+
+Each use case is its own eval-harness goal on its own dataset (operator, 2026-12-04). The goals are run and
+read independently, and compared across goals afterwards (§6). This replaces the advisor's pooled dataset:
+
+- each use case has its own measure (a fact check, a judge's score, tool use), and a pooled pass rate would
+  add numbers that do not mean the same thing;
+- each goal has its own arms: only multimodal models and teams on images, only tool-capable models on U1/U2;
+- a use case added later (U7 Slack, U8 the note taker) is a new goal, and the existing ones stay as they are;
+- the monitoring loop (§8) watches production per use case, so the bake-off's numbers line up with it.
+
+The advisor's statistical point stands: a goal on 20 items detects only a large gap. Each goal says which
+margin it can detect, and the goals that decide most (U1, U2) grow first.
 
 Every arm must see the same world, or a difference between arms is the world moving. So each tool-using item
 carries its tool answers, recorded once, and the adapter replays them.
 
-The use cases are slices of one dataset, `chat-v1`, each item tagged with its `use_case`. One goal decides on
-the pooled items, and `--where use_case=…` gives the breakdown. Seven datasets of 20 would each be too small to
-separate anything (§6).
-
-| Slice | Items (first cut) | Source | Tools replayed |
+| Goal and dataset | Items (first cut) | Source | Tools replayed |
 |---|---|---|---|
 | `u1-second-brain` | 20 | questions in the operator's words about their library, Drive notes and tasks | library `search`/`read`, docs `search`/`read`, tasks `list` |
 | `u2-ops` | 20 | the November evalsets (h4-h5, h6, h7, errors, analytics), frozen from one snapshot | hub status, timeline, GlitchTip |
@@ -88,7 +96,7 @@ separate anything (§6).
       the arguments are checked against the tool's schema separately;
     - enumerated arguments (a status, a timeline kind): exact match.
   - A call with no match gets "no such result" and counts as a tool error. The answer after it is still scored.
-  - C4 is the costliest slice to record and the most sensitive to how a model searches, so it starts at 10
+  - C4 is the costliest dataset to record and the most sensitive to how a model searches, so it starts at 10
     items.
 - **Several questions on one document** (C3) are not independent: the items carry `doc_id` and the dataset
   declares `cluster: doc_id`.
@@ -96,8 +104,8 @@ separate anything (§6).
   2026-12-04), through eval-harness's capture lane: `evh capture --importer langfuse`, then
   `dataset-from-capture` (tutorial 6), with the operator's pick of which to keep. The same lane feeds the
   monitoring loop (§8).
-- **Size:** about 125 items pooled. Statistical power comes from items: `evh rank-stability` after the
-  baseline shows whether that is enough, and slices grow where the decision is close.
+- **Size:** 10–20 items a goal to start. Statistical power comes from items: `evh rank-stability` after the
+  baseline shows whether a goal's items are enough, and a goal grows where its decision is close.
 
 ### 3. Scoring
 
@@ -106,7 +114,7 @@ separate anything (§6).
 | Facts | U1, U2, C4, C5 | each item has its expected facts, derived by rule from the recording (as `run-evalset.mjs` does) or written once. Pass when every fact is present and nothing contradicts it. Numbers have a tolerance. |
 | Tool use | U1, U2, C4 | from the replay log: right tool, valid arguments, no repeated identical call, no answer after a failed call that claims success |
 | Faithfulness | C3 | every claim in the answer is supported by the document; a judge checks claim by claim (U1 and C4 facts are already checked by rule) |
-| Quality | C1, C2, C3 | a judge with a written rubric per slice (helpful, correct, follows the brief's length and tone, says when it does not know) |
+| Quality | C1, C2, C3 | a judge with a written rubric per goal (helpful, correct, follows the brief's length and tone, says when it does not know) |
 
 - **How scores reach the harness:** the adapter's output is a JSON record: the answer, the replay log and the
   timings. `score()` parses it, as harness-bakeoff's adapter does. Time to first token, tokens per second,
@@ -126,9 +134,9 @@ separate anything (§6).
 | Measure | How | Why |
 |---|---|---|
 | Memory held (GB) | one instrument for every local arm, on either runtime: the GPU's GTT use (`mem_info_gtt_used`) plus the server's resident memory, after load at idle and at the peak of the longest item. A separate line: the model file's pages in the page cache (`fincore`) | the ranking's denominator |
-| Time to first token | streamed calls, median and 90th percentile per slice, from a quiet-window run (below) | a chat that answers in 2 s and one in 15 s are different products |
+| Time to first token | streamed calls, median and 90th percentile per goal, from a quiet-window run (below) | a chat that answers in 2 s and one in 15 s are different products |
 | Tokens per second | generation rate, median, quiet window | the same |
-| Context | one fixed context per slice, the same for every arm (the smallest that fits the slice's longest item) | memory is comparable only at the same context |
+| Context | one fixed context per goal, the same for every arm (the smallest that fits the goal's longest item) | memory is comparable only at the same context |
 | Cost | hosted arms only, per run; capped with `EVAL_MAX_COST_USD` as well as the key | references are not free |
 
 - **Page cache counts** (operator, 2026-12-04). Qwen4 reads its 14 GB n-gram table from disk on demand; on
@@ -174,7 +182,7 @@ the run's fingerprint shows exactly what differs.
   as its `parent:` with a `hypothesis:`, so `pair-test --a` tests the change against its parent.
 - **Reasoning mode:** Qwen4, Gemma 4 and gpt-oss have one; today's 2507 instruct model does not. Each arm
   states it (off, or low) in its settings.
-- **Pilot:** 5 items per slice, 1 repeat, `--use selection`, to trim the models already on the X3 before full
+- **Pilot:** 5 items per goal, 1 repeat, `--use selection`, to trim the models already on the X3 before full
   runs, without spending the test's looks.
 
 All arms are called through LiteLLM on their own `chatbake-*` aliases, so every call is in Langfuse:
@@ -194,25 +202,35 @@ The X3 runs one candidate at a time beside the live chat route (operator, 2026-1
 - **Speed is measured in a quiet window:** a short run of the 4k-prompt items with both X3 chat copies
   stopped, the operator's chat on the DGX or the cloud for those minutes.
 
-### 6. The decision rule (one goal on the pooled dataset)
+### 6. The decision rule: per goal, then across goals
 
-An eval-harness goal makes the rule explicit before any run:
+**Within each goal** (one file per use case, written before any run):
 
-- **Quality:** no worse than what runs now: `quality: {reference: baseline, margin: <the operator's>}` on
-  the pooled pass rate, with `min_items`. "Cannot be separated from the best" is not the rule. With 20 items a
-  slice, every arm would be inseparable (the detectable gap is about 0.4), and the smallest model would win by
+- **Quality:** no worse than what runs now: `quality: {reference: baseline, margin: <set from the baseline>}`
+  on the goal's own measure, with `min_items`. "Cannot be separated from the best" is not the rule: on 20
+  items every arm would be inseparable (the detectable gap is about 0.4), and the smallest model would win by
   construction.
-- **Guards** (`success_criteria.axes`, an arm outside them is out):
+- **Guards** (`success_criteria.axes`, the same in every goal; an arm outside them is out):
   - memory held ≤ 38 GB: today's setup (about 35 GB) plus a little. The band's 32 GB is a target, not a wall
     (operator, 2026-12-04: "we are fluid");
   - time to first token ≤ 3 s median on a 4k-token prompt, quiet window (a project axis; the built-in
     `speed` is total latency);
   - generation ≥ 20 tokens/s;
-  - per slice, not worse than the baseline's mean (`limit: baseline`, `compare: mean`); a paired test on 20
-    items would never fire.
-- **Choice:** among the arms that pass, the least memory held (`tie_break: [memory_gb]`). Then fewer moving
-  parts: one model over a team.
+  - not worse than the baseline's mean on the goal's measure (`limit: baseline`, `compare: mean`); a paired
+    test on 20 items would never fire.
+- **Within the goal:** among the arms that pass, the least memory held (`tie_break: [memory_gb]`).
 - **Failed items:** a transport error fails the item and is re-run; a "no such result" answer is scored.
+
+**Across goals** (the model for the chat route):
+
+- an arm qualifies when no primary goal (U1, U2, C1–C5) puts it out;
+- among those, the least memory held; then fewer moving parts: one model over a team;
+- a table, one row per arm and one column per goal (its score, its guards, in or out), made by the
+  project's `cross_goal.py` from `evh goal-leaderboard <goal> --json`.
+
+eval-harness has no view across goals today. Its nearest feature is a guard on another dataset (an axis
+with `dataset:`, RFC-042 B4), which ties one goal to another's results; the table keeps the goals
+independent instead. A cross-goal view is reported to eval-harness as feedback.
 
 Today's arm is a team: Qwen3-30B (about 25 GB) plus gemma4:12b (about 10 GB), about 35 GB, over the 32 GB
 target. The guard is set around it, and the choice still prefers the least memory.
@@ -230,7 +248,7 @@ baseline, on eval-harness; then, once the baseline is trusted, how the candidate
    - the repo;
    - the adapter (streaming, tool replay, timing);
    - the recorder;
-   - the dataset and its seven slices, with the operator writing or picking the C items;
+   - the seven datasets and goals, with the operator writing or picking the C items;
    - the judges, validated against the operator's 30 ratings.
 2. **Baseline** (`round-open --baseline`): today's Qwen3-30B on Ollama with gemma4:12b as the image reader,
    3 times; the hosted references once. It is trusted, and stage 3 starts, when:
@@ -251,7 +269,7 @@ baseline, on eval-harness; then, once the baseline is trusted, how the candidate
    - the top arms on both runtimes;
    - the team against the single multimodal model;
    - the finalist's hosted copy;
-   - slices grown where the decision is close.
+   - goals grown where the decision is close.
 5. **Decide and change:** the chosen model goes behind the chat route (the Ollama unit, the llama-server unit,
    the aliases). The decision and its numbers go in an ADR.
 6. **Monitor:** the loop in §8 starts on the model that went live.
@@ -267,10 +285,10 @@ outline; it is worked out in detail after stage 5.
    must not sit in the repo.
 2. **Score what production did:** the same validated judges and rule checks score the captured answers
    (RUNBOOK §15b). Production's answers are scored as they were, without re-running a model.
-3. **Watch:** the scores per slice go to VictoriaMetrics, with a Grafana panel and an alert when one drops
+3. **Watch:** the scores per use case go to VictoriaMetrics, with a Grafana panel and an alert when one drops
    below the bake-off's baseline by more than the margin.
 4. **Grow the dataset:** answers that scored badly become candidate items. The operator picks which to keep,
-   and they go into the next version of `chat-v1`. Each new candidate meets a harder dataset.
+   and they go into the next version of their use case's dataset. Each new candidate meets a harder dataset.
 
 What eval-harness does not do today (its PRD-014 and ADR-0019 Non-Goals): a schedule, a server, and drift
 detection between captures. "The commands are what a schedule would call." So the schedule is a launchd job
@@ -291,9 +309,7 @@ Decided by the operator, 2026-12-04:
 Still open:
 
 1. **Secondary use cases:** score U3–U6 in a later round, or leave them to their own checks?
-2. **Weights:** the pooled pass rate weighs items, so slice sizes are the weights. Equal slices, or fewer
-   image and web items than second-brain and ops?
-3. **The quality margin:** how much worse than today's model the pooled pass rate may be. Proposed: set
+2. **The quality margin:** how much worse than today's model a goal's measure may be. Proposed: set
    from the baseline's own spread and the references' gap, before the candidates run.
 
 ## Alternatives considered
@@ -314,6 +330,8 @@ Still open:
 ## Discussion
 
 - 2026-12-04 — Drafted by the homelab session after stages 1–2 with the operator.
+- 2026-12-04 — The operator: one goal per use case, compared across goals afterwards, instead of one pooled
+  dataset; the weights question goes away.
 - 2026-12-04 — Reviewed by the advisor (Fable 5.1) against eval-harness `main` at c04ec80. Taken in: one
   pooled dataset and a non-inferiority goal against the baseline instead of "cannot separate from the best";
   speed in a quiet window; one memory instrument with a page-cache line; replay matching per tool;
