@@ -102,7 +102,7 @@ recorder runs the searches once through SearXNG and every arm gets the recording
   - A call with no match gets "no such result" and counts as a tool error. The answer after it is still scored.
 - **Several questions on one document** (C3) are not independent: the items carry `doc_id` and the dataset
   declares `cluster: doc_id`.
-- **Items from real use:** C1–C3 items come from the operator's own Chat traces in Langfuse (operator,
+- **Items from real use (phase 2):** C1–C3 items come from the operator's own Chat traces in Langfuse (operator,
   2026-12-04), through eval-harness's capture lane: `evh capture --importer langfuse`, then
   `dataset-from-capture` (tutorial 6), with the operator's pick of which to keep. The same lane feeds the
   monitoring loop (§8).
