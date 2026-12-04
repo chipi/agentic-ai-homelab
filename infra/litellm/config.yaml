@@ -475,6 +475,36 @@ model_list:
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
       timeout: 120
 
+  # Cheaper graders, calibrated against Claude's verdicts before any grades a run (RFC-0014; operator 2026-12-04:
+  # DeepSeek V4 Flash for sure, and two from the Alibaba plan). GLM-5.3 and DeepSeek-V4-Pro are on the Alibaba token
+  # plan, its only non-Qwen models (a Qwen grader would grade its own family); DeepSeek V4 Flash is not on that plan
+  # (access denied), so it goes through OpenRouter.
+  - model_name: chatbake-grader-dsflash
+    litellm_params:
+      model: openrouter/deepseek/deepseek-v4-flash
+      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      timeout: 120
+  - model_name: chatbake-grader-glm
+    litellm_params:
+      model: anthropic/glm-5.3
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 120
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: chatbake-grader-dspro
+    litellm_params:
+      model: anthropic/deepseek-v4-pro
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 120
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+
   # ── open-weight and OpenAI arms for the summarisation eval example ────────────
   #
   # All on OPENROUTER_API_KEY_PODCAST, like the eval-claude-* aliases above: the eval
