@@ -95,15 +95,17 @@ model_list:
       output_cost_per_token: 0.47e-6
 
   # The chat route (docs/reference/x3-chat-model.md, operator 2026-12-04): every chat use case takes
-  # the same local backends in the same order, then the cloud. All three serve Qwen3-30B-A3B-Instruct-2507:
+  # the same local backends in the same order, then the cloud. Both serve Qwen3-30B-A3B-Instruct-2507:
   #   order 1  Ollama on the X3 (infra/x3/ollama.service)
-  #   order 2  llama.cpp's llama-server on the X3, the same model file (infra/x3/llama-server.service)
-  #   order 3  the DGX's prod vLLM, FP4 (the transparent proxy below); the operator runs it and changes
+  #   order 2  the DGX's prod vLLM, FP4 (the transparent proxy below); the operator runs it and changes
   #            GPU modes in the day: used whenever it is up, with no time window (operator, 2026-12-04)
   #   then     `assistant-cloud` (the fallbacks at the end)
+  # llama-server's copy (port 11436) left the route on 2026-12-04: stopped for memory, and the port is the
+  # chat bake-off's candidate slot (operator). One of Ollama and llama-server stays after the bake-off.
+  # During a bake-off candidate window the X3's Ollama is stopped, so chat runs on the DGX, else the cloud.
   # A failed call goes to the next order at once (LiteLLM's order fallback). No retries: the next
   # backend is the retry. Measured 2026-12-04 through the gateway:
-  #   - Ollama stopped: llama-server answered in 0.2-0.4 s.
+  #   - Ollama stopped: the next local backend answered in 0.2-0.4 s.
   #   - Both X3 backends stopped: the DGX answered in 0.3 s.
   #   - A refused backend sits out 60 s (cooldown_time).
   #   - A HUNG Ollama (SIGSTOP) still costs its 30 s timeout on every call (5 of 5 at 29.5 s, then
@@ -126,22 +128,11 @@ model_list:
       input_cost_per_token: 0
       output_cost_per_token: 0
   - model_name: assistant
-    litellm_params: &chat-x3-llamacpp
-      model: openai/qwen3:30b-a3b-instruct-2507-q4_K_M
-      api_base: http://100.92.54.65:11436/v1
-      api_key: none
-      order: 2
-      timeout: 30
-      num_retries: 0
-      cooldown_time: 60
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-  - model_name: assistant
     litellm_params: &chat-dgx
       model: hosted_vllm/NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4
       api_base: http://100.69.49.126:8003/v1
       api_key: EMPTY
-      order: 3
+      order: 2
       timeout: 30
       num_retries: 0
       cooldown_time: 60
@@ -178,10 +169,6 @@ model_list:
   - model_name: second-brain
     litellm_params:
       <<: *chat-x3-ollama
-      timeout: 120
-  - model_name: second-brain
-    litellm_params:
-      <<: *chat-x3-llamacpp
       timeout: 120
   - model_name: second-brain
     litellm_params:

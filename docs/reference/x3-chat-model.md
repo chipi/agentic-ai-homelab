@@ -210,9 +210,12 @@ question; how that model does on the X3 against its hosted copy is another.
 Every caller goes to LiteLLM on the mini, through one model group with the same rules:
 
 1. Ollama on the X3 (local)
-2. llama-server on the X3 (local; stopped since 2026-12-04 to free memory, so this step fails over at once)
-3. vLLM on the DGX (local, production)
-4. the hosted copy (cloud, last resort)
+2. vLLM on the DGX (local, production)
+3. the cloud: Qwen3.8-Flash on the Alibaba token plan (last resort)
+
+llama-server's copy was step 2 until 2026-12-04: it was stopped to free memory and left the route, and its port
+(11436) is now the chat bake-off's candidate slot. One of Ollama and llama-server stays after the bake-off. During a
+bake-off candidate window Ollama is stopped (one model on the X3 at a time, operator), and chat runs on the DGX.
 
 - **Live since 2026-12-04** (LiteLLM `ee10801`, the same three backends under `assistant` and
   `second-brain`). Failover measured through the gateway:
