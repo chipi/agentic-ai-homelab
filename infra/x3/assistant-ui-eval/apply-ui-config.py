@@ -221,6 +221,20 @@ def openwebui():
     call(OPENWEBUI, "POST", "/api/v1/configs/import", tok, {"config": {"memories.background_review.enable": True}})
     mem = call(OPENWEBUI, "GET", "/api/v1/configs/namespace/memories", tok)
     print(f"Open WebUI: memories {mem.get('memories.enable')}, background review {mem.get('memories.background_review.enable')}")
+    # The image reader (image_reader.py): a filter that hands each image to LiteLLM's `vision` alias and
+    # gives the text model the reading instead (the team pattern, C5). Its key is this stack's own
+    # LiteLLM key (models assistant and vision).
+    fn = {"id": "image_reader", "name": "Image reader", "content": open(os.path.join(HERE, "image_reader.py")).read(),
+          "meta": {"description": "images read by the vision model; the text model answers"}}
+    try:
+        call(OPENWEBUI, "POST", "/api/v1/functions/id/image_reader/update", tok, fn)
+    except urllib.error.HTTPError:
+        call(OPENWEBUI, "POST", "/api/v1/functions/create", tok, fn)
+    if not call(OPENWEBUI, "GET", "/api/v1/functions/id/image_reader", tok).get("is_active"):
+        call(OPENWEBUI, "POST", "/api/v1/functions/id/image_reader/toggle", tok)
+    call(OPENWEBUI, "POST", "/api/v1/functions/id/image_reader/valves/update", tok,
+         {"base_url": GATEWAY, "api_key": ENV["LITELLM_API_KEY"], "model": "vision", "timeout": 90})
+    print(f"Open WebUI: image reader active {call(OPENWEBUI, 'GET', '/api/v1/functions/id/image_reader', tok).get('is_active')}")
     # Open WebUI offers its search_web and fetch_url tools only to a model with the web_search
     # capability; the model then decides when to search (native tool calling).
     caps = {"file_upload": True, "web_search": True, "citations": True, "usage": True, "memory": True}
@@ -234,7 +248,9 @@ def openwebui():
     chat = {"id": "chat", "base_model_id": "assistant", "name": "Chat",
             "meta": {"description": "everyday chat on the homelab's own model, with web search and the second brain",
                      "toolIds": [f"server:mcp:{sid}" for sid, *_ in SB_SERVERS],
-                     "capabilities": caps, "defaultFeatureIds": ["web_search", "memory"]},
+                     "filterIds": ["image_reader"],
+                     # vision: the page accepts images; the image reader turns them into text first
+                     "capabilities": {**caps, "vision": True}, "defaultFeatureIds": ["web_search", "memory"]},
             # legacy: with the Web Search toggle on, Open WebUI searches before every answer. Under native
             # tool calling the model decides, and Qwen3-30B answered from memory with an invented link
             # instead of searching (2026-12-04).
