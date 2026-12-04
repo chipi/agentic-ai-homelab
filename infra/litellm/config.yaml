@@ -461,6 +461,33 @@ model_list:
       model: openrouter/anthropic/claude-haiku-4.5
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
 
+  # ── the chat bake-off (RFC-0013, chipi/chat-bakeoff) ─────────────────────────
+  #
+  # Arms and graders of the chat model bake-off, on the one key `chat-bakeoff` ($30, operator
+  # 2026-12-04). A local arm points at exactly one backend, never the live chat route, so a run
+  # never fails over to another model. The graders score items against each dataset's own
+  # reference (MultiChallenge's criteria, SimpleQA's answer): Claude and Gemini, on eval-harness's
+  # OpenRouter key; ids read from OpenRouter's /api/v1/models on 2026-12-04.
+  - model_name: chatbake-qwen3-30b-ollama
+    litellm_params:
+      model: openai/qwen3:30b-a3b-instruct-2507-q4_K_M
+      api_base: http://100.92.54.65:11435/v1
+      api_key: ollama
+      timeout: 600
+      num_retries: 0
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: chatbake-grader-claude
+    litellm_params:
+      model: openrouter/anthropic/claude-sonnet-5.5
+      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      timeout: 120
+  - model_name: chatbake-grader-gemini
+    litellm_params:
+      model: openrouter/google/gemini-4-neon
+      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      timeout: 120
+
   # ── open-weight and OpenAI arms for the summarisation eval example ────────────
   #
   # All on OPENROUTER_API_KEY_PODCAST, like the eval-claude-* aliases above: the eval
