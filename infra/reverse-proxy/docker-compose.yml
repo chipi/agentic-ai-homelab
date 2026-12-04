@@ -30,6 +30,7 @@ services:
       - flotilla_ui
       - n8n_ui
       - searxng
+      - library_ui
 
   # flotilla's host-agent endpoint (chipi/flotilla ADR-0006): the agents' mutual TLS is flotillad's
   # own, so this node only passes TCP 8487 through to flotillad (TS_SERVE_CONFIG, raw TCP forward);
@@ -92,4 +93,7 @@ networks:
     external: true
   # SearXNG's network (infra/searxng), created by its compose: deploy searxng first, for the same reason.
   searxng:
+    external: true
+  # The second brain library's network (infra/second-brain), created by its compose: deploy it first.
+  library_ui:
     external: true

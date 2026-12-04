@@ -52,6 +52,26 @@ https://searxng.tail6d0ed4.ts.net {
 	reverse_proxy searxng:8080
 }
 
+# The second brain's three read-only MCP servers, for the chat UIs on the X3 (Open WebUI tool servers).
+# Each checks its own bearer token. Only these three paths pass; everything else on n8n's port stays
+# unreachable. The library is on library_ui (infra/second-brain); docs and tasks are n8n MCP flows over
+# n8n_ui. Streaming responses: no encode.
+https://second-brain.tail6d0ed4.ts.net {
+	bind tailscale/second-brain
+	handle /mcp {
+		reverse_proxy sb-mcp:8790
+	}
+	handle /mcp/case1-docs {
+		reverse_proxy n8n:5678
+	}
+	handle /mcp/case1-tasks {
+		reverse_proxy n8n:5678
+	}
+	handle {
+		respond 404
+	}
+}
+
 https://umami.tail6d0ed4.ts.net {
 	bind tailscale/umami
 	reverse_proxy umami:3000

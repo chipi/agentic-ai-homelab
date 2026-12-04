@@ -75,7 +75,9 @@ services:
       - data:/data:ro
       - secrets:/run/secrets:ro
     command: ["serve", "--data", "/data", "--host", "0.0.0.0", "--port", "8790", "--token-file", "/run/secrets/token"]
-    networks: [mcp]
+    # library_ui: the mini's reverse proxy reaches it there (the chat UIs, second-brain.tail6d0ed4.ts.net),
+    # so the proxy stays off `mcp`, where n8n serves its whole port (RFC-0010).
+    networks: [mcp, library_ui]
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -93,6 +95,9 @@ networks:
     ipam:
       config:
         - subnet: 192.168.160.0/20
+  library_ui:
+    name: library_ui
+    internal: true
   backend:
     external: true
     name: backend_default
