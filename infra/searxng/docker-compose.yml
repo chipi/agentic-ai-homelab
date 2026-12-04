@@ -1,0 +1,33 @@
+# SearXNG — the chat route's web search backend (docs/reference/x3-chat-model.md, C4; operator
+# 2026-12-04: self-hosted and free). A metasearch engine: it asks public engines and merges the
+# results; its JSON API (`/search?q=...&format=json`) is what a chat UI or an agent's search tool
+# calls. No account, no key, no state (no volume).
+#
+# On the mini, beside n8n. Listens on localhost by default (SEARXNG_LISTEN); n8n reaches it on the
+# `searxng` network. Widen the listen address only when a caller off the mini needs it.
+services:
+  searxng:
+    # Pinned by digest (2026.12.3-44427d4a8, Docker Hub 2026-12-03). Upgrade deliberately: README.
+    image: searxng/searxng:2026.12.3-44427d4a8@sha256:86536739a79dcc0dfd2d5be129b241333ed0a3134cf393959957ab4f3b3c065d
+    container_name: searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?set SEARXNG_SECRET in infra/searxng/.env}
+      SEARXNG_BASE_URL: http://localhost:8095/
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro
+    ports:
+      - "${SEARXNG_LISTEN:-127.0.0.1}:8095:8080"
+    networks: [searxng]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  searxng:
+    name: searxng

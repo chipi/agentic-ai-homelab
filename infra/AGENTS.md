@@ -51,6 +51,7 @@ local endpoint (`http://<dgx>:9000/v1`, `:8003/v1`):
   the DGX)
 - `glitchtip/`, `langfuse/`, `umami/` — error tracking, LLM tracing, web
   analytics — all on the Mac mini hub
+- `searxng/` — web search for the chat route (SearXNG, on the mini, localhost and its own network)
 - `n8n/` — the plumbing tool between the company's tools and flotilla (flotilla
   RFC-0014), on the mini, internal networks only
 - `mini-metrics/`, `dgx-scrape/`, `homelab-home/` — mini launchd collectors +

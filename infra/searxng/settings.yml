@@ -1,0 +1,23 @@
+# SearXNG settings: the defaults, plus what an API caller needs. The secret comes from
+# SEARXNG_SECRET (docker-compose.yml), never from this file.
+use_default_settings: true
+
+general:
+  instance_name: "homelab search"
+
+search:
+  # json: the API the chat route's search tool calls; html: the page, for a person checking results.
+  formats:
+    - html
+    - json
+  safe_search: 0
+  autocomplete: ""
+
+server:
+  # The limiter protects a public instance from bots and needs Valkey; this one is not public.
+  limiter: false
+  image_proxy: false
+  method: "GET"
+
+ui:
+  default_locale: "en"
