@@ -59,30 +59,42 @@ chipi/harness-bakeoff:
 eval-harness records the git commit of every run, and the runs and recorded tool answers would flood this
 repo's history. This repo keeps the design (this RFC) and the results summary (a page under `docs/reference/`).
 
-### 2. Datasets: one per use case, recorded inputs
+### 2. One dataset, a slice per use case, recorded inputs
 
 Every arm must see the same world, or a difference between arms is the world moving. So each tool-using item
 carries its tool answers, recorded once, and the adapter replays them.
 
-| Dataset | Items (first cut) | Source | Tools replayed |
+The use cases are slices of one dataset, `chat-v1`, each item tagged with its `use_case`. One goal decides on
+the pooled items, and `--where use_case=…` gives the breakdown. Seven datasets of 20 would each be too small to
+separate anything (§6).
+
+| Slice | Items (first cut) | Source | Tools replayed |
 |---|---|---|---|
 | `u1-second-brain` | 20 | questions in the operator's words about their library, Drive notes and tasks | library `search`/`read`, docs `search`/`read`, tasks `list` |
 | `u2-ops` | 20 | the November evalsets (h4-h5, h6, h7, errors, analytics), frozen from one snapshot | hub status, timeline, GlitchTip |
 | `c1-conversation` | 20 | multi-turn everyday questions, including some it should not know | none |
 | `c2-writing` | 20 | briefs: a message, an email, a rewrite to a tone and length | none |
 | `c3-summarise` | 15 | real documents of 2–12k tokens, with questions about them | none |
-| `c4-web` | 20 | questions needing fresh facts | SearXNG results and the fetched pages, recorded |
+| `c4-web` | 10 | questions needing fresh facts | SearXNG results and the fetched pages, recorded |
 | `c5-images` | 20 | screenshots, receipts, photos of text, charts, plain photos | none (the image is the input) |
 
 - **Recording tool answers:**
-  - A recorder runs each U1/U2/C4 item once against the live tools and stores every call with its answer.
-  - In a run, the adapter answers a call from the recording when the name and arguments match.
-  - A call with no match gets "no such result". It is counted as a tool error, so invented arguments cost
-    the arm.
+  - The item's author lists the calls a reasonable model could make; the recorder runs them once against the
+    live tools and stores each answer. The recording is not one model's trace, which would favour the model
+    that made it (the baseline).
+  - **How a call matches, per tool:**
+    - free-text arguments (a search query): the item's recorded answer for that tool, whatever the wording;
+      the arguments are checked against the tool's schema separately;
+    - enumerated arguments (a status, a timeline kind): exact match.
+  - A call with no match gets "no such result" and counts as a tool error. The answer after it is still scored.
+  - C4 is the costliest slice to record and the most sensitive to how a model searches, so it starts at 10
+    items.
+- **Several questions on one document** (C3) are not independent: the items carry `doc_id` and the dataset
+  declares `cluster: doc_id`.
 - **Items from real use:** C1–C3 items may come from the operator's own Chat traces in Langfuse (eval-harness
   tutorial 6, datasets from production), with the operator's pick of which to keep.
-- **Size:** 15–20 items each is enough to see large differences and to learn. A paired test on 20 items
-  separates only clear gaps; datasets grow where the decision is close.
+- **Size:** about 125 items pooled. Statistical power comes from items: `evh rank-stability` after the
+  baseline shows whether that is enough, and slices grow where the decision is close.
 
 ### 3. Scoring
 
@@ -90,25 +102,40 @@ carries its tool answers, recorded once, and the adapter replays them.
 |---|---|---|
 | Facts | U1, U2, C4, C5 | each item has its expected facts, derived by rule from the recording (as `run-evalset.mjs` does) or written once. Pass when every fact is present and nothing contradicts it. Numbers have a tolerance. |
 | Tool use | U1, U2, C4 | from the replay log: right tool, valid arguments, no repeated identical call, no answer after a failed call that claims success |
-| Faithfulness | U1, C3, C4 | every claim in the answer is supported by a tool result or the document; a judge checks claim by claim |
-| Quality | C1, C2, C3 | a judge with a written rubric per dataset (helpful, correct, follows the brief's length and tone, says when it does not know) |
+| Faithfulness | C3 | every claim in the answer is supported by the document; a judge checks claim by claim (U1 and C4 facts are already checked by rule) |
+| Quality | C1, C2, C3 | a judge with a written rubric per slice (helpful, correct, follows the brief's length and tone, says when it does not know) |
 
+- **How scores reach the harness:** the adapter's output is a JSON record: the answer, the replay log and the
+  timings. `score()` parses it, as harness-bakeoff's adapter does. Time to first token, tokens per second,
+  tool errors and memory go in `Result.extra` as per-item metrics.
 - **The judge:**
-  - A hosted model of a different family than the arms it judges, through LiteLLM on its own capped key.
-  - Before its scores count, the operator rates a sample of 30 outputs by the same rubric. The judge is
-    kept only if it agrees with them well enough (G5: the November judge was inconsistent).
-- **Repeats:** every arm runs 3 times. Its spread on identical input is the noise floor; a difference smaller
-  than that is not a difference.
+  - Two hosted judges, of families that are not arms (Claude and Gemini are the candidates), through LiteLLM
+    on their own capped key. Nearly every open family is an arm, so "a different family" has to be named.
+  - Grade mode, each rubric dimension scored on [0, 1].
+  - The operator rates 30 outputs by the same rubric (`evh label-sheet`). `evh judge-validate` runs each judge
+    against those ratings (agreement per dimension, position and noise checks). `judge-score` refuses a
+    judge without that validation (G5: the November judge was inconsistent).
+- **Repeats:** every arm runs 3 times, a check that the spread is small. At temperature 0 repeats are near
+  copies, not independent samples, so they are not evidence; items are.
 
 ### 4. What is measured besides quality
 
 | Measure | How | Why |
 |---|---|---|
-| Memory held (GB) | Ollama `/api/ps` `size_vram`; for llama.cpp, the GPU's GTT before and after load; at the context the arm runs with | the ranking's denominator |
-| Time to first token | streamed calls, median and 90th percentile per dataset | a chat that answers in 2 s and one in 15 s are different products |
-| Tokens per second | generation rate, median | the same |
-| Context used | the arm's set context, the smallest that fits the dataset's longest item | sized to need |
-| Cost | hosted arms only, per run | references are not free |
+| Memory held (GB) | one instrument for every local arm, on either runtime: the GPU's GTT use (`mem_info_gtt_used`) plus the server's resident memory, after load at idle and at the peak of the longest item. A separate line: the model file's pages in the page cache (`fincore`) | the ranking's denominator |
+| Time to first token | streamed calls, median and 90th percentile per slice, from a quiet-window run (below) | a chat that answers in 2 s and one in 15 s are different products |
+| Tokens per second | generation rate, median, quiet window | the same |
+| Context | one fixed context per slice, the same for every arm (the smallest that fits the slice's longest item) | memory is comparable only at the same context |
+| Cost | hosted arms only, per run; capped with `EVAL_MAX_COST_USD` as well as the key | references are not free |
+
+- **Page cache counts.** Qwen4 reads its 14 GB n-gram table from disk on demand; on the X3 the GPU and the
+  page cache share one memory, so a file kept in cache competes with everything else. The proposal counts it
+  (open question 8).
+- **Fingerprint:** context, parallel slots, KV cache type, flash attention and reasoning mode go in the
+  system's `deployment.server_settings`, so the run fingerprint differs when they do. Each system has a
+  `warmup()`, so loading the model is not the first item's latency.
+- **Load during a run:** concurrent requests on the same GPU are recorded per item in `Result.extra`, so an
+  item that met live chat is visible.
 
 ### 5. Arms
 
@@ -137,65 +164,107 @@ the run's fingerprint shows exactly what differs.
 - **Image arms:**
   - each multimodal candidate on its own;
   - the team: the chosen text model with the image reader, the same filter prompt as Open WebUI's.
-- **Hosted copies:** each local candidate's own model, hosted, where a provider serves it.
-- **Hosted references:** the ceiling. They run once per dataset; they are not candidates.
-- **Runtimes:** only the finalists run on both Ollama and llama.cpp.
+- **Hosted copy:** for the finalist only; one pair answers what local serving costs. On OpenRouter the
+  provider is pinned in the alias, or a repeat served by another provider splits the arm.
+- **Hosted references:** the ceiling, three, one per family (proposed: qwen4-max on the Alibaba plan, a
+  Gemini, a DeepSeek). They run once; they are not candidates.
+- **Runtimes:** only the finalists run on both Ollama and llama.cpp. The llama.cpp system names the Ollama one
+  as its `parent:` with a `hypothesis:`, so `pair-test --a` tests the change against its parent.
+- **Reasoning mode:** Qwen4, Gemma 4 and gpt-oss have one; today's 2507 instruct model does not. Each arm
+  states it (off, or low) in its settings.
+- **Pilot:** 5 items per slice, 1 repeat, `--use selection`, to trim the models already on the X3 before full
+  runs, without spending the test's looks.
 
 All arms are called through LiteLLM on their own `chatbake-*` aliases, so every call is in Langfuse:
 
 - the local aliases point at exactly one backend each, never the live chat route;
 - the hosted aliases carry a capped key (proposed: $30 for the whole bake-off).
 
-The X3 runs one candidate at a time beside the live chat route. That leaves about 3 GiB free on the GTT
-today, so a candidate run stops the vision server and, if needed, llama-server's Qwen copy, and restarts them
-after.
+The X3 runs one candidate at a time beside the live chat route (operator, 2026-12-04):
 
-### 6. The decision rule (a goal per use-case group)
+- **Making room:** about 3 GiB of the GTT is free today. A candidate run stops one of the two X3 chat
+  copies, which frees about 23 GiB, and restarts it after.
+- **Chat during a run:** LiteLLM passes the operator's chat on to the next backend in the route: the other
+  X3 copy, then the DGX, then the cloud alias (Qwen3.8-Flash on the Alibaba token plan). A stopped backend
+  fails over in 0.2–0.4 s (measured 2026-12-04); a hung one costs the 30 s timeout on each call, so the unit
+  is stopped, never paused.
+- **Quality runs may share the GPU** with the live copy: the answer does not depend on the load.
+- **Speed is measured in a quiet window:** a short run of the 4k-prompt items with both X3 chat copies
+  stopped, the operator's chat on the DGX or the cloud for those minutes.
 
-eval-harness goals make the rule explicit before any run:
+### 6. The decision rule (one goal on the pooled dataset)
 
-- **Measure:** the primary pass rate, the mean over U1, U2 and C1–C5. Each dataset weighs the same.
-- **Guards** (an arm outside them is out):
+An eval-harness goal makes the rule explicit before any run:
+
+- **Quality:** no worse than what runs now: `quality: {reference: baseline, margin: <the operator's>}` on
+  the pooled pass rate, with `min_items`. "Cannot be separated from the best" is not the rule. With 20 items a
+  slice, every arm would be inseparable (the detectable gap is about 0.4), and the smallest model would win by
+  construction.
+- **Guards** (`success_criteria.axes`, an arm outside them is out):
   - memory held ≤ 32 GB;
-  - time to first token ≤ 3 s median on a 4k-token prompt;
+  - time to first token ≤ 3 s median on a 4k-token prompt, quiet window (a project axis; the built-in
+    `speed` is total latency);
   - generation ≥ 20 tokens/s;
-  - not significantly worse than the baseline on any primary dataset.
-- **Choice:** among the arms the tests cannot separate from the best local arm, the one holding the least
-  memory. Ties go to fewer moving parts: one model over a team.
+  - per slice, not worse than the baseline's mean (`limit: baseline`, `compare: mean`); a paired test on 20
+    items would never fire.
+- **Choice:** among the arms that pass, the least memory held (`tie_break: [memory_gb]`). Then fewer moving
+  parts: one model over a team.
+- **Failed items:** a transport error fails the item and is re-run; a "no such result" answer is scored.
 
-The numbers in the guards are proposals; the operator sets them before the first run.
+Today's arm is a team: Qwen3-30B (about 25 GB) plus gemma4:12b (about 10 GB), about 35 GB, over the 32 GB
+guard. The bake-off starts from a setup outside its own band.
+
+The guard numbers are proposals. The operator sets them after the quiet-window baseline: today's time to
+first token, 2.2 s on a 3.3k prompt, passes 3 s only narrowly.
 
 ### 7. Stages
+
+The order is the operator's (2026-12-04): this RFC is finished and reviewed by the advisor first; then the
+baseline, on eval-harness; then, once the baseline is trusted, how the candidates run is settled.
 
 1. **Build the project:**
    - the repo;
    - the adapter (streaming, tool replay, timing);
    - the recorder;
-   - the seven datasets, with the operator writing or picking the C items;
-   - the judge, validated against the operator's 30 ratings.
-2. **Baseline:**
-   - today's Qwen3-30B on Ollama, and gemma4:12b as the image reader;
-   - the hosted references once.
-   - This shows the gap and whether the datasets separate anything at all.
-3. **Candidates:** the list above, each 3 times.
+   - the dataset and its seven slices, with the operator writing or picking the C items;
+   - the judges, validated against the operator's 30 ratings.
+2. **Baseline** (`round-open --baseline`): today's Qwen3-30B on Ollama with gemma4:12b as the image reader,
+   3 times; the hosted references once. It is trusted, and stage 3 starts, when:
+   1. the dataset and recordings are frozen and committed (`items_sha256`), and every item is passed by at
+      least one hosted reference (an item nobody passes is a bad item or a bad recording);
+   2. the leaderboard separates the references from the baseline (if not, the items do not discriminate and
+      grow first), and `rank-stability` has been read;
+   3. the judges' `judge-validate` runs are committed, and `judge-score` runs without `--unvalidated`;
+   4. speed is recorded in the quiet window and under load, and memory by the one instrument, with the
+      page-cache line;
+   5. the goal file is committed with the operator's numbers, `evh validate` is clean, and the baseline is
+      promoted (`limit: baseline` needs it);
+   6. three items run through Open WebUI match the adapter's answers (in November the UI moved a score from
+      39/39 to 32/39).
+3. **Candidates:** how they run is settled after the baseline (operator). The pilot trims the list, then full
+   runs, 3 times each.
 4. **Finalists:**
    - the top arms on both runtimes;
    - the team against the single multimodal model;
-   - datasets grown where the decision is close.
+   - the finalist's hosted copy;
+   - slices grown where the decision is close.
 5. **Decide and change:** the chosen model goes behind the chat route (the Ollama unit, the llama-server unit,
    the aliases). The decision and its numbers go in an ADR.
 
 ## Open questions
 
-1. **The guard numbers:** 32 GB, 3 s, 20 tok/s. Right, or different?
-2. **The judge:** which hosted model, and is the operator willing to rate 30 outputs once to validate it?
+1. **The guard numbers:** 32 GB, 3 s, 20 tok/s, and the quality margin. Set after the quiet-window baseline.
+2. **The judges:** Claude and Gemini as proposed? Is the operator willing to rate 30 outputs once to
+   validate them?
 3. **Items from real use:** may C1–C3 items come from the operator's Chat traces in Langfuse? They are
    private, and they would sit in a private repo.
 4. **The hosted cap:** $30 for the whole bake-off?
 5. **The project repo:** `chipi/chat-bakeoff`, separate and private as proposed, or a folder here like
    `provider-bakeoff/`?
 6. **Secondary use cases:** score U3–U6 in a later round, or leave them to their own checks?
-7. **Weights:** each primary dataset equal, or images and web count less than the second brain and ops?
+7. **Weights:** the pooled pass rate weighs items, so slice sizes are the weights. Equal slices, or fewer
+   image and web items than second-brain and ops?
+8. **Page cache:** does a model file held in the page cache count as memory held (proposed: yes)?
 
 ## Alternatives considered
 
@@ -215,3 +284,8 @@ The numbers in the guards are proposals; the operator sets them before the first
 ## Discussion
 
 - 2026-12-04 — Drafted by the homelab session after stages 1–2 with the operator.
+- 2026-12-04 — Reviewed by the advisor (Fable 5.1) against eval-harness `main` at c04ec80. Taken in: one
+  pooled dataset and a non-inferiority goal against the baseline instead of "cannot separate from the best";
+  speed in a quiet window; one memory instrument with a page-cache line; replay matching per tool;
+  `judge-validate` with two named judges; the baseline's exit criteria; hosted copies and references cut
+  to the finalist and three.
