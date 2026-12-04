@@ -143,8 +143,10 @@ export (`dsh --dump-config` accepted it, a boot did not): it now adds the `aliba
 planner wrote a file through lean-ctx's shell), so a role without bash now gets every action denied and its own
 tools allowed back.
 
-On the MacBook Pro (same day, by the laptop session): Qwen Code, Crush and goose each answered a prompt, goose through
-its custom provider on `ali-qwen37-plus`.
+On the MacBook Pro (same day, by the laptop session): Qwen Code, Crush, goose and `dsh-ali headless` each answered a
+prompt, goose through its custom provider on `ali-qwen37-plus`. pi's `subagent` tool ran `ali-explore` on
+`alibaba/ali-deepseek-v41-flash` with both pis there (npm under nvm, 0.80.2, and Homebrew, 0.87.1); `install.sh` links
+the extension from the npm one, found past a cmux shim that comes first on `PATH`.
 
 Not verified:
 
@@ -153,9 +155,8 @@ Not verified:
 - goose recipes as subagents (`delegate` with a recipe's `settings.goose_model`), and goose's tool limits (a recipe
   has none; "read-only" is in the prompt).
 - dsh's `subagent` tool.
-- pi's subagent extension on macOS: the lookup from the Homebrew or npm binary did not find the example there, so no
-  pi roles are written on the laptop.
-- opencode on the laptop, where an oh-my-opencode layer chose its own `explore` agent over `ali-explore`.
+- opencode subagents on the laptop: oh-my-openagent runs the operator's Claude Code hooks there, and
+  `subagent-model-guard` denies every opencode subagent call (opencode's tool has no `model` field).
 
 ## Cost and limits
 
