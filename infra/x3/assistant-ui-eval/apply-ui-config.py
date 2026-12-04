@@ -41,6 +41,12 @@ SB = "second-brain.tail6d0ed4.ts.net"
 SB_SERVERS = [("library", "/mcp", "SB_LIBRARY_TOKEN", "Second brain library", "the operator's notes, papers and saved articles: search, read"),
               ("docs", "/mcp/case1-docs", "SB_DOCS_TOKEN", "Second brain docs", "the operator's Google Drive meeting notes and Docs: search, read"),
               ("tasks", "/mcp/case1-tasks", "SB_TASKS_TOKEN", "Second brain tasks", "the operator's Google Tasks: list")]
+# The operator's products' public MCP servers, each added only once its token is in .env: Close Listening (a
+# clp_mcp_ personal token from the player's Settings, Connected agents; read-only by design) and Orrery.
+PRODUCT_SERVERS = [("closelistening", "https://mcp.closelistening.app/mcp", "CLOSELISTENING_MCP_TOKEN", "Close Listening",
+                    "the podcast corpus: search, episodes, people, topics, who said what"),
+                   ("orrery", "https://mcp.orrerylearn.com/mcp", "ORRERY_MCP_TOKEN", "Orrery",
+                    "orbital mechanics and sky calculations: transfers, launch windows, moon phase, visibility")]
 
 
 def functions_of(spec):
@@ -203,6 +209,10 @@ def openwebui():
         {"url": f"https://{SB}{path}", "path": "", "type": "mcp", "auth_type": "bearer", "key": ENV[var],
          "config": {"enable": True}, "info": {"id": sid, "name": name, "description": desc}}
         for sid, path, var, name, desc in SB_SERVERS
+    ] + [
+        {"url": url, "path": "", "type": "mcp", "auth_type": "bearer", "key": ENV[var],
+         "config": {"enable": True}, "info": {"id": sid, "name": name, "description": desc}}
+        for sid, url, var, name, desc in PRODUCT_SERVERS if ENV.get(var)
     ]
     call(OPENWEBUI, "POST", "/api/v1/configs/tool_servers", tok, {"TOOL_SERVER_CONNECTIONS": servers})
     # Web search through the homelab's SearXNG (infra/searxng; the chat route's C4). Three results, whose
@@ -247,7 +257,8 @@ def openwebui():
     # route, with web search on by default, the second brain's tools, and no homelab tools.
     chat = {"id": "chat", "base_model_id": "assistant", "name": "Chat",
             "meta": {"description": "everyday chat on the homelab's own model, with web search and the second brain",
-                     "toolIds": [f"server:mcp:{sid}" for sid, *_ in SB_SERVERS],
+                     "toolIds": [f"server:mcp:{sid}" for sid, *_ in SB_SERVERS]
+                                + [f"server:mcp:{sid}" for sid, _, var, *_ in PRODUCT_SERVERS if ENV.get(var)],
                      "filterIds": ["image_reader"],
                      # vision: the page accepts images; the image reader turns them into text first
                      "capabilities": {**caps, "vision": True}, "defaultFeatureIds": ["web_search", "memory"]},
