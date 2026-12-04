@@ -28,8 +28,15 @@ key instead. So the plan's models run in `claude-gw`, beside plain `claude`, not
 1. LiteLLM (once, on the mini): the `ali-*` aliases in `infra/litellm/config.yaml` (generated from
    `models.json`), deployed with a restart; the key `ali-tryout` (models `ali-*` only) in
    `~/ali-tryout-litellm.key` on the mini, mode 600.
-2. Each machine: `infra/ali-tryout/install.sh` from a checkout of this repo (argument: the mini's ssh host, default
-   `homelab-mini`). It prints `HTTP 200` when the key works.
+2. Each machine: `infra/ali-tryout/install.sh` from a checkout of this repo. It prints `HTTP 200` when the key works.
+   The key is read over ssh from the mini; how depends on the account the machine reaches:
+   - the operator account (the X3: `homelab-mini`): `install.sh` with no arguments;
+   - the operator account by key flags (a laptop, per `docs/recipes/agent-access.md`):
+     `ALI_SSH_OPTS="-i ~/.ssh/homelab_mini -o IdentitiesOnly=yes" install.sh markodragoljevic@homelab`;
+   - the `claude` account (`homelab-claude`): `install.sh homelab-claude /Users/claude/ali-tryout-litellm.key`,
+     once the operator has put that copy there (owner `claude`, mode 600, as the other agent copies in
+     `agent-access.md`): on the mini, `sudo install -o claude -g staff -m 600 ~/ali-tryout-litellm.key
+     /Users/claude/ali-tryout-litellm.key`. Any agent session on the mini can then use the plan's quota.
 
 Try: `claude-gw` (or `claude-gw ali-glm-53`), `opencode` then pick a model under "Alibaba token plan",
 `pi --model alibaba/ali-deepseek-v4-pro`.

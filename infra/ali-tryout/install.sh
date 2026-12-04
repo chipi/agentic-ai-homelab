@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
 # Set up the Alibaba token plan's models in claude-gw, opencode and pi on this machine (the X3 or a laptop).
-#   infra/ali-tryout/install.sh [MINI_SSH_HOST]     (default homelab-mini; the key is read from the mini over ssh)
+#   infra/ali-tryout/install.sh [SSH_TARGET [KEY_PATH]]
+#     SSH_TARGET  how to reach the mini, as ssh takes it (default homelab-mini); extra ssh options in ALI_SSH_OPTS,
+#                 e.g. ALI_SSH_OPTS="-i ~/.ssh/homelab_mini -o IdentitiesOnly=yes" install.sh markodragoljevic@homelab
+#     KEY_PATH    the key file on the mini (default ~/ali-tryout-litellm.key of the account ssh logs in as; the
+#                 mini's `claude` account has a copy at /Users/claude/ali-tryout-litellm.key)
 # Re-run after models.json changes. See README.md.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 MINI="${1:-homelab-mini}"
+KEYPATH="${2:-~/ali-tryout-litellm.key}"
+read -r -a SSHOPTS <<< "${ALI_SSH_OPTS:-}"
 BASE="https://litellm.tail6d0ed4.ts.net"
 DIR="$HOME/.config/ali-tryout"
 mkdir -p "$DIR" "$HOME/.local/bin"
 chmod 700 "$DIR"
 if [ ! -s "$DIR/litellm.key" ]; then
   # the key never passes through a command line or the terminal: ssh's stdout goes straight to the file
-  ( umask 077; ssh "$MINI" 'cat ~/ali-tryout-litellm.key' > "$DIR/litellm.key" )
-  [ -s "$DIR/litellm.key" ] || { echo "no key from $MINI:~/ali-tryout-litellm.key"; rm -f "$DIR/litellm.key"; exit 1; }
+  if ! ( umask 077; ssh ${SSHOPTS[@]+"${SSHOPTS[@]}"} "$MINI" "cat $KEYPATH" > "$DIR/litellm.key" ) || [ ! -s "$DIR/litellm.key" ]; then
+    rm -f "$DIR/litellm.key"
+    echo "no key from $MINI:$KEYPATH (see README.md, Setup)"
+    exit 1
+  fi
 fi
 chmod 600 "$DIR/litellm.key"
 python3 "$HERE/configure.py" "$BASE"
