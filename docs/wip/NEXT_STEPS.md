@@ -238,6 +238,16 @@ gateway (`proj-podcast-dev`, the DGX model).
       Unresolved; the eval runner retries. Theory, unverified: the bind mount sees the rename mid-read.
 - [ ] **LibreChat conversation titles invent dates.** Its title model writes a date the conversation does not
       contain.
+- [ ] **n8n's "Google account" credential needs reconnecting** (found 2026-12-04). The second brain's docs and
+      tasks MCP servers answer, but every Drive and Tasks call fails with "The credential 'Google account' needs
+      to be reconnected". This breaks Open WebUI's Chat and the Slack second brain alike. It needs the operator's
+      Google sign-in in the n8n editor (`https://n8n.tail6d0ed4.ts.net`).
+- [ ] **Close Listening and Orrery MCP in Chat** (operator, 2026-12-04). Both need a token their products issue.
+      The player session was asked for a `clp_mcp_` personal token and the orrery session for a durable read-only
+      token; Orrery's prod MCP takes only OAuth JWTs today.
+- [ ] **Idea: the Hub in the chat** (operator, 2026-12-04, for later). Ask questions about the Hub's data
+      directly, as an alternative to Open WebUI or inside it. Today the `assistant` model in Open WebUI reads
+      `status.json` and the timeline through the hub's OpenAPI tools; Chat does not.
 - [x] ~~**Langfuse setup is not in a repo script**~~ — *done 2026-11-04: the three calls are `infra/langfuse/judge/`,
       explained in its README ("The briefing judge"); two are internal tRPC, fragile across upgrades.*
 - [x] ~~**No log rotation** for `~/.local/state/ollama-assistant/ollama.log` on the X3.~~ — *done 2026-11-04 (eb4e57b):

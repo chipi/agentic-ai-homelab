@@ -166,7 +166,18 @@ What the new cases change:
   - Open WebUI on the X3 uses it, through `https://searxng.tail6d0ed4.ts.net` (the mini's reverse proxy).
   - Its **Chat** model is the everyday model: a general prompt, and web search on by default and run
     before every answer.
-  - It is reachable from the operator's devices at `https://omarchy.tail6d0ed4.ts.net:8444`. LibreChat at
+  - It is reachable from the operator's devices at `https://omarchy.tail6d0ed4.ts.net:8444`.
+  - Also live in Chat (2026-12-04, each tested end to end through Open WebUI's API):
+    - **Images:** the image reader filter sends each image to LiteLLM's `vision` alias, gemma4:12b on the
+      X3 ([`llama-vision.service`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/llama-vision.service)).
+      The text model answers from the reading; an invoice and a ticket were read right, about 16 s each.
+    - **The second brain's tools:** library, docs and tasks, the Slack agent's own servers, through
+      `second-brain.tail6d0ed4.ts.net`.
+      - The library answered with real titles.
+      - Docs and tasks fail inside n8n until its Google credential is reconnected.
+    - **Memory:** facts carried across chats, with the background review on.
+    - **Voice:** speech-to-text on Open WebUI's local faster-whisper base. A 22 s clip transcribed in 4.2 s on
+      CPU; the container holds 0.9 of its 2 GB. Speech out is the browser's. LibreChat at
     `:8443` has no web search yet: its search needs a page scraper (Firecrawl) and a reranker, which are
     new dependencies.
   - Open WebUI and LibreChat each have a web search feature that takes such a backend.
