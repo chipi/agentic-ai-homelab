@@ -1,0 +1,11 @@
+#!/bin/bash
+# DeepSeek Harness on the Alibaba token plan's models behind the mini's LiteLLM (installed by infra/ali-tryout/install.sh).
+# Plain `dsh` is untouched: the plan's provider and default model come from an overlay only this launcher loads.
+#   dsh-ali [PROFILE [dsh args]]   the profile defaults to web, as `dsh web`; pick the model in the Web UI's model picker
+set -euo pipefail
+DIR="$HOME/.config/ali-tryout"
+ALI_TRYOUT_KEY="$(tr -d '\n' < "$DIR/litellm.key")"
+export ALI_TRYOUT_KEY
+profile=web
+if [ $# -gt 0 ] && [[ "$1" != -* ]]; then profile="$1"; shift; fi
+exec dsh "$profile" --patch "$DIR/dsh-alibaba.patch.yml" "$@"

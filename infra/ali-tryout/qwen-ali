@@ -1,0 +1,16 @@
+#!/bin/bash
+# Qwen Code on the Alibaba token plan's models behind the mini's LiteLLM (installed by infra/ali-tryout/install.sh).
+# Plain `qwen` is untouched: this launcher selects the openai routes and gives them the key, which is not in any file.
+#   qwen-ali                      start on the default (ali-qwen37-plus); -m ali-glm-53 starts on another model
+#   qwen-ali "a prompt"           other arguments go to qwen
+set -euo pipefail
+DIR="$HOME/.config/ali-tryout"
+ALI_TRYOUT_KEY="$(tr -d '\n' < "$DIR/litellm.key")"
+export ALI_TRYOUT_KEY
+args=(--auth-type openai)
+has_model=0
+for a in "$@"; do
+  case "$a" in -m|--model|-m=*|--model=*) has_model=1 ;; esac
+done
+[ "$has_model" = 1 ] || args+=(--model "$(sed -n 's/^default=//p' "$DIR/env")")
+exec qwen "${args[@]}" "$@"

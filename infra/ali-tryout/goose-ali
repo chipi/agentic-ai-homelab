@@ -1,0 +1,12 @@
+#!/bin/bash
+# goose on the Alibaba token plan's models behind the mini's LiteLLM (installed by infra/ali-tryout/install.sh).
+# Plain `goose` keeps its own provider; this launcher selects the plan's and makes the ali-<role> recipes findable.
+#   goose-ali                     a session on the default (ali-qwen37-plus); other arguments go to goose
+set -euo pipefail
+DIR="$HOME/.config/ali-tryout"
+export GOOSE_PROVIDER=alibaba_plan
+GOOSE_MODEL="$(sed -n 's/^default=//p' "$DIR/env")"
+export GOOSE_MODEL
+export GOOSE_RECIPE_PATH="$DIR/goose-recipes${GOOSE_RECIPE_PATH:+:$GOOSE_RECIPE_PATH}"
+[ $# -gt 0 ] || set -- session
+exec goose "$@"
