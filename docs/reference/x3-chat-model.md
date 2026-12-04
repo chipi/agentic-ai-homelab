@@ -255,7 +255,7 @@ Every caller goes to LiteLLM on the mini, through one model group with the same 
 1. **Lay out what we have.** This page.
 2. **Solidify the use cases:** done above (U1, U2 and C1–C5 primary; U3–U6 secondary). The
    measure is value per GB held. Memory band 8–32 GB, SearXNG for search, and vision as a tool are decided.
-3. **Design the chat bake-off** on eval-harness 0.9:
+3. **Design the chat bake-off** on eval-harness 0.9, proposed in [RFC-0013](../rfc/RFC-0013-chat-model-bakeoff.md):
    - one dataset per use case, with frozen tool responses for the tool-using ones;
    - the scoring per item, the repeats, and the latency and memory limits as guards.
 4. **Run the current model through it:** the baseline.
