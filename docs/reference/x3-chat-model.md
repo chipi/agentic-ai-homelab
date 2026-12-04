@@ -139,6 +139,25 @@ What the new cases change:
   checked against the operator's own ratings on a sample (G5 in
   [x3-assistant-evals](../wip/x3-assistant-evals.md)).
 
+## Local and hosted arms (operator, 2026-12-04)
+
+The goal is to run locally, but each local arm is compared with hosted models. Choosing a model is one
+question; how that model does on the X3 against its hosted copy is another.
+
+- **Same model, local against hosted:** the gap that 4-bit Ollama on the X3 costs.
+  - Today's pair is `assistant` against `assistant-cloud` (Qwen3-30B-A3B on OpenRouter); each local
+    candidate gets its hosted copy where one exists.
+  - These pairs also catch a serving problem (template, tool-call parsing) as opposed to a model one.
+- **Hosted references:** the chat models of the coding bake-off, through the same LiteLLM.
+  - Alibaba (DashScope subscription, `DASHSCOPE_API_KEY_BAKEOFF`): qwen4-max, qwen3.7-plus, qwen3.8-flash.
+  - Others: kimi-k3.1-pro, kimi-k2.7-code (and highspeed), glm-5.3, glm-5.2, glm-5.3-flash,
+    deepseek-v4-pro and deepseek-flash.
+  - They are the ceiling a local arm is measured against, not candidates to run.
+- **Not reusable as they are:** the `bakeoff-*` aliases call Anthropic-style endpoints for Claude Code.
+  The chat bake-off calls each provider's OpenAI-style chat endpoint, with its own aliases and a cap.
+- **Hosted arms are judged on quality and latency only:** memory has no meaning for them. Their cost per
+  run is reported.
+
 ## Stages (operator, 2026-12-04)
 
 1. **Lay out what we have.** This page.
