@@ -1,0 +1,109 @@
+# The X3 chat model: what runs, who uses it
+
+**As of 2026-12-04**, read from the live X3 and this repo. This is the starting point for the chat
+bake-off (stages below). The design is [RFC-0008](../rfc/RFC-0008-x3-local-assistant.md); what to
+evaluate was first listed in [x3-assistant-evals](../wip/x3-assistant-evals.md).
+
+## The model
+
+| | |
+|---|---|
+| Model | `qwen3:30b-a3b-instruct-2507-q4_K_M` (Qwen3-30B-A3B Instruct 2507, MoE, 3B active, 4-bit) |
+| Server | Ollama 0.40.13, user unit [`infra/x3/ollama.service`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/ollama.service), `100.92.54.65:11435` (tailnet only) |
+| Settings | context 65536 (Home Assistant asks for the same, or Ollama reloads), `KEEP_ALIVE=-1`, one model loaded, preloaded at start |
+| Footprint | 25 GB of the X3's 124 GB unified memory (Strix Halo, Radeon 8060S), measured 2026-12-04 with `/api/ps` |
+| Speed (RFC-0008) | 3.3k-token prompt: 2.2 s to first token, 61 tok/s; 16.4k-token prompt: 15.9 s, 47 tok/s |
+| Why this one | "a start, not an eval result" (RFC-0008): always-on, small, tool calling. No eval chose it |
+
+Fourteen other models are already pulled on the X3 and are candidates without a download: qwen3.5:122b,
+qwen3.8:27b, gpt-oss 20b and 120b, gemma4 12b and 31b, nemotron-3.5 bolt, lightning and super,
+mistral-medium-3.5, llama4:scout, phi4:14b, ministral-3:14b and llama3.1:8b. Only one runs at a time.
+Testing a model over ~35 GB is the operator's call ([`infra/x3/AGENTS.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/AGENTS.md)).
+
+## How it is reached
+
+LiteLLM on the mini ([`infra/litellm/config.yaml`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/litellm/config.yaml)) has three
+aliases on the same X3 copy. All go to Ollama's OpenAI-compatible `/v1` except the bake-off alias:
+
+| Alias | Timeout | Fallback | Used by |
+|---|---|---|---|
+| `assistant` | 30 s, no retries | `assistant-cloud` (the same model on OpenRouter) | Hub briefing, Grafana LLM app, Langfuse judge, the chat UIs |
+| `second-brain` | 120 s, no retries | none (operator, 2026-11-26): the agent says the X3 is down | n8n second brain agent |
+| `bakeoff-x3-qwen3-30b` | 600 s | none | coding-harness bake-off (Anthropic-style endpoint) |
+
+Home Assistant talks to Ollama directly (its Ollama integration), so its calls skip LiteLLM: no
+failover, no Langfuse trace.
+
+## Use cases today
+
+| # | Use case | Caller | Shape of the work |
+|---|---|---|---|
+| U1 | **Second brain in Slack** | n8n Tools Agent ([`gen_sb_agent.js`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/n8n/flows/gen_sb_agent.js)), via sb-bridge | Question → up to 8 tool steps over three MCP tools (library, docs, tasks) → an answer with citations, which a code node checks against the tool results. Temperature 0 |
+| U2 | **Ops chat** | LibreChat and Open WebUI side by side ([`infra/x3/assistant-ui-eval`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/x3/assistant-ui-eval)) | Operator questions answered from tools: hub status and timeline, Grafana MCP, GlitchTip, fleet queue, site analytics |
+| U3 | **Morning briefing** | Hub [`briefing-job.js`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/homelab-home/briefing-job.js) | Write an opening from given facts; no tools. Langfuse trace `hub-briefing` |
+| U4 | **LLM judge** | Langfuse evaluator `briefing-faithfulness` | Score whether a briefing says only what its facts support |
+| U5 | **Panel descriptions** | Grafana LLM app | Describe a dashboard panel |
+| U6 | **Home Assist** | Home Assistant (on the mini), eval in the home-automation repo (`scripts/assist_eval.py`) | Answer from home entities; device control off |
+| — | Coding harness (not a chat use) | `/work/harness-bakeoff` on the X3 | Claude Code headless on the model; smoke only, on hold since 2026-11-21 |
+
+## What we already know about it
+
+From [x3-assistant-evals](../wip/x3-assistant-evals.md) and the UI eval results (2026-11-04):
+
+- **Tool use is its weakest link:** invented arguments, retry loops (15 identical failing calls in 3.5
+  min), answering "no errors" after a failed call.
+- **It cannot pick events out of a large blob:** times changed, invented deploys (1/3). When code did
+  the selection and served short lists, it scored 11/12.
+- **Grounded answers pass when code computes the facts:** H4/H5 39/39 in LibreChat, 32/39 in Open WebUI
+  over three runs. The UI changes the score with the same model and prompt.
+- **One run is not a result:** the same UI scored 8/13 and then 3/13 on consecutive runs.
+- **The Langfuse judge is inconsistent:** it caught two wrong claims (0.78), then gave 1.0 to the same kind of error.
+
+## Evaluation assets that exist
+
+- **Chat eval sets** ([`infra/x3/assistant-ui-eval/evalsets`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/x3/assistant-ui-eval/evalsets)):
+  - files `h4-h5` (13), `errors`, `h6` (2), `h7` (3) and `analytics` (3);
+  - expected facts are derived by rule from a live `status.json` snapshot, not hand-labelled
+    (`run-evalset.mjs`);
+  - they run live, so the truth moves. A model comparison needs frozen tool responses.
+- **Second brain proof:** [`sb-agent-proof`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/n8n/flows/sb-agent-proof).
+- **Home Assist eval:** in the home-automation repo.
+- **eval-harness:** [chipi/eval-harness](https://github.com/chipi/eval-harness), checkout `/work/eval-harness/main`.
+  - 0.9.0 (2026-11-29, RFC-042) is in the CHANGELOG on `main`, but is not tagged or released yet;
+    the latest tag is v0.8.3.
+  - The plug-in flow is `dataset-create` → a `systems/<id>.yaml` with an `adapter.py`
+    (`call_system`, `score`) → `evh run --repeat N` → `run-compare`, plus a round per goal.
+  - 0.9 adds `chart progression`, guards on another dataset, and `served:` models in a run record.
+- **The earlier coding bake-offs:**
+  - [`provider-bakeoff/`](https://github.com/chipi/agentic-ai-homelab/tree/main/provider-bakeoff):
+    10 providers, 2 tasks, exact-match and judge scoring;
+  - harness-bakeoff: eval-harness 0.8.0, Langfuse project `harness-bakeoff`.
+
+## Observability
+
+- **Langfuse:** every call through LiteLLM (project `agents`; keys `assistant-ui-eval`, `hub-briefing`,
+  `grafana-llm`, `langfuse-judge`).
+- **Loki:** the Ollama log, `job="ollama"` (loads, offload, per-request tok/s).
+- **Alerts:**
+  - the mini's blackbox probe of `/api/ps` requires the model to be loaded (alert `x3-ollama-down`);
+  - an alert on the X3's GPU memory.
+- **Hub:** shows local against failover spend.
+
+## Gaps found
+
+- **G8 never ran:** "is `qwen3:30b-a3b-instruct-2507` the right always-on model" is open. No dataset exists
+  in the harness yet (NEXT_STEPS: "the evaluation session with eval-harness").
+- **No eval set** for U1 (second brain), U3 (briefing), U4 (judge) or U5 (panel descriptions).
+- **Home Assistant** pins the model tag itself, so a model change touches three places: the Ollama unit,
+  the LiteLLM aliases and HA's integration (also n8n's default in `gen_sb_agent.js`).
+
+## Stages (operator, 2026-12-04)
+
+1. **Lay out what we have.** This page.
+2. **Solidify the use cases:** which of U1–U6 the bake-off scores, with weights and pass criteria.
+3. **Design the chat bake-off** on eval-harness 0.9:
+   - one dataset per use case, with frozen tool responses for the tool-using ones;
+   - the scoring per item, the repeats, and the latency and memory limits as guards.
+4. **Run the current model through it:** the baseline.
+5. **List the candidates:** newer Qwen (Qwen4, newer Qwen3 and 3.5 builds) and the models already on the X3.
+6. **Compare them** against the baseline, then decide.

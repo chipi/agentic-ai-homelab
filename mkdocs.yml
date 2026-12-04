@@ -105,6 +105,7 @@ nav:
     - flotilla host agents: recipes/flotilla-host-agents.md
   - Reference:
     - Operator rules (reasons and incidents): reference/operator-rules.md
+    - The X3 chat model (what runs, who uses it): reference/x3-chat-model.md
   - Reading:
     - Overview: reading/README.md
     - LLM stack — end-to-end: reading/llm-end-to-end.md
