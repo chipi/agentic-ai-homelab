@@ -120,13 +120,18 @@ if oc.parent.exists():
     print(f"opencode: provider alibaba, {len(models)} models ({oc})")
     for r, v in roles.items():
         rules = []
+        if not can(r, "bash"):
+            # a shell denial does not cover an MCP server's tools (lean-ctx's shell wrote a file for the planner), so a
+            # role without a shell gets everything denied and its own tools allowed back
+            rules.append(("*", "*", "deny"))
+            rules += [(a, "*", "allow") for a in ("read", "grep", "glob") if can(r, a)]
         for action, tools in (("edit", ("edit", "write")), ("shell", ("bash",))):
             if not any(can(r, t) for t in tools):
                 rules.append((action, "*", "deny"))
         rules.append(("subagent", "*", "deny"))
         if can(r, "advisor"):
             rules.append(("subagent", "ali-advisor", "allow"))  # the last matching rule wins
-        perms = ["permissions:"] + [f'  - action: {a}\n    resource: {q(res)}\n    effect: {e}' for a, res, e in rules]
+        perms = ["permissions:"] + [f'  - action: {q(a)}\n    resource: {q(res)}\n    effect: {e}' for a, res, e in rules]
         write_text(oc.parent / "agents" / f"ali-{r}.md", frontmatter(
             [f"description: {q(v['description'])}", "mode: subagent", f"model: alibaba/{v['alias']}"] + perms,
             prompt(r, "ali-advisor")))
@@ -181,11 +186,11 @@ if find_tool("dsh"):
     rows = "".join(
         f"          - id: {q(m['alias'])}\n            name: {q(m['label'])}\n"
         f"            contextWindow: {CONTEXT}\n            maxTokens: {MAXOUT}\n" for m in models)
-    write_text(DIR / "dsh-alibaba.patch.yml", f"""- insert:
-    - id: llm-pi-ai-alibaba
-      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
-      config:
-        provider: alibaba
+    # every shipped profile mounts the pi-ai adapter as `llm-pi-ai`: the overlay adds a route to its providers
+    write_text(DIR / "dsh-alibaba.patch.yml", f"""- id: llm-pi-ai
+  config:
+    providers:
+      alibaba:
         displayName: {q("Alibaba token plan (homelab LiteLLM)")}
         apiKeyEnv: {ENVKEY}
         api: openai-completions

@@ -120,22 +120,42 @@ as `--model` by the extension's code, not seen in the output); `dsh --dump-confi
 the provider and default model; `crush models` listed the 15 `alibaba-plan/*` models from the generated `crushrc`;
 `configure.py` ran twice against a temporary `HOME` without duplicating entries.
 
-Then `install.sh` ran on the X3 for real (exit 0, `LiteLLM with this key: HTTP 200`). opencode loaded all seven
-`ali-<role>` agents (`opencode debug agents` shows `ali-explore` on `alibaba`/`ali-deepseek-v41-flash`), and a primary
-agent on `ali-qwen37-plus` delegated to `ali-explore`, whose child session ran on `ali-deepseek-v41-flash` (opencode's
-session database). `opencode run --agent ali-explore` does not show this: a subagent-mode agent run directly keeps the
-session's model. `crush run` answered a prompt.
+Then `install.sh` ran on the X3 for real (exit 0, `LiteLLM with this key: HTTP 200`), and each harness was checked
+against the record of which model answered:
 
-Not verified: the opencode `permissions` rules (the frontmatter follows the v2 docs; no denial was tried); a dsh model
-call or a dsh boot with the overlay (only the composed config was checked; the overlay's `compat` switches are the
-docs' advice for gateways); which model Crush's call ran on (`crushrc` sets large and small to the default; it was not
-read back); goose entirely (not installed on the X3, its files follow its docs: the custom provider's
-command-based `auth`, `base_url` ending in `/chat/completions`, recipes found through `GOOSE_RECIPE_PATH`, a recipe's
-`settings.goose_model` taking effect for `delegate`); the macOS lookup of pi's subagent example (searched from the real
-binary upward and under `lib/node_modules/@earendil-works/pi-coding-agent`; prints a skip message if absent); per-role
-tool restrictions in Qwen Code and pi beyond the tool names taken from their docs and sources; and the Qwen Code
-settings file on a machine where `~/.qwen/settings.json` already exists (merged, only entries whose `envKey` is
-`ALI_TRYOUT_KEY` are replaced).
+- claude-gw: the `tester` subagent ran on `ali-qwen38-flash` (the haiku tier; Claude Code's
+  `unrecognized_model` line names it for `agent:custom:tester`).
+- opencode: a primary agent on `ali-qwen37-plus` delegated to `ali-explore`, whose child session ran on
+  `ali-deepseek-v41-flash` (opencode's session database). `opencode run --agent ali-explore` does not show this: a
+  subagent-mode agent run directly keeps the session's model. `ali-planner`, told to create a file, had only `glob`,
+  `grep`, `read` and `subagent` and wrote nothing.
+- pi: the `subagent` tool ran `ali-explore` on `alibaba/ali-deepseek-v41-flash` (the child's messages in
+  `pi --mode json`); `ali-planner`, told to create a file, had no write or shell tool and wrote nothing.
+- Qwen Code: `ali-planner`, told to create a file, had `read_file`, `grep_search`, `glob` and `agent` only and wrote
+  nothing. An existing `~/.qwen/settings.json` (a temporary `HOME` with the user's own `openai` route, a stale
+  `ali-*` entry and other settings) kept everything but the stale entry, twice in a row.
+- dsh: `dsh-ali headless` answered on provider `alibaba`, model `ali-qwen37-plus` (its session log).
+- Crush: `crush run` answered on `ali-qwen37-plus` through `alibaba-plan` (its `.crush/crush.db`).
+
+Two faults those checks found are fixed in `configure.py`. The dsh overlay named a module path the package does not
+export (`dsh --dump-config` accepted it, a boot did not): it now adds the `alibaba` route to the `providers` of the
+`llm-pi-ai` entry every shipped profile mounts. In opencode a `shell` denial does not cover an MCP server's tools (the
+planner wrote a file through lean-ctx's shell), so a role without bash now gets every action denied and its own
+tools allowed back.
+
+On the MacBook Pro (same day, by the laptop session): Qwen Code, Crush and goose each answered a prompt, goose through
+its custom provider on `ali-qwen37-plus`.
+
+Not verified:
+
+- The roles that have bash (advisor, reviewer, explore) can write through the shell in every harness; "read-only" is
+  their prompt, not a permission.
+- goose recipes as subagents (`delegate` with a recipe's `settings.goose_model`), and goose's tool limits (a recipe
+  has none; "read-only" is in the prompt).
+- dsh's `subagent` tool.
+- pi's subagent extension on macOS: the lookup from the Homebrew or npm binary did not find the example there, so no
+  pi roles are written on the laptop.
+- opencode on the laptop, where an oh-my-opencode layer chose its own `explore` agent over `ali-explore`.
 
 ## Cost and limits
 
