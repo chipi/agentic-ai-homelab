@@ -41,6 +41,16 @@ key instead. So the plan's models run in `claude-gw`, beside plain `claude`, not
 Try: `claude-gw` (or `claude-gw ali-glm-53`), `opencode` then pick a model under "Alibaba token plan",
 `pi --model alibaba/ali-deepseek-v4-pro`.
 
+## Expected notices
+
+- `claude-gw` prints `[claude-code:unrecognized_model]` (Claude Code does not know the alias; it runs anyway), that
+  claude.ai connectors are disabled (the session is not signed in to claude.ai; plain `claude` keeps them), and,
+  in auto mode, a note that its permission classifier's requests stay billed as before.
+- Headless runs of opencode and pi wait on stdin: add `< /dev/null`.
+
+Installed and smoke-tested 2026-12-04 on the X3 and the MacBook Pro (one prompt each in claude-gw, opencode, pi;
+the other models answered one call each through LiteLLM on the mini).
+
 ## Cost and limits
 
 $0 a call in LiteLLM (subscription); the plan's quota is the limit, and the chat bake-off's graders and
