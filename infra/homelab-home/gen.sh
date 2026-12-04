@@ -318,6 +318,9 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   <div class=charts id=sp_totals>&hellip;</div>
   <h2>Chat route: which backend answered</h2>
   <div class=charts id=sp_assistant>&hellip;</div>
+  <h2>Alibaba plan usage by purpose</h2>
+  <p class=sec style="margin:-6px 0 10px">The plan is a subscription ($0 a call), so tokens and calls, not dollars. Today (UTC) and the last 7 days, whatever period is selected above.</p>
+  <div class=charts id=sp_plan>&hellip;</div>
   <h2>By caller</h2>
   <div class=charts id=sp_callers>&hellip;</div>
   <p class=sec id=sp_callers_note></p>
@@ -1343,6 +1346,18 @@ async function spendModels(){
    set('sp_assistant',!Object.keys(ac).length?'<div class=muted>no data yet (the hub job writes it every 5 minutes)</div>':
      B.filter(([k])=>k!=='openrouter'||(ac[k]||0)>0).map(([k,h,href,tgt,free])=>{const n=ac[k]||0;
        return '<a class=card href="'+href+'"'+tgt+'><h3>'+h+'</h3><div class=cv>'+n+' answers</div><span class=muted>'+(free||usd(au[k]||0)+(k==='alibaba'?' list price':''))+pct(n)+'</span></a>';}).join(''));}
+  // the token plan's usage by purpose (status-job.js, hub_plan_*): fixed windows, so not the selected period; a
+  // 15 min lookback because the job rewrites every series each 5 minutes and a model that left the window must go
+  {const PW=['today','7d'],P=[['coding','Coding (claude-gw, opencode, pi)'],['bakeoff','Coding bake-off'],['chat','Chat'],['grading','Grading'],['other','Other']];
+   const pg=async(n,l)=>{const m={};(await q('last_over_time('+n+'{window="'+l+'"}[15m])')).forEach(r=>{const k=r.metric.purpose+'|'+(r.metric.model||'');m[k]=+r.value[1];});return m;};
+   const d={};
+   for(const w of PW)d[w]={c:await pg('hub_plan_calls',w),p:await pg('hub_plan_prompt_tokens',w),o:await pg('hub_plan_completion_tokens',w),mc:await pg('hub_plan_model_calls',w),mt:await pg('hub_plan_model_tokens',w)};
+   const val=(m,k)=>m[k+'|']||0;
+   set('sp_plan',!Object.keys(d.today.c).length&&!Object.keys(d['7d'].c).length?'<div class=muted>no data yet (the hub job writes it every 5 minutes)</div>':
+     P.map(([k,h])=>'<div class=card><h3>'+h+'</h3>'+PW.map(w=>'<div class=cv>'+tk(val(d[w].p,k)+val(d[w].o,k))+' <span class=muted>'+(w==='7d'?'7 days':w)+'</span></div>'
+       +'<span class=muted>'+val(d[w].c,k)+' calls &middot; '+tk(val(d[w].p,k))+' in &middot; '+tk(val(d[w].o,k))+' out</span>').join('')+'</div>').join('')
+     +PW.map(w=>{const ms=Object.keys(d[w].mt).map(x=>{const[pu,mo]=x.split('|');return{pu,mo,t:d[w].mt[x],c:d[w].mc[x]||0};}).sort((a,b)=>b.t-a.t);
+       return '<div class=card><h3>Models, '+(w==='7d'?'last 7 days':w)+'</h3>'+(ms.length?ms.map(x=>'<span class=muted>'+hx(x.mo)+' ('+hx(x.pu)+'): '+tk(x.t)+' &middot; '+x.c+' calls</span>').join('<br>'):'<span class=muted>no calls</span>')+'</div>';}).join(''));}
   const one=async qq=>{const r=await q(qq);return r.length?+r[0].value[1]:0;};
   const vm=expr=>expr.replace(/\[R\]/g,'['+rg.R+'s] offset '+rg.O+'s');
   // ---- one row per (source, key, vendor, model, served by) ----

@@ -326,6 +326,41 @@
     return { ok: true, windows };
   }
 
+  // The Alibaba token plan's usage by purpose. The plan is a subscription (calls cost $0 in LiteLLM), so this
+  // counts tokens and calls, not dollars. A call is on the plan when its api_base (recorded in the spend log) is
+  // the token plan's endpoint, so a new alias on the plan needs no change here. The purpose is the caller's key
+  // alias (infra/litellm/README.md's key table) unless the model group already says it: the chat route's cloud
+  // step, the bake-off and the grader groups count whatever key calls them. Windows: today (since UTC midnight)
+  // and a rolling 7 days. src.litellmSql(sql) -> rows of strings ('|' separated).
+  const PLAN_PURPOSES = ['coding', 'bakeoff', 'chat', 'grading', 'other'];
+  function planPurpose(keyAlias, group) {
+    if (group === 'assistant-cloud' || group === 'vision-cloud') return 'chat';
+    if (/^bakeoff-/.test(group)) return 'bakeoff';
+    if (/^chatbake-grader-/.test(group)) return 'grading';
+    return { 'ali-tryout': 'coding', 'assistant-ui-eval': 'chat', 'chat-bakeoff': 'grading' }[keyAlias] || 'other';
+  }
+  async function planUsage(src) {
+    if (!src.litellmSql) return { ok: false, reason: 'no LiteLLM source' };
+    const nowMs = Math.round(src.now * 1000), n = new Date(nowMs), mid = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
+    const windows = {};
+    for (const [p, from] of [['today', mid], ['7d', nowMs - 7 * 86400e3]]) {
+      const rows = await src.litellmSql(
+        "select coalesce(v.key_alias,''), s.model_group, count(*), coalesce(sum(s.prompt_tokens),0), coalesce(sum(s.completion_tokens),0) " +
+        "from \"LiteLLM_SpendLogs\" s left join \"LiteLLM_VerificationToken\" v on v.token = s.api_key " +
+        "where s.api_base ilike '%token-plan%' and s.\"startTime\" >= to_timestamp(" + from / 1000 + ") and s.\"startTime\" < to_timestamp(" + nowMs / 1000 + ") group by 1, 2");
+      const purposes = {}, byModel = {};
+      for (const k of PLAN_PURPOSES) purposes[k] = { calls: 0, prompt: 0, completion: 0 };
+      for (const r of rows) {
+        const [alias, model, c, pt, ct] = r.split('|'), k = planPurpose(alias, model), key = k + '|' + model;
+        byModel[key] = byModel[key] || { purpose: k, model, calls: 0, prompt: 0, completion: 0 };
+        for (const o of [purposes[k], byModel[key]]) { o.calls += +c || 0; o.prompt += +pt || 0; o.completion += +ct || 0; }
+      }
+      const models = Object.values(byModel).sort((a, b) => (b.prompt + b.completion) - (a.prompt + a.completion));
+      windows[p] = { from: new Date(from).toISOString(), to: new Date(nowMs).toISOString(), purposes, models };
+    }
+    return { ok: true, windows };
+  }
+
   // Fleet queue (use case H6): what the triage fleet wants from the operator, from the inbox the fleet
   // publishes every cycle (schema fleet_inbox/v1, signal-fleet/mvp/inbox.py): its count (needsYou: bug-queue
   // proposals + open escalations of the last 7 days) and the same two lists, each escalation with its
@@ -427,7 +462,7 @@
     return out;
   }
 
-  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, reminders, all, AREAS, MUTED, alertNoise, noiseLine };
+  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, planUsage, planPurpose, PLAN_PURPOSES, reminders, all, AREAS, MUTED, alertNoise, noiseLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HubStatus = api;
 })(typeof window !== 'undefined' ? window : globalThis);

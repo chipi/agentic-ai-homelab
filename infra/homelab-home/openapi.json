@@ -71,6 +71,10 @@
                     "assistantSpend": {
                       "type": "object",
                       "description": "The chat route's answers by backend (model groups assistant, assistant-cloud, second-brain, vision, vision-cloud), from the gateway's spend log: windows month, 30d, 7d, yesterday (completed UTC days, as the Spend tab), each with x3 and dgx {calls, usd, tokens} (the homelab's own, free), alibaba {calls, usd, tokens} (the cloud step on the Alibaba token plan since 2026-12-04; usd is list price, the plan is prepaid), openrouter {calls, usd, tokens} (the cloud step before 2026-12-04), localShare (the X3's share, 0-1) and homelabShare (X3 plus DGX, 0-1). Use it for 'how much of the chat ran at home' or 'what did failover cost'."
+                    },
+                    "planUsage": {
+                      "type": "object",
+                      "description": "The Alibaba token plan's usage by purpose, in tokens and calls (the plan is a subscription: $0 a call, so no dollars). Calls whose api_base is the token plan, from the gateway's spend log: windows today (since UTC midnight) and 7d (rolling), each with purposes {coding (key ali-tryout: claude-gw, opencode, pi), bakeoff (the bakeoff-* groups), chat (key assistant-ui-eval, and the assistant-cloud and vision-cloud groups), grading (key chat-bakeoff, the chatbake-grader-* groups), other}, each {calls, prompt, completion} tokens, and models[] (purpose, model = LiteLLM model group, calls, prompt, completion; biggest first). Use it for 'how much of the Alibaba plan did coding use'."
                     }
                   }
                 }

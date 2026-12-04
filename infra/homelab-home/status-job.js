@@ -56,6 +56,22 @@ async function main() {
       }
     }
   }
+  // the Alibaba token plan's tokens by purpose, as gauges for the Spend tab's "Alibaba plan usage by purpose"
+  // card (window = today / 7d)
+  try { status.planUsage = await HS.planUsage(src); } catch (e) { status.planUsage = { error: String(e && e.message || e) }; }
+  if (status.planUsage && status.planUsage.ok) {
+    const g = [];
+    for (const [window, v] of Object.entries(status.planUsage.windows)) {
+      for (const [purpose, o] of Object.entries(v.purposes)) {
+        g.push(['hub_plan_calls', o.calls, { purpose, window }], ['hub_plan_prompt_tokens', o.prompt, { purpose, window }], ['hub_plan_completion_tokens', o.completion, { purpose, window }]);
+      }
+      for (const m of v.models) {
+        const l = { purpose: m.purpose, model: m.model, window };
+        g.push(['hub_plan_model_calls', m.calls, l], ['hub_plan_model_tokens', m.prompt + m.completion, l]);
+      }
+    }
+    try { await S.pushGauges(g); } catch (e) { console.error('plan gauges: ' + e.message); }
+  }
   const body = JSON.stringify(status, null, 1);
   S.writeAtomic(OUT, body);
   const to = Math.round(src.now * 1000);

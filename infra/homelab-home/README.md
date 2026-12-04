@@ -135,6 +135,14 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   Spend-tab window, read from the mini LiteLLM's spend log through `docker exec litellm-postgres psql` (the
   container's own credentials), and pushed as `hub_assistant_calls` / `hub_assistant_usd{backend,window}`
   for the Spend tab's "Chat route: which backend answered" cards.
+  It also carries `planUsage` (`planUsage` in `hub-status.js`): the Alibaba token plan's tokens and calls by
+  purpose, for today (UTC) and a rolling 7 days, from the same spend log. The plan is a subscription ($0 a call),
+  so no dollars. A call is on the plan when its `api_base` contains `token-plan`; the purpose is the key alias
+  (`ali-tryout` coding, `assistant-ui-eval` chat, `chat-bakeoff` grading, joined from `LiteLLM_VerificationToken`)
+  unless the model group says it (`assistant-cloud` / `vision-cloud` chat, `bakeoff-*` coding bake-off,
+  `chatbake-grader-*` grading); anything else is other. Pushed as `hub_plan_calls` / `hub_plan_prompt_tokens` /
+  `hub_plan_completion_tokens{purpose,window}` and `hub_plan_model_calls` / `hub_plan_model_tokens{purpose,model,window}`
+  for the Spend tab's "Alibaba plan usage by purpose" cards (fixed windows, not the tab's period selector).
 - **The Automation tab** (since 2026-11-23, was Fleets; `#fleets` still opens it). One time frame throughout: counts
   and spend over the last 7 days against the 7 before, lines over 14 days, states as they are now. Flotilla first, one card per
   fleet with a row per routine from `flotilla_run`, `flotilla_routine_last_success_timestamp_seconds`,

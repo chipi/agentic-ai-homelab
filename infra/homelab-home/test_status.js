@@ -286,6 +286,41 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   check('assistantSpend: on the 1st, "this month" has no completed day: zero, no query, no share', as1.windows.month.days === 0 && as1.windows.month.localShare === null, as1.windows.month);
   check('assistantSpend: without a LiteLLM source (the page) it says so', (await HS.assistantSpend({ now: NOW })).ok === false);
 
+  // planUsage: the Alibaba token plan's tokens by purpose (key alias, or the model group where it says it)
+  const pp = HS.planPurpose;
+  check('planPurpose: ali-tryout is coding, assistant-ui-eval chat, chat-bakeoff grading, any other key other',
+    pp('ali-tryout', 'ali-glm-54') === 'coding' && pp('assistant-ui-eval', 'ali-auto') === 'chat' && pp('chat-bakeoff', 'ali-qwen4-max') === 'grading' && pp('eval-harness', 'ali-glm-54') === 'other' && pp('', 'ali-glm-54') === 'other');
+  check('planPurpose: the chat route\'s cloud groups are chat whatever key calls them',
+    pp('', 'assistant-cloud') === 'chat' && pp('ali-tryout', 'vision-cloud') === 'chat' && pp('assistant-ui-eval', 'assistant-cloud') === 'chat');
+  check('planPurpose: bakeoff-* is the coding bake-off and chatbake-grader-* grading, whatever key calls them',
+    pp('harness-bakeoff', 'bakeoff-qwen4-max') === 'bakeoff' && pp('', 'bakeoff-qwen38-flash') === 'bakeoff' && pp('chat-bakeoff', 'chatbake-grader-glm') === 'grading' && pp('ali-tryout', 'chatbake-grader-dspro') === 'grading');
+  const planCalls = [];
+  const pu = await HS.planUsage({ now: Date.UTC(2026, 11, 4, 13) / 1000, litellmSql: async s => { planCalls.push(s); return [
+    'ali-tryout|ali-glm-54|3|1000|200', '|ali-glm-54|1|50|5', 'assistant-ui-eval|ali-auto|2|400|100', '|assistant-cloud|4|800|80',
+    'harness-bakeoff|bakeoff-qwen4-max|5|2000|500', 'chat-bakeoff|chatbake-grader-glm|6|600|60']; } });
+  const pt = pu.windows.today;
+  check('planUsage: calls, prompt and completion tokens per purpose; every purpose present',
+    pu.ok && JSON.stringify(Object.keys(pt.purposes)) === JSON.stringify(HS.PLAN_PURPOSES) &&
+    JSON.stringify(pt.purposes.coding) === '{"calls":3,"prompt":1000,"completion":200}' && JSON.stringify(pt.purposes.chat) === '{"calls":6,"prompt":1200,"completion":180}' &&
+    pt.purposes.bakeoff.calls === 5 && pt.purposes.grading.prompt === 600 && pt.purposes.other.calls === 1 && pt.purposes.other.prompt === 50, pt.purposes);
+  check('planUsage: per-model breakdown, biggest first, a model on two purposes listed under each',
+    pt.models[0].model === 'bakeoff-qwen4-max' && pt.models.filter(m => m.model === 'ali-glm-54').map(m => m.purpose).sort().join() === 'coding,other', pt.models);
+  check('planUsage: today since UTC midnight, 7d a rolling week; both end now; only calls to the token plan\'s api_base',
+    pu.windows['7d'].purposes.coding.calls === 3 && planCalls.length === 2 && planCalls[0].includes('to_timestamp(' + Date.UTC(2026, 11, 4) / 1000 + ')') &&
+    planCalls[1].includes('to_timestamp(' + (Date.UTC(2026, 11, 4, 13) - 7 * 86400e3) / 1000 + ')') && planCalls.every(s => s.includes('to_timestamp(' + Date.UTC(2026, 11, 4, 13) / 1000 + ')') &&
+    s.includes("api_base ilike '%token-plan%'") && s.includes('"LiteLLM_VerificationToken"')), planCalls);
+  check('planUsage: no calls is zeros, not a crash; without a LiteLLM source it says so',
+    (await HS.planUsage({ now: NOW, litellmSql: async () => [] })).windows['7d'].purposes.chat.calls === 0 && (await HS.planUsage({ now: NOW })).ok === false);
+  // the groups on the plan, from the LiteLLM config: each is told apart as the operator's mapping says, so a new
+  // plan alias that needs a purpose of its own fails here
+  const cfg = require('fs').readFileSync(require('path').join(__dirname, '../litellm/config.yaml'), 'utf8');
+  const planGroups = cfg.split(/\n(?=  - model_name: )/).filter(b => /api_base: https:\/\/token-plan\./.test(b)).map(b => b.match(/model_name: (\S+)/)[1]);
+  const expectOther = g => /^ali-/.test(g) ? 'other' : /^bakeoff-/.test(g) ? 'bakeoff' : /^chatbake-grader-/.test(g) ? 'grading' : /^(assistant|vision)-cloud$/.test(g) ? 'chat' : null;
+  check('plan groups in litellm/config.yaml: every one is an ali-*, bakeoff-*, chatbake-grader-* or chat-cloud group and maps to its purpose',
+    planGroups.length >= 20 && planGroups.every(g => expectOther(g) && pp('', g) === expectOther(g)), planGroups.filter(g => !expectOther(g)));
+  check('plan groups in litellm/config.yaml: the ones named for the card are all there',
+    ['assistant-cloud', 'vision-cloud', 'bakeoff-qwen38-flash', 'bakeoff-qwen37-plus', 'bakeoff-qwen4-max', 'chatbake-grader-dsflash', 'chatbake-grader-glm', 'chatbake-grader-dspro', 'ali-auto'].every(g => planGroups.includes(g)), planGroups);
+
   // reminders: shown from warn_days before the date, overdue after it, the soonest first, bad entries reported
   const T = Date.UTC(2026, 10, 14, 15, 30);   // 2026-11-14 15:30Z
   const R = HS.reminders([
