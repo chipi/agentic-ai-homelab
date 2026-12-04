@@ -149,15 +149,29 @@ if pi.parent.exists():
         "models": [{"id": m["alias"], "name": m["label"]} for m in models]}
     write_json(pi, d)
     print(f"pi: provider alibaba, {len(models)} models ({pi})")
-    pi_bin = find_tool("pi")
-    if pi_bin and Path(pi_bin).resolve().name == "mise":  # a mise shim: the examples sit by the real binary
-        real = subprocess.run(["mise", "which", "pi"], capture_output=True, text=True).stdout.strip()
-        pi_bin = real or None
+    # every pi on PATH in order, since the first can be a wrapper with no examples beside it (cmux puts a shim first
+    # on the MacBook Pro), then the global npm root
+    starts = []
+    for d in os.environ.get("PATH", "").split(os.pathsep) + [str(p) for p in SEARCH_DIRS]:
+        cand = Path(d) / "pi"
+        if not os.access(cand, os.X_OK):
+            continue
+        if cand.resolve().name == "mise":  # a mise shim: the examples sit by the real binary
+            real = subprocess.run(["mise", "which", "pi"], capture_output=True, text=True).stdout.strip()
+            if not real:
+                continue
+            cand = Path(real)
+        starts.append(cand.resolve().parent)
+    if shutil.which("npm"):
+        root = subprocess.run(["npm", "root", "-g"], capture_output=True, text=True).stdout.strip()
+        if root:
+            starts.append(Path(root))
     ext = None
-    if pi_bin:
-        start = Path(pi_bin).resolve().parent
+    for start in starts:
+        if ext:
+            break
         for up in [start, *start.parents][:6]:
-            for sub in ("", "lib/node_modules/@earendil-works/pi-coding-agent/", "node_modules/@earendil-works/pi-coding-agent/",
+            for sub in ("", "@earendil-works/pi-coding-agent/", "lib/node_modules/@earendil-works/pi-coding-agent/", "node_modules/@earendil-works/pi-coding-agent/",
                         "libexec/lib/node_modules/@earendil-works/pi-coding-agent/"):
                 cand = up / sub / "examples" / "extensions" / "subagent"
                 if (cand / "index.ts").is_file() and (cand / "agents.ts").is_file():
