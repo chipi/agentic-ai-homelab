@@ -27,7 +27,7 @@ aliases on the same X3 copy. All go to Ollama's OpenAI-compatible `/v1` except t
 
 | Alias | Timeout | Fallback | Used by |
 |---|---|---|---|
-| `assistant` | 30 s, no retries | `assistant-cloud` (the same model on OpenRouter) | Hub briefing, Grafana LLM app, Langfuse judge, the chat UIs |
+| `assistant` | 30 s, no retries | `assistant-cloud` (Qwen3.8-Flash on the Alibaba token plan) | Hub briefing, Grafana LLM app, Langfuse judge, the chat UIs |
 | `second-brain` | 120 s, no retries | none (operator, 2026-11-26): the agent says the X3 is down | n8n second brain agent |
 | `bakeoff-x3-qwen3-30b` | 600 s | none | coding-harness bake-off (Anthropic-style endpoint) |
 
@@ -192,7 +192,7 @@ The goal is to run locally, but each local arm is compared with hosted models. C
 question; how that model does on the X3 against its hosted copy is another.
 
 - **Same model, local against hosted:** the gap that 4-bit Ollama on the X3 costs.
-  - Today's pair is `assistant` against `assistant-cloud` (Qwen3-30B-A3B on OpenRouter); each local
+  - Today's pair is `assistant` against Qwen3-30B-A3B hosted on its own `chatbake-*` alias (`assistant-cloud` is Qwen3.8-Flash since 2026-12-04, so it is no longer the same model); each local
     candidate gets its hosted copy where one exists.
   - These pairs also catch a serving problem (template, tool-call parsing) as opposed to a model one.
 - **Hosted references:** the chat models of the coding bake-off, through the same LiteLLM.

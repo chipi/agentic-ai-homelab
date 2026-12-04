@@ -80,16 +80,19 @@ model_list:
       api_key: os.environ/OPENROUTER_API_KEY
 
   # --- the local assistant (RFC-0008) ----------------------------------------
-  # The same model as the X3's local assistant (Qwen3-30B-A3B-Instruct-2507), on OpenRouter. The
-  # morning briefing writes with it until the X3 assistant is behind `assistant`; then it becomes
-  # that alias's failover. A short timeout: a briefing waits for it. Its own OpenRouter key
-  # (`assistant-cloud`, workspace misc-experiments, $10 a month): the bugfix-fleet workspace's
-  # guardrail behind OPENROUTER_API_KEY excludes every provider of this model.
+  # The chat route's cloud step, and the morning briefing's model. Qwen3.8-Flash on the operator's
+  # Alibaba token plan, the account the coding bake-off uses (operator 2026-12-04: not OpenRouter).
+  # Flash is the plan's fast, cheap tier. A short timeout: a briefing waits for it.
   - model_name: assistant-cloud
     litellm_params:
-      model: openrouter/qwen/qwen3-30b-a3b-instruct-2507
-      api_key: os.environ/OPENROUTER_API_KEY_ASSISTANT
+      model: anthropic/qwen3.8-flash
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
       timeout: 60
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.15e-6
+      output_cost_per_token: 0.47e-6
 
   # The chat route (docs/reference/x3-chat-model.md, operator 2026-12-04): every chat use case takes
   # the same local backends in the same order, then the cloud. All three serve Qwen3-30B-A3B-Instruct-2507:
