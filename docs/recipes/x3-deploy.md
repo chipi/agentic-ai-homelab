@@ -54,7 +54,7 @@ The operator's `sudo` steps (once):
 
 ```bash
 sudo ufw allow in on tailscale0 to any port 11435 proto tcp comment 'homelab assistant (RFC-0008)'   # the rule's comment predates the rename; the port is ollama's
-sudo ufw allow in on tailscale0 to any port 11436 proto tcp comment 'llama-server (chat route, 2026-12-04)'
+# 11436 (llama-server) needs no ufw rule: tailscaled (NetfilterMode 2) installs its own input rules for tailscale0, so ufw does not filter tailnet traffic; the mini reached :11436 with no rule (infra, 2026-12-04). The tailnet ACL is the control.
 ```
 
 The Tailscale ACL (chipi/infra `tailscale/policy.hujson`) lets `tag:homelab-host` reach
@@ -80,7 +80,6 @@ The Tailscale ACL (chipi/infra `tailscale/policy.hujson`) lets `tag:homelab-host
 systemctl --user disable --now ollama llama-server x3-host.timer dir-usage.timer
 rm ~/.config/systemd/user/ollama.service ~/.config/systemd/user/llama-server.service ~/.config/systemd/user/x3-host.service ~/.config/systemd/user/x3-host.timer ~/.config/systemd/user/dir-usage.service ~/.config/systemd/user/dir-usage.timer && systemctl --user daemon-reload
 sudo ufw delete allow in on tailscale0 to any port 11435 proto tcp
-sudo ufw delete allow in on tailscale0 to any port 11436 proto tcp
 ```
 
 Then revert the ACL rule in chipi/infra, and point LiteLLM's `assistant` alias at

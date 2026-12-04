@@ -196,12 +196,17 @@ Every caller goes to LiteLLM on the mini, through one model group with the same 
 3. vLLM on the DGX (local, production)
 4. the hosted copy (cloud, last resort)
 
+- **Live since 2026-12-04** (LiteLLM `ee10801`, the same three backends under `assistant` and
+  `second-brain`). Failover measured through the gateway:
+  - Ollama stopped: llama-server answered in 0.2–0.4 s.
+  - Both X3 backends stopped: the DGX answered in 0.3 s.
+  - A hung Ollama still costs its 30 s timeout on every call (see the config's comment).
+  - The cloud step was not exercised; it is the fallback already proven in RFC-0008.
 - **The DGX step is the same model:** `NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4` on the DGX's production
-  vLLM, which serves Close Listening first.
-  - It takes the triage fleet's terms: one call at a time, a short timeout, and no calls 00:00–05:30
-    UTC or during an announced reprocess.
-  - The production side agrees to it before it is added.
-  - Whether LiteLLM can switch a backend off by time of day is not checked yet.
+  vLLM (:8003, the prod pipeline's extraction slot).
+  - The operator runs it and changes GPU modes in the day. It is used whenever it is up, with no time
+    window and no limit (operator, 2026-12-04).
+  - When it is down, the route skips it.
 - **Callers keep their alias names** (`assistant`, `second-brain`) as names for the group, and their own
   keys, so traces and spend still show who called.
 - **`second-brain` now falls back to the cloud** as the last step, which replaces the 2026-11-26 "no cloud".
