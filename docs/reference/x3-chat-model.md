@@ -210,7 +210,7 @@ question; how that model does on the X3 against its hosted copy is another.
 Every caller goes to LiteLLM on the mini, through one model group with the same rules:
 
 1. Ollama on the X3 (local)
-2. llama-server on the X3 (local)
+2. llama-server on the X3 (local; stopped since 2026-12-04 to free memory, so this step fails over at once)
 3. vLLM on the DGX (local, production)
 4. the hosted copy (cloud, last resort)
 

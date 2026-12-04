@@ -25,9 +25,15 @@ the same box for its own runs.
 - **The second local backend: the `llama-server` unit** (llama.cpp 1.1.1, Vulkan build, operator's go
   2026-12-04). It serves the same model file as Ollama on `100.92.54.65:11436`, as the next step after
   Ollama in LiteLLM's chat route (`docs/reference/x3-chat-model.md`).
-  - Both stay loaded: about 49 of the 62 GiB GTT together (measured 2026-12-04), so ~13 GiB is left. A
-    test of another model now has that much room beside them, not ~35 GB.
+  - **Stopped and disabled since 2026-12-04 (operator):** the X3 ran out of memory (123 of 124 GB used, a
+    bake-off run killed), and other agents need memory too. The chat route's order-2 step now fails over to
+    the DGX at once. Which of Ollama and llama-server stays is decided at the end of the chat bake-off
+    (RFC-0013); only one will. To bring it back: `systemctl --user link` the unit from `~/deploy`, then
+    `enable --now` (docs/recipes/x3-deploy.md).
   - Upgrading llama.cpp, like Ollama, names the version in the unit and is the operator's call.
+- **One model at a time for model tests (operator, 2026-12-04).** A bake-off or any model test runs one model
+  on the X3 at a time: to test another model, the one loaded is swapped out first, never loaded beside it.
+  Ollama enforces it for itself (`OLLAMA_MAX_LOADED_MODELS=1`).
 - **The image reader: the `llama-vision` unit** (gemma4:12b, `100.92.54.65:11437`, 2026-12-04), behind LiteLLM's `vision`
   alias. With it the three servers hold ~59 of the 62 GiB GTT: a further model test on the X3 needs one of them
   stopped first.
