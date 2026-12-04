@@ -182,6 +182,27 @@ Green = litellm `200` from the DGX, `up{job="litellm-postgres"}` back to `1`
 
 ---
 
+### Incident 2026-12-04
+
+- **Break 15:46:49Z** (the watchdog's master transition `11963 -> none`; capture
+  `/tmp/forward-break-20261204-164649.txt`, a copy in `~/` on the mini). A new master came up at 15:47:30Z, but
+  `/var/_dockerhost/.colima/default/docker.sock` kept refusing, so it did not heal. LiteLLM and Grafana answered
+  `200` over TLS from the X3 throughout; host `:4001`, the host `docker` CLI and the hub page (500) were dead.
+- **Guest side, from the capture:** `systemd-journald: Time jumped backwards, rotating` at 15:46:36Z, then sshd
+  `Received disconnect ... 11: disconnected by user` at 15:46:42Z (a clean close from the host, as on 11-04). Containers
+  were being created and removed every ~4 s just before (15:46:22–35Z, a different container each time), and qemu
+  was at ~558% CPU.
+- **Possible trigger, not shown:** about a minute before, a chat bake-off grading job (`chat-bakeoff`'s
+  `calibrate_graders.py`) went to ~36 parallel requests through `homelab:4001`. With the 11-04 burst of ~60 Umami
+  requests ~1.5 min before that break, it is the second break after a request burst through the forward. The
+  bake-off now calls LiteLLM by its TLS name, which bypasses the forward.
+- **Recovery:** `colima restart` on the operator's go, 15:55:43Z → 16:00:51Z (5 min, longer than the ~1.5 min
+  above). Validation green at 16:01–16:02Z: 60 containers running (the "~29" above is out of date), no newly
+  exited ones, `:4001` `200` after ~75 s, host docker rc 0, mini-metrics collector up, `up{job="litellm-postgres"}`
+  `1`, LiteLLM TLS `200`.
+- **Trap on the way:** `colima status` / `colima list` as the operator account say "not running" / "No instance
+  found": the VM runs as `_dockerhost` (`ps` shows its qemu).
+
 ### Incident 2026-11-04
 
 - **Break ~10:44Z:** the host socket and every forwarded port went dead, dockerd inside the VM `active` with 34
