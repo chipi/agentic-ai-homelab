@@ -74,39 +74,39 @@ read independently, and compared across goals afterwards (§6). This replaces th
 The advisor's statistical point stands: a goal on 20 items detects only a large gap. Each goal says which
 margin it can detect, and the goals that decide most (U1, U2) grow first.
 
-The goals' measures and datasets, public sets first, are worked out in the project: [chat-bakeoff docs/design.md](https://github.com/chipi/chat-bakeoff/blob/main/docs/design.md) (private). The table below is the first cut it replaces.
+**Two phases** (operator, 2026-12-04):
 
-Every arm must see the same world, or a difference between arms is the world moving. So each tool-using item
-carries its tool answers, recorded once, and the adapter replays them.
+- **Phase 1, a general comparison on public data only.** The operator provides nothing, so their material
+  neither has to be produced nor can tilt the result. Each use case becomes the general task it is an instance
+  of (U1: retrieval QA with tools; U2: function calling; C1: conversation; C2: writing; C3: long documents;
+  C4: answers from web results; C5: image QA). Items, references and judge validation all come from public
+  datasets: about 25-55 deciding items a goal, plus every other dataset found as context (`decides: false`:
+  floors, ceilings, external runners), because integrating them shows what others compare and gives
+  eval-harness a full beta test.
+- **Phase 2, the operator's own, later:** the same goals with items from the operator's library, tools,
+  documents, photos and Langfuse traces, and the operator's judge ratings; planned after phase 1's results.
 
-| Goal and dataset | Items (first cut) | Source | Tools replayed |
-|---|---|---|---|
-| `u1-second-brain` | 20 | questions in the operator's words about their library, Drive notes and tasks | library `search`/`read`, docs `search`/`read`, tasks `list` |
-| `u2-ops` | 20 | the November evalsets (h4-h5, h6, h7, errors, analytics), frozen from one snapshot | hub status, timeline, GlitchTip |
-| `c1-conversation` | 20 | multi-turn everyday questions, including some it should not know | none |
-| `c2-writing` | 20 | briefs: a message, an email, a rewrite to a tone and length | none |
-| `c3-summarise` | 15 | real documents of 2–12k tokens, with questions about them | none |
-| `c4-web` | 10 | questions needing fresh facts | SearXNG results and the fetched pages, recorded |
-| `c5-images` | 20 | screenshots, receipts, photos of text, charts, plain photos | none (the image is the input) |
+The goals, their measures and every dataset are in the project:
+[chat-bakeoff docs/design.md](https://github.com/chipi/chat-bakeoff/blob/main/docs/design.md) (private).
+Harness findings go to its [harness-feedback.md](https://github.com/chipi/chat-bakeoff/blob/main/docs/harness-feedback.md).
 
-- **Recording tool answers:**
-  - The item's author lists the calls a reasonable model could make; the recorder runs them once against the
-    live tools and stores each answer. The recording is not one model's trace, which would favour the model
-    that made it (the baseline).
+Every arm must see the same world, or a difference between arms is the world moving. Most public sets ship it
+(CRAG's pages, a corpus behind MultiHop-RAG and FRAMES); where a set has only questions (SealQA, FreshQA), the
+recorder runs the searches once through SearXNG and every arm gets the recording.
+
+- **Replaying tool answers** (phase 1's retrieval and web goals; phase 2's own tools):
   - **How a call matches, per tool:**
     - free-text arguments (a search query): the item's recorded answer for that tool, whatever the wording;
       the arguments are checked against the tool's schema separately;
     - enumerated arguments (a status, a timeline kind): exact match.
   - A call with no match gets "no such result" and counts as a tool error. The answer after it is still scored.
-  - C4 is the costliest dataset to record and the most sensitive to how a model searches, so it starts at 10
-    items.
 - **Several questions on one document** (C3) are not independent: the items carry `doc_id` and the dataset
   declares `cluster: doc_id`.
 - **Items from real use:** C1–C3 items come from the operator's own Chat traces in Langfuse (operator,
   2026-12-04), through eval-harness's capture lane: `evh capture --importer langfuse`, then
   `dataset-from-capture` (tutorial 6), with the operator's pick of which to keep. The same lane feeds the
   monitoring loop (§8).
-- **Size:** 10–20 items a goal to start. Statistical power comes from items: `evh rank-stability` after the
+- **Size:** 25-55 deciding items a goal to start. Statistical power comes from items: `evh rank-stability` after the
   baseline shows whether a goal's items are enough, and a goal grows where its decision is close.
 
 ### 3. Scoring
@@ -125,9 +125,10 @@ carries its tool answers, recorded once, and the adapter replays them.
   - Two hosted judges, of families that are not arms (Claude and Gemini are the candidates), through LiteLLM
     on their own capped key. Nearly every open family is an arm, so "a different family" has to be named.
   - Grade mode, each rubric dimension scored on [0, 1].
-  - The operator rates 30 outputs by the same rubric (`evh label-sheet`). `evh judge-validate` runs each judge
-    against those ratings (agreement per dimension, position and noise checks). `judge-score` refuses a
-    judge without that validation (G5: the November judge was inconsistent).
+  - Phase 1: `evh judge-validate` runs each judge against public human labels (SummEdits, RAGTruth and
+    FaithBench for faithfulness, MT-Bench human judgments for quality, AbstentionBench's validated judge for
+    abstention): agreement per dimension, position and noise checks. Phase 2 adds the operator's 30 ratings.
+    `judge-score` refuses a judge without validation (G5: the November judge was inconsistent).
 - **Repeats:** every arm runs 3 times, a check that the spread is small. At temperature 0 repeats are near
   copies, not independent samples, so they are not evidence; items are.
 
@@ -250,8 +251,8 @@ baseline, on eval-harness; then, once the baseline is trusted, how the candidate
    - the repo;
    - the adapter (streaming, tool replay, timing);
    - the recorder;
-   - the seven datasets and goals, with the operator writing or picking the C items;
-   - the judges, validated against the operator's 30 ratings.
+   - the seven goals on public datasets, in the order of the project's design (conversation first);
+   - the judges, validated against public human labels.
 2. **Baseline** (`round-open --baseline`): today's Qwen3-30B on Ollama with gemma4:12b as the image reader,
    3 times; the hosted references once. It is trusted, and stage 3 starts, when:
    1. the dataset and recordings are frozen and committed (`items_sha256`), and every item is passed by at
@@ -302,8 +303,9 @@ own roadmap, reported as eval-harness feedback rather than built around it.
 Decided by the operator, 2026-12-04:
 
 - **Guard numbers:** as proposed (38 GB, 3 s, 20 tok/s), checked by the baseline. The 32 GB band is a target.
-- **Judges:** Claude and Gemini; the operator rates the 30 outputs.
-- **Items from real use:** yes, Chat traces from Langfuse become items, in the private repo.
+- **Judges:** Claude and Gemini; validated on public human labels in phase 1, the operator's 30 ratings in phase 2.
+- **Items from real use:** Chat traces from Langfuse become items in phase 2, in the private repo.
+- **Phase 1 is public data only; every dataset found is integrated** (deciding or as context).
 - **The hosted cap:** $30.
 - **The project repo:** `chipi/chat-bakeoff`, separate and private, like chipi/harness-bakeoff.
 - **Page cache:** counts as memory held.
