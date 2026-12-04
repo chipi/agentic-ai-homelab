@@ -111,7 +111,18 @@ above.
 | Primary | **C3 summarising a document** | An everyday document (an article, a report, a long email thread) summarised or questioned, faithfully, no invented content |
 | Primary | **C4 web browsing** | Searching the web, reading pages, and answering with sources |
 | Primary | **C5 images** | Reading a screenshot, photo, chart or scanned page, and answering about it |
+| Primary | **U7 Slack as a chat window** | The assistant is a member of a channel (and DMs); the operator chats with it there and asks it to act (which actions: open, see below) |
+| Primary | **U8 note taker in Slack** | Added to a conversation (a channel or a thread), it keeps notes: a summary, decisions, action items with owners, faithful to who said what |
 | Secondary | U3 briefing, U4 judge, U5 panel descriptions, U6 Home Assist | As in the table above |
+
+U7 and U8 (operator, 2026-12-04) grow from what exists:
+
+- The second brain's Slack app answers an `@mention` through `sb-bridge` (Socket Mode, `app_mention`
+  only) and the n8n agent ([n8n README](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/n8n/README.md)).
+- U7 adds plain messages in its channel and DMs (no mention needed) and actions.
+- U8 adds reading a whole conversation (`channels:history`, `groups:history`) and writing notes back.
+- U8 sends other people's messages to the model. With a cloud last-resort fallback, they can reach the
+  cloud when both local backends are down.
 
 **The principle: the most value from the least memory** (operator, 2026-12-04). This is a chat model,
 not a coding one: large context is not a goal.
