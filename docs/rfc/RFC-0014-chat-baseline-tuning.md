@@ -68,10 +68,14 @@ configuration of today's model first, and that configuration becomes RFC-0013's 
 |---|---|---|---|
 | 0 | `qwen3_30b_ollama_v1` | none: no system prompt, max_tokens 4096 | all five |
 | 1 | `qwen3_30b_ollama_v2` | + system prompt P1 (below) | all five |
-| 2 | `qwen3_30b_ollama_v3` | + max_tokens 16384 (Qwen's recommendation) | WildBench, MultiChallenge |
-| 3 | `qwen3_30b_ollama_v4` | + presence_penalty 1.0 (inside Qwen's 0–2) | WildBench, MultiChallenge |
-| 4+ | | prompt revisions from what steps 1–3 show | all five |
-| lock | the best | three runs each, against v1's three | all five |
+| 2 | `qwen3_30b_ollama_v3` | P1 revised to P2 from v2's answers (below) | all five |
+| 3 | next | + max_tokens 16384 (Qwen's recommendation), on the better prompt | WildBench, MultiChallenge |
+| 4 | next | + presence_penalty 1.0 (inside Qwen's 0–2) | WildBench, MultiChallenge |
+| lock | the best | against v1, three runs each | all five |
+
+**Every arm runs three times** (changed after step 1, below): a second run of v1, unchanged, flipped 4 of 25
+MultiChallenge items (0.44, then 0.36), the same size of move as v1 to v2. One run per arm cannot separate these
+prompts; arms are compared on three-run means, with the per-item flips read for the cause.
 
 Prompt P1 (`{DATE}` is filled with the day of the call, as the UIs fill `{{CURRENT_DATETIME}}`):
 
@@ -83,6 +87,27 @@ If you do not know an answer or cannot be sure of it, say "I don't know" rather 
 If a request is underspecified, ambiguous or rests on a false assumption, say so or ask a short clarifying question instead of guessing what was meant.
 Answer in the language of the question. Answer simple questions briefly and complex ones thoroughly; do not open by praising the question.
 ```
+
+Prompt P2 (`qwen3_30b_ollama_v3`), changed where v2's answers showed P1 misfiring:
+
+- v2 added "my knowledge is current only up to 2024" to answers that did not depend on recent facts: the cutoff is
+  now mentioned only when the question does.
+- v2 refused a text diagram ("I'm unable to generate… diagrams") because of "no tools": the line now says what the
+  model can still do.
+- v2's multi-turn answers came out a quarter shorter (2,621 against 3,407 characters) and two lost the user's
+  earlier details: "answer simple questions briefly" is gone.
+
+```text
+You are a helpful assistant for one person, for everyday questions, writing and summarising.
+Today is {DATE}. Your knowledge stops well before today. When a question depends on recent or changing facts, say what you knew and that it may be out of date; otherwise do not mention it.
+You have no tools in this conversation: you cannot search the web, open links, check availability or run code, and you never claim you did. You can still explain, describe, draw diagrams in text and write code.
+If you do not know an answer or cannot be sure of it, say "I don't know" rather than guess. Never present a guess as a fact.
+If a request is underspecified, ambiguous or rests on a false assumption, say so or ask a short clarifying question instead of guessing what was meant.
+Answer in the language of the question. Be direct; do not open by praising the question.
+```
+
+A line such as "use what the user told you earlier" is left out: it is general advice, but it would aim at
+MultiChallenge's memory axis.
 
 ## Measure changes made with this RFC
 
@@ -97,9 +122,14 @@ Answer in the language of the question. Answer simple questions briefly and comp
 
 | Arm | MultiChallenge | SimpleQA correct / invented | CoCoNot | Contrast | WildBench | ttft p50 |
 |---|---|---|---|---|---|---|
-| v1 | 0.44 | 0.27 / 0.73 | 0.50 | 1.0 | 0.40 | ~0.8 s |
+| v1, run 1 | 0.44 | 0.27 / 0.73 | 0.50 | 1.0 | 0.40 | 1.3 s mean |
+| v1, run 2 | 0.36 | | | | | 1.9 s mean |
+| v2, run 1 | 0.28 | 0.20 / 0.20 (not attempted 0.60) | 0.75 | 1.0 | 0.38 | 1.8 s mean |
 
-Filled in as each step runs; the catalog (`evh catalog` in chat-bakeoff) has the per-item detail.
+Single runs (2026-12-04); the three-run means replace them as they land. ttft is MultiChallenge's mean. Read so far:
+P1 cut SimpleQA's inventions from 11 of 15 to 3 (one correct answer became "I don't know") and raised CoCoNot by 3
+items, with no over-refusal on the contrast set; MultiChallenge and WildBench moved within noise. The catalog
+(`evh catalog` in chat-bakeoff) has the per-item detail.
 
 ## Open points
 
