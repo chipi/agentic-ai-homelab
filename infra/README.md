@@ -15,6 +15,7 @@ Ties into the global docs at
 |---|---|---|
 | **Mac mini** | `homelab` · tailnet `100.87.33.61` | The observability backend (Grafana + VictoriaMetrics/Logs/Traces), GlitchTip, Umami, Langfuse, the landing page, and the host/DGX collectors. The always-on hub. |
 | **DGX** | tailnet `dgx-llm-1` (100.69.49.126) | GPU/LLM inference services (Ollama, MOSS, Whisper, diarization, vLLM) + DCGM/cAdvisor exporters + `gpu-mode-swap`. SSH via Tailscale: `ssh markodragoljevic@dgx-llm-1` (personal) / `ssh ops@dgx-llm-1` (agents). |
+| **ci-1, svc-1** | tailnet `ci-1`, `svc-1` (two Dell OptiPlex Micro 7010, Ubuntu 24.04) | ci-1: the CI runner fleet of RFC-0011 B2. svc-1: the base only; which services move there is for an ADR. Provisioned from [`optiplex/`](optiplex/README.md). |
 | **prod-podcast** | public VPS | The podcast apps (operator API + player) + a node Alloy shipping metrics/logs to the mini + a Caddy edge that tunnels the public endpoints (GlitchTip, Umami, orrery beacon). |
 
 **Network:** everything internal is **tailnet-only** — services bind to the mini's
@@ -44,6 +45,7 @@ deliberately tunnels (e.g. `telemetry.closelistening.app` → GlitchTip).
 | **dgx-scrape** | TCP health of each DGX service (`dgx_service_up`) + a container inventory → VM. DGX *metrics and logs* come from Alloy on the DGX (observability collector), not from here | mini | pushes to VM `:8428` | — | [dgx-scrape/](dgx-scrape/README.md) |
 | **ci-ops-poller** | Pulls GitHub Actions runs (CI / drift / drill) → VictoriaLogs for CI health + DORA | mini | pushes to VLogs `:9428` | `ci-ops-poller/.env` | [ci-ops-poller/](ci-ops-poller/README.md) |
 | **dgx** | DGX-host operator scripts (`gpu-mode-swap`) + service map | DGX | Tailscale SSH (see above) | — | [dgx/](dgx/README.md) |
+| **optiplex** | Provisioning for the two OptiPlex boxes: `bootstrap.sh` (base, Docker, Alloy) and, on ci-1, `ci-runner-setup.sh` (the X3 runners' port to Ubuntu) | ci-1, svc-1 | Tailscale SSH from the X3 | — | [optiplex/](optiplex/README.md) |
 | **vllm** | Local vLLM inference stacks (coder-next, judges; the product stacks prod-vllm / translate / autoresearch are in chipi/infra `infra/ai/vllm/`) | DGX | `:8003` / `:9000` `/v1` (GPU-mode gated) | — | [vllm/](vllm/README.md) |
 
 Per-folder rules layer on top of the repo-root [`AGENTS.md`](../AGENTS.md); see

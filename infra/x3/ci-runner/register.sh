@@ -3,7 +3,8 @@
 #   sudo bash register.sh <repo> <n> <token-file>
 # <token-file> holds a registration token (one hour, one use): an agent writes it with
 #   gh api -X POST repos/chipi/<repo>/actions/runners/registration-token -q .token
-# The runner is named x3-<repo>-<n> and carries the labels self-hosted, linux, x64, x3. The token is
+# The runner is named x3-<repo>-<n> and carries the labels self-hosted, linux, x64, x3 (a box with
+# /etc/ci-runner/host.env names and labels its own). The token is
 # read from the file, handed to the runner's state volume, used once and deleted there. Registering
 # a name again replaces the old registration (config.sh --replace).
 set -uo pipefail
@@ -17,11 +18,17 @@ inst="$repo-$n"
 AS() { sudo -u "$U" env XDG_RUNTIME_DIR="/run/user/$UID_R" DOCKER_HOST="unix:///run/user/$UID_R/e-$inst/docker.sock" "$@"; }
 UC() { systemctl --user -M "$U@" "$@"; }
 
-install -m 600 -o "$U" -g "$U" /dev/stdin "$H/ci-runner/$inst.env" <<EOF
-REPO_URL=https://github.com/chipi/$repo
-RUNNER_NAME=x3-$inst
-RUNNER_LABELS=x3
-EOF
+# Another box's name prefix, labels and disk caps come from /etc/ci-runner/host.env (root-owned, written by
+# infra/optiplex/ci-runner-setup.sh); without it this is the X3.
+[ -r /etc/ci-runner/host.env ] && . /etc/ci-runner/host.env
+PFX=${CI_RUNNER_PREFIX:-x3}; LABELS=${RUNNER_LABELS:-x3}
+
+{ echo "REPO_URL=https://github.com/chipi/$repo"
+  echo "RUNNER_NAME=$PFX-$inst"
+  echo "RUNNER_LABELS=$LABELS"
+  [ -n "${CI_CACHE_GB:-}" ] && echo "CI_CACHE_GB=$CI_CACHE_GB"
+  [ -n "${CI_ENGINE_GB:-}" ] && echo "CI_ENGINE_GB=$CI_ENGINE_GB"
+} | install -m 600 -o "$U" -g "$U" /dev/stdin "$H/ci-runner/$inst.env"
 UC daemon-reload
 UC stop "ci-runner@$inst.service" >/dev/null 2>&1
 UC enable --now "docker@$inst.service" >/dev/null 2>&1
@@ -37,7 +44,7 @@ for i in $(seq 180); do   # the first start pulls the runner image into the new 
   sleep 2
 done
 if AS docker logs "ci-runner-$inst" 2>&1 | grep -q 'Listening for Jobs'; then
-  echo "REGISTER PASS — x3-$inst is listening for jobs on chipi/$repo"
+  echo "REGISTER PASS — $PFX-$inst is listening for jobs on chipi/$repo"
 else
   echo "REGISTER FAIL — the runner is not listening:"; AS docker logs --tail 15 "ci-runner-$inst" 2>&1
   exit 1
