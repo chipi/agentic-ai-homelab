@@ -64,3 +64,16 @@ run on a real box yet.
   - no firewall (ufw) or Tailscale ACLs.
 - **The Ubuntu installer's root volume:** it gets half the disk by default. Extend it; the setup fails with a
   hint if it was not.
+
+## Rack, network and power (operator, 2026-12-07)
+
+- **Rack:** a GeeekPi DeskPi RackMate T1 (10", 8U, 200 mm deep). The two Dells first; the DGX later, on its own
+  2U shelf with free space above it (cooling: `DGX-SPARK-KNOWN-HARDWARE-ISSUE.md`). The power strip goes on the
+  rear rails behind the switch or the patch panel.
+- **Switch:** a UniFi Flex 2.5G (5 or 8 ports), adopted into the house UniFi controller.
+- **Remote console:**
+  - The Dells have vPro: Intel AMT is turned on in the BIOS and MEBx at install (KVM redirection, no user
+    consent), with a reserved IP, reachable from the house network only.
+  - The DGX gets an IP-KVM and a metered smart plug when it moves.
+- **UPS:** none at first. A line-interactive, pure-sine UPS of ~1000-1500 VA, with NUT on `svc-1`, is a
+  prerequisite before the first prod service moves to `svc-1`.
