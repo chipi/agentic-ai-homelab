@@ -55,6 +55,11 @@ class TestNormalisation(unittest.TestCase):
         r = drift.compare({"u": self._rule(**{"for": "0m"})}, {"u": self._rule()})
         self.assertEqual(r["changed"], {})
 
+    def test_grafana_compound_duration_is_not_drift(self):
+        # rules.yaml says 75m; Grafana stores and returns it as 1h15m (flotilla-host-check-failing, 2026-12-07)
+        r = drift.compare({"u": self._rule(**{"for": "75m"})}, {"u": self._rule(**{"for": "1h15m"})})
+        self.assertEqual(r["changed"], {})
+
     def test_default_nodata_is_not_drift(self):
         repo = self._rule()
         del repo["noDataState"]

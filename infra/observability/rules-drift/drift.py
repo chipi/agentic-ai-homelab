@@ -42,10 +42,13 @@ def _seconds(d):
         return 0
     if isinstance(d, (int, float)):
         return int(d)
-    m = re.fullmatch(r"\s*(\d+)\s*([smhd]?)\s*", str(d))
-    if not m:
-        return str(d)
-    return int(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
+    s = str(d).strip()
+    if re.fullmatch(r"\d+", s):
+        return int(s)
+    # Grafana returns a duration in compound form: rules.yaml's "75m" comes back as "1h15m".
+    if not re.fullmatch(r"(\d+[smhd])+", s):
+        return s
+    return sum(int(n) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[u] for n, u in re.findall(r"(\d+)([smhd])", s))
 
 
 def _data(rule):
