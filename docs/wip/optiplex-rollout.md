@@ -38,8 +38,9 @@ run on a real box yet.
 
 ## Hardware
 
-- **RAM.** A Kingston 32 GB DDR5-5600 SODIMM (KVR56S46BD8-32) goes into `ci-1` next to its 16 GB, for 48 GB.
-  Later a second one gives 64 GB, and `ci-1`'s 16 GB stick moves to `svc-1`, for 32 GB.
+- **RAM.** Both boxes go to 32 GB (operator, 2026-12-07): a second 16 GB DDR5 SODIMM in each, next to the
+  fitted one, so each runs a matched dual-channel pair. CI is CPU-bound before memory-bound (RFC-0011 B2:
+  peak 26.9 GiB with 6 jobs, CPU at its cap in bursts), so `ci-1` does not need more.
   - Check first that the fitted sticks are DDR5.
   - Rerun `ci-runner-setup.sh` after each change, and register the runners again: the disk caps are written at
     registration.
