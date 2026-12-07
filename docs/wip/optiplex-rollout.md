@@ -38,9 +38,11 @@ run on a real box yet.
 
 ## Hardware
 
-- **RAM.** Both boxes go to 32 GB (operator, 2026-12-07): a second 16 GB DDR5 SODIMM in each, next to the
-  fitted one, so each runs a matched dual-channel pair. CI is CPU-bound before memory-bound (RFC-0011 B2:
-  peak 26.9 GiB with 6 jobs, CPU at its cap in bursts), so `ci-1` does not need more.
+- **RAM.** Both boxes go to 32 GB (operator, 2026-12-07):
+  - `ci-1` gets both fitted 16 GB sticks, a dual-channel pair. CI is CPU-bound before memory-bound (RFC-0011
+    B2: peak 26.9 GiB with 6 jobs, CPU at its cap in bursts), and compiles gain from the bandwidth.
+  - `svc-1` gets one 32 GB DDR5 SODIMM (Kingston KVR56S46BD8-32). It runs single-channel until a second
+    identical stick takes it to 64 GB, if the services moved from the mini need it.
   - Check first that the fitted sticks are DDR5.
   - Rerun `ci-runner-setup.sh` after each change, and register the runners again: the disk caps are written at
     registration.
