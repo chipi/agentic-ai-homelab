@@ -1,0 +1,59 @@
+// Collector for the OptiPlex boxes (ci-1, svc-1; Ubuntu 24.04, Intel): host CPU/memory/disk/pressure
+// metrics and the journal's warnings, pushed to the mini over the tailnet. Same series names as the
+// X3's and the DGX's collectors (instance label), so one board can put the hosts side by side.
+//
+// Runs as a systemd SYSTEM service (infra/optiplex/bootstrap.sh): see alloy-optiplex.service and README.md.
+// The instance label is the box's hostname, passed by the unit as ALLOY_INSTANCE (%H): one file for both boxes.
+
+prometheus.exporter.unix "host" {
+  enable_collectors  = ["pressure"]
+  disable_collectors = ["mountstats", "infiniband", "nfs", "nfsd", "tapestats", "ipvs", "bonding", "btrfs"]
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  job_name        = "integrations/unix"
+  scrape_interval = "15s"
+  forward_to      = [prometheus.relabel.instance.receiver]
+}
+
+prometheus.relabel "instance" {
+  rule {
+    target_label = "instance"
+    replacement  = sys.env("ALLOY_INSTANCE")
+  }
+  forward_to = [prometheus.remote_write.sink.receiver]
+}
+
+prometheus.remote_write "sink" {
+  endpoint {
+    url = "https://vm.tail6d0ed4.ts.net/api/v1/write"
+  }
+  external_labels = { cluster = "homelab" }
+}
+
+// Warnings and worse (PRIORITY 0-4, ORed by journald) from every unit and the kernel: OOM kills, NVMe and
+// filesystem errors, a failed unit, a runner engine that crashes. The full journal stays on the box (its size
+// is capped by bootstrap.sh); info-level lines from the CI runners would be most of the volume.
+loki.relabel "journal" {
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "service"
+  }
+  forward_to = []
+}
+
+loki.source.journal "host" {
+  matches       = "PRIORITY=0 PRIORITY=1 PRIORITY=2 PRIORITY=3 PRIORITY=4"
+  max_age       = "12h"
+  labels        = { job = "journal" }
+  relabel_rules = loki.relabel.journal.rules
+  forward_to    = [loki.write.sink.receiver]
+}
+
+loki.write "sink" {
+  endpoint {
+    url = "https://vlogs.tail6d0ed4.ts.net/insert/loki/api/v1/push"
+  }
+  external_labels = { instance = sys.env("ALLOY_INSTANCE"), cluster = "homelab", env = "operations" }
+}

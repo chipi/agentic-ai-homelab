@@ -11,7 +11,11 @@ set -uo pipefail
 SRC=${CI_RUNNER_SRC:-/srv/ci-runner-src}
 UD=$HOME/.config/systemd/user
 CR=$HOME/ci-runner
-log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$SRC/log/sync.log" 2>/dev/null; }
+# The runner-name prefix and box label: x3 here; another box's setup writes /etc/ci-runner/host.env (root-owned,
+# infra/optiplex/ci-runner-setup.sh) to name its own.
+[ -r /etc/ci-runner/host.env ] && . /etc/ci-runner/host.env
+PFX=${CI_RUNNER_PREFIX:-x3}
+log(){ echo "$(date -u +%FT%TZ) $*" | tee -a "$SRC/log/sync.log" 2>/dev/null; }
 [ -d "$SRC" ] || exit 0
 mkdir -p "$CR/applied" "$CR/image"
 
@@ -65,7 +69,7 @@ for u in $(systemctl --user list-units --all --plain --no-legend 'ci-runner@*' |
   # 2026-11-27; RFC-0011 item 28). The start time is systemd's: cache/<i>/.sizes is written only once the new
   # container runs, so at that moment it still held the previous container's time.
   # A job holding or waiting for a job slot (entrypoint.sh) is a job, whatever the checks above saw.
-  if [ -e "$CR/slots/wait/x3-$i" ] || grep -qs "^x3-$i " "$CR"/slots/[rs]-*/owner; then log "$i holds or waits for a job slot: restart later"; continue; fi
+  if [ -e "$CR/slots/wait/$PFX-$i" ] || grep -qs "^$PFX-$i " "$CR"/slots/[rs]-*/owner; then log "$i holds or waits for a job slot: restart later"; continue; fi
   [ "$(systemctl --user show -p SubState --value "$u")" = running ] || continue
   st=$(date -d "$(systemctl --user show -p ActiveEnterTimestamp --value "$u")" +%s 2>/dev/null) || continue
   [ $(( $(date +%s) - st )) -ge 600 ] || continue
@@ -88,7 +92,7 @@ done
 # just started has not shown up yet), idle, and not healed in the last 30 minutes. No answer from
 # VictoriaMetrics means no restart.
 VMQ=${CI_RUNNER_VM_QUERY:-https://vm.tail6d0ed4.ts.net/api/v1/query}
-offline=$(curl -s -m10 "$VMQ" --data-urlencode 'query=(max by (runner) (max_over_time(gh_runner_up{machine="x3"}[10m])) == 0) and on (runner) (count_over_time(gh_runner_up{machine="x3"}[10m]) >= 2)' 2>/dev/null \
+offline=$(curl -s -m10 "$VMQ" --data-urlencode 'query=(max by (runner) (max_over_time(gh_runner_up{machine="'"$PFX"'"}[10m])) == 0) and on (runner) (count_over_time(gh_runner_up{machine="'"$PFX"'"}[10m]) >= 2)' 2>/dev/null \
   | jq -r '.data.result[]?.metric.runner' 2>/dev/null)
 # Every runner offline at once is GitHub's view, not the runners': all 16 showed offline 03:05-03:30Z on 2026-11-27
 # and 11-28 while they polled without an error, and runners restarted at 03:12Z on 11-28 still showed offline
@@ -97,7 +101,7 @@ active=$(systemctl --user list-units --state=active --plain --no-legend 'ci-runn
 n=$(wc -w <<<"$offline")
 if [ "$active" -gt 1 ] && [ "$n" -ge "$active" ]; then log "all $n runners offline on GitHub at once: GitHub's side, no restart"; offline=""; fi
 for r in $offline; do
-  i=${r#x3-}; u="ci-runner@$i.service"
+  i=${r#"$PFX"-}; u="ci-runner@$i.service"
   systemctl --user is-active -q "$u" || continue
   up=$(date -d "$(systemctl --user show -p ActiveEnterTimestamp --value "$u")" +%s 2>/dev/null || echo "$(date +%s)")
   [ $(( $(date +%s) - up )) -ge 900 ] || continue
@@ -132,7 +136,7 @@ SL="$CR/slots"
 if [ -d "$SL" ]; then
   for o in "$SL"/*/owner; do
     [ -f "$o" ] || continue
-    r=$(cut -d' ' -f1 "$o"); i=${r#x3-}
+    r=$(cut -d' ' -f1 "$o"); i=${r#"$PFX"-}
     systemctl --user is-active -q "ci-runner@$i.service" && continue
     rm -rf "$(dirname "$o")" && log "freed job slot $(basename "$(dirname "$o")") of $r (ci-runner@$i is not active)"
   done
@@ -145,21 +149,21 @@ fi
     for d in "$SL"/[rs]-*; do
       [ -d "$d" ] || continue
       held=$((held + 1))
-      printf 'x3_ci_slot_held{box="x3",slot="%s",runner="%s"} 1\n' "$(basename "$d")" "$(cut -d' ' -f1 "$d/owner" 2>/dev/null)"
+      printf 'x3_ci_slot_held{box="%s",slot="%s",runner="%s"} 1\n' "$PFX" "$(basename "$d")" "$(cut -d' ' -f1 "$d/owner" 2>/dev/null)"
     done
     for w in "$SL"/wait/*; do
       [ -f "$w" ] || continue
       waiting=$((waiting + 1)); a=$(( now - $(cat "$w") )); [ "$a" -gt "$oldest" ] && oldest=$a
     done
-    total=$(grep -oE 'CI_SLOTS_TOTAL=[0-9]+' "$UD/ci-runner@.service" | head -1 | cut -d= -f2)
-    printf 'x3_ci_slots_held{box="x3"} %d\nx3_ci_slots_total{box="x3"} %d\n' "$held" "${total:-0}"
-    printf 'x3_ci_jobs_waiting_for_slot{box="x3"} %d\nx3_ci_slot_wait_oldest_seconds{box="x3"} %d\n' "$waiting" "$oldest"
+    total=$(grep -ohE 'CI_SLOTS_TOTAL=[0-9]+' "$UD/ci-runner@.service" "$UD"/ci-runner@.service.d/*.conf 2>/dev/null | tail -1 | cut -d= -f2)
+    printf 'x3_ci_slots_held{box="%s"} %d\nx3_ci_slots_total{box="%s"} %d\n' "$PFX" "$held" "$PFX" "${total:-0}"
+    printf 'x3_ci_jobs_waiting_for_slot{box="%s"} %d\nx3_ci_slot_wait_oldest_seconds{box="%s"} %d\n' "$PFX" "$waiting" "$PFX" "$oldest"
   fi
   for f in "$CR"/cache/*/.sizes; do
     [ -r "$f" ] || continue
     i=$(basename "$(dirname "$f")")
-    awk -v i="$i" '{ printf "x3_ci_runner_%s{box=\"x3\",runner=\"%s\"} %s\n", $1, i, $2 }' "$f"
+    awk -v i="$i" -v b="$PFX" '{ printf "x3_ci_runner_%s{box=\"%s\",runner=\"%s\"} %s\n", $1, b, i, $2 }' "$f"
     s="$(dirname "$f")/.image-seen"
-    [ -r "$s" ] && printf 'x3_ci_runner_images_seen{box="x3",runner="%s"} %d\n' "$i" "$(wc -l < "$s")"
+    [ -r "$s" ] && printf 'x3_ci_runner_images_seen{box="%s",runner="%s"} %d\n' "$PFX" "$i" "$(wc -l < "$s")"
   done; } > "$SRC/log/ci-sizes.prom.tmp" 2>/dev/null && mv "$SRC/log/ci-sizes.prom.tmp" "$SRC/log/ci-sizes.prom"
 exit 0

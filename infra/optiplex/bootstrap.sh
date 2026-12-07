@@ -1,0 +1,168 @@
+#!/bin/bash
+# The two Dell OptiPlex Micro 7010 boxes (ci-1: the CI box of RFC-0011 B2; svc-1: services, which ones is
+# for an ADR to decide): the base both share, on Ubuntu Server 24.04 LTS installed by the operator with
+# OpenSSH and Tailscale. Packages, security-only unattended upgrades with no automatic reboot, UTC,
+# an sshd that takes keys only (when it is safe), Docker Engine from Docker's apt repo, a size-capped
+# journal, the deploy checkout, and Grafana Alloy as a system service.
+#
+# Idempotent. Run as root through sudo from the operator's account, with the box's name:
+#   sudo bash bootstrap.sh ci-1      # or svc-1
+# Then, on ci-1: sudo bash /srv/deploy/agentic-ai-homelab/infra/optiplex/ci-runner-setup.sh
+#
+# Undo: systemctl disable --now alloy-optiplex; rm /etc/systemd/system/alloy-optiplex.service
+#       /etc/systemd/system/multi-user.target.wants/alloy-optiplex.service; rm -r /opt/alloy /opt/alloy-1.17.0
+#       /var/lib/alloy-optiplex; rm /etc/ssh/sshd_config.d/00-homelab-hardening.conf and systemctl reload ssh;
+#       rm /etc/systemd/journald.conf.d/50-homelab.conf /etc/apt/apt.conf.d/20auto-upgrades
+#       /etc/apt/apt.conf.d/52homelab-unattended; apt-get purge docker-ce docker-ce-cli containerd.io
+#       docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras uidmap, then rm
+#       /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.asc; rm -r /srv/deploy/agentic-ai-homelab.
+#       The hostname and the timezone stay (hostnamectl set-hostname, timedatectl set-timezone).
+set -uo pipefail
+
+NAME=${1:-}
+ALLOY_V=1.17.0   # the fleet's version (infra/observability/hosts/x3/README.md)
+DOCKER_FPR=9DC858229FC7DD38854AE2D88D81803C0EBFCD88   # Docker's package-signing key, as published at docs.docker.com
+REPO_URL=https://github.com/chipi/agentic-ai-homelab.git
+DEPLOY=/srv/deploy/agentic-ai-homelab
+
+[ "$(id -u)" -eq 0 ] || { echo "!! must run as root: sudo bash $0 <ci-1|svc-1>"; exit 1; }
+case "$NAME" in ci-1|svc-1) ;; *) echo "!! usage: sudo bash $0 <ci-1|svc-1>"; exit 1 ;; esac
+# shellcheck disable=SC1091
+. /etc/os-release
+{ [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = 24.04 ]; } || { echo "!! Ubuntu 24.04 only (this is ${PRETTY_NAME:-unknown})"; exit 1; }
+OP=${SUDO_USER:-}
+{ [ -n "$OP" ] && [ "$OP" != root ]; } || { echo "!! run through sudo from the operator's account, so the deploy checkout and the ssh check know whose they are"; exit 1; }
+
+fail=0
+ok()   { echo "OK    $*"; }
+bad()  { echo "FAIL  $*"; fail=1; }
+step() { echo "==    $*"; }
+# quiet <cmd…>: no output on success, the last lines on failure
+quiet() { local out; out=$("$@" 2>&1) || { echo "$out" | tail -15; return 1; }; }
+
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+
+# The whole script is one function: the deploy checkout below can be the very file bash is reading, and a
+# pull rewrites it; bash has parsed the function in full before it runs.
+main() {
+step "hostname $NAME"
+if [ "$(hostnamectl --static)" != "$NAME" ]; then
+  hostnamectl set-hostname "$NAME" || bad "hostnamectl"
+fi
+# hostnamectl leaves /etc/hosts alone; without the line sudo warns "unable to resolve host"
+if grep -q '^127\.0\.1\.1' /etc/hosts; then sed -i -E "s/^127\.0\.1\.1.*/127.0.1.1 $NAME/" /etc/hosts; else echo "127.0.1.1 $NAME" >> /etc/hosts; fi
+[ "$(hostnamectl --static)" = "$NAME" ] && ok "hostname $(hostnamectl --static)" || bad "hostname is $(hostnamectl --static), not $NAME"
+
+step "apt update and upgrade"
+quiet apt-get update -qq && quiet apt-get -y -qq -o Dpkg::Options::=--force-confold upgrade && ok "upgraded" || bad "apt update/upgrade"
+
+step "base packages: git curl jq unzip htop ca-certificates gnupg unattended-upgrades"
+quiet apt-get install -y -qq git curl jq unzip htop ca-certificates gnupg unattended-upgrades && ok "installed" || bad "apt install"
+
+step "unattended upgrades: security pocket only, no automatic reboot"
+printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades
+printf 'Unattended-Upgrade::Automatic-Reboot "false";\n' > /etc/apt/apt.conf.d/52homelab-unattended
+# Ubuntu's own origins list has -updates commented out; a later edit that enables it must not go unseen
+if apt-config dump | grep -E '^Unattended-Upgrade::Allowed-Origins' | grep -q -- '-updates'; then
+  bad "unattended-upgrades also takes the -updates pocket (apt-config dump | grep Allowed-Origins)"
+else
+  ok "security pocket only, automatic reboot off"
+fi
+
+step "timezone UTC"
+timedatectl set-timezone UTC && ok "$(timedatectl show -p Timezone --value)" || bad "timedatectl"
+
+step "sshd: keys only, no root login (only when $OP already has a key)"
+OPHOME=$(getent passwd "$OP" | cut -d: -f6)
+if [ -s "$OPHOME/.ssh/authorized_keys" ]; then
+  install -d -m 755 /etc/ssh/sshd_config.d
+  # 00-: sshd takes the first value it reads, and cloud-init's 50-cloud-init.conf may say PasswordAuthentication yes
+  printf 'PasswordAuthentication no\nPermitRootLogin no\n' > /etc/ssh/sshd_config.d/00-homelab-hardening.conf
+  if sshd -t 2>/dev/null; then
+    systemctl reload ssh 2>/dev/null || true
+    if [ "$(sshd -T | awk '$1 == "passwordauthentication" { print $2 }')" = no ] && [ "$(sshd -T | awk '$1 == "permitrootlogin" { print $2 }')" = no ]; then
+      ok "sshd -T: passwordauthentication no, permitrootlogin no"
+    else
+      bad "sshd -T does not show the hardening (another drop-in wins? sshd -T | grep -iE 'passwordauth|permitroot')"
+    fi
+  else
+    rm -f /etc/ssh/sshd_config.d/00-homelab-hardening.conf
+    bad "sshd -t rejected the drop-in; removed it"
+  fi
+else
+  bad "$OPHOME/.ssh/authorized_keys is missing or empty: not hardening sshd, or $OP would be locked out. Add a key (ssh-copy-id, or ssh-import-id-gh chipi), then run this again"
+fi
+
+step "Docker Engine from Docker's apt repo"
+install -m 0755 -d /etc/apt/keyrings
+quiet curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc && chmod a+r /etc/apt/keyrings/docker.asc
+fpr=$(gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')
+if [ "$fpr" = "$DOCKER_FPR" ]; then
+  ok "key fingerprint $fpr"
+  printf 'Types: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: %s\nComponents: stable\nArchitectures: %s\nSigned-By: /etc/apt/keyrings/docker.asc\n' \
+    "$VERSION_CODENAME" "$(dpkg --print-architecture)" > /etc/apt/sources.list.d/docker.sources
+  quiet apt-get update -qq && quiet apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras uidmap \
+    && ok "$(docker --version), $(docker compose version | head -1), rootlesskit $(rootlesskit --version 2>/dev/null | head -1)" || bad "apt install docker-ce"
+else
+  bad "Docker's key fingerprint is '${fpr:-none}', not $DOCKER_FPR: the repo is not added"
+fi
+
+step "journald: persistent, capped at 1G"
+install -d /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nSystemMaxUse=1G\n' > /etc/systemd/journald.conf.d/50-homelab.conf
+systemctl restart systemd-journald && ok "$(journalctl --disk-usage)" || bad "systemd-journald restart"
+
+step "deploy checkout $DEPLOY (owned by $OP)"
+install -d -m 755 -o "$OP" -g "$OP" /srv/deploy
+if [ -d "$DEPLOY/.git" ]; then
+  sudo -u "$OP" git -C "$DEPLOY" pull -q --ff-only && ok "pulled to $(git -C "$DEPLOY" rev-parse --short HEAD) on $(git -C "$DEPLOY" branch --show-current)" \
+    || bad "git pull --ff-only in $DEPLOY (local changes, or a branch that diverged)"
+else
+  sudo -u "$OP" git clone -q "$REPO_URL" "$DEPLOY" && ok "cloned at $(git -C "$DEPLOY" rev-parse --short HEAD)" || bad "git clone $REPO_URL"
+fi
+
+step "Grafana Alloy v$ALLOY_V as a system service (config from the deploy checkout)"
+A=/opt/alloy-$ALLOY_V
+if [ "$("$A/alloy" --version 2>/dev/null | awk 'NR == 1 { print $3 }')" != "v$ALLOY_V" ]; then
+  tmp=$(mktemp -d)
+  base=https://github.com/grafana/alloy/releases/download/v$ALLOY_V
+  if quiet curl -fsSL -o "$tmp/alloy-linux-amd64.zip" "$base/alloy-linux-amd64.zip" && quiet curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" \
+     && (cd "$tmp" && grep ' alloy-linux-amd64\.zip$' SHA256SUMS | sha256sum -c --status); then
+    install -d "$A" && unzip -qo "$tmp/alloy-linux-amd64.zip" -d "$tmp" && install -m 755 "$tmp/alloy-linux-amd64" "$A/alloy" && ok "alloy $ALLOY_V, SHA256SUMS-verified" || bad "unpacking alloy"
+  else
+    bad "alloy download or its SHA256SUMS check"
+  fi
+  rm -rf "$tmp"
+else
+  ok "alloy $ALLOY_V already in $A"
+fi
+ln -sfn "$A" /opt/alloy
+UNIT=$DEPLOY/infra/observability/hosts/optiplex/alloy-optiplex.service
+if [ -x "$A/alloy" ] && [ -f "$UNIT" ]; then
+  systemctl link "$UNIT" >/dev/null 2>&1 || true
+  systemctl daemon-reload
+  systemctl enable alloy-optiplex >/dev/null 2>&1 && systemctl restart alloy-optiplex
+  sleep 3
+  if systemctl is-active -q alloy-optiplex && curl -fs -m 5 http://127.0.0.1:12346/-/ready >/dev/null; then
+    ok "alloy-optiplex active, instance label $NAME, ready on 127.0.0.1:12346"
+  else
+    bad "alloy-optiplex not ready: journalctl -u alloy-optiplex -n 30"
+  fi
+else
+  bad "no alloy binary or no unit file in the deploy checkout: alloy-optiplex not started"
+fi
+
+[ -e /var/run/reboot-required ] && echo "NOTE  a reboot is pending (the kernel or libc changed); unattended upgrades never reboot: do it when the box is idle"
+
+echo
+if [ "$fail" = 0 ]; then
+  echo "BOOTSTRAP PASS — $NAME"
+  [ "$NAME" = ci-1 ] && echo "next: sudo bash $DEPLOY/infra/optiplex/ci-runner-setup.sh"
+else
+  echo "BOOTSTRAP FAIL — fix the FAIL lines and run again"
+fi
+exit "$fail"
+}
+
+main
+exit $?

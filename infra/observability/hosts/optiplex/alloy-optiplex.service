@@ -1,0 +1,17 @@
+[Unit]
+Description=Alloy collector (host metrics and journal warnings -> the mini)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# %H: the box's hostname (ci-1 or svc-1), the instance label in config.alloy
+Environment=ALLOY_INSTANCE=%H
+ExecStart=/opt/alloy/alloy run /srv/deploy/agentic-ai-homelab/infra/observability/hosts/optiplex/config.alloy --storage.path=/var/lib/alloy-optiplex --server.http.listen-addr=127.0.0.1:12346
+DynamicUser=yes
+StateDirectory=alloy-optiplex
+SupplementaryGroups=systemd-journal
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

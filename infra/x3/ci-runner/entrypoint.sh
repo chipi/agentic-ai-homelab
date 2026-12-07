@@ -26,7 +26,9 @@ docker network ls -q --filter type=custom | xargs -r docker network rm >/dev/nul
 # no last use; sync.sh notes which images run, every 2 minutes, in $CI_CACHE/.image-seen); over 10 GB
 # (layers and build cache), all the build cache, then images least recently used first until under. Each
 # start writes the sizes to $CI_CACHE/.sizes, which sync.sh reports.
-CACHE_KB=$((16 * 1024 * 1024)) ENGINE_BYTES=$((10 * 1024 * 1024 * 1024))
+# CI_CACHE_GB and CI_ENGINE_GB set the two caps on a box with another disk (register.sh writes them into the
+# runner's env file from /etc/ci-runner/host.env, infra/optiplex/ci-runner-setup.sh); unset, the X3's 16 and 10.
+CACHE_KB=$((${CI_CACHE_GB:-16} * 1024 * 1024)) ENGINE_BYTES=$((${CI_ENGINE_GB:-10} * 1024 * 1024 * 1024))
 ci_disk() {   # best effort: a failure here is logged, the job still runs (set -e does not apply in an || list)
   [ -n "${CI_CACHE:-}" ] && [ -d "$CI_CACHE" ] || return 0
   entries() { find "$CI_CACHE/toolcache" -mindepth 2 -maxdepth 2 -type d; find "$CI_CACHE/ms-playwright" -mindepth 1 -maxdepth 1 -type d; find "$CI_CACHE/apt" -maxdepth 1 -name '*.deb'; find "$CI_CACHE" -mindepth 1 -maxdepth 1 \( -name huggingface -o -name npm -o -name pip \) -type d -not -empty; find "$CI_CACHE/venvs" -mindepth 1 -maxdepth 1 -type d 2>/dev/null; find "$CI_CACHE/git" -mindepth 1 -maxdepth 1 -type d 2>/dev/null; }

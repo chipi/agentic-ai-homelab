@@ -15,6 +15,7 @@ Ties into the global docs at
 |---|---|---|
 | **Mac mini** | `homelab` · tailnet `100.87.33.61` | The observability backend (Grafana + VictoriaMetrics/Logs/Traces), GlitchTip, Umami, Langfuse, the landing page, and the host/DGX collectors. The always-on hub. |
 | **DGX** | tailnet `dgx-llm-1` (100.69.49.126) | GPU/LLM inference services (Ollama, MOSS, Whisper, diarization, vLLM) + DCGM/cAdvisor exporters + `gpu-mode-swap`. SSH via Tailscale: `ssh markodragoljevic@dgx-llm-1` (personal) / `ssh ops@dgx-llm-1` (agents). |
+| **ci-1, svc-1** | tailnet `ci-1`, `svc-1` (two Dell OptiPlex Micro 7010, Ubuntu 24.04) | ci-1: the CI runner fleet of RFC-0011 B2. svc-1: the base only; which services move there is for an ADR. Provisioned from [`optiplex/`](optiplex/README.md). |
 | **prod-podcast** | public VPS | The podcast apps (operator API + player) + a node Alloy shipping metrics/logs to the mini + a Caddy edge that tunnels the public endpoints (GlitchTip, Umami, orrery beacon). |
 
 **Network:** everything internal is **tailnet-only** — services bind to the mini's
@@ -57,6 +58,7 @@ deliberately tunnels (e.g. `telemetry.closelistening.app` → GlitchTip).
 | **x3** | What runs on the X3 workstation for the homelab (units, CI runners, staging engine) | X3 | — | — | [x3/](x3/README.md) |
 | **robotics** | Microduck training slot (GPU mode `robotics`) | DGX | — | — | [robotics/](robotics/README.md) |
 | **dgx** | DGX-host operator scripts (`gpu-mode-swap`) + service map | DGX | Tailscale SSH (see above) | — | [dgx/](dgx/README.md) |
+| **optiplex** | Provisioning for the two OptiPlex boxes: `bootstrap.sh` (base, Docker, Alloy) and, on ci-1, `ci-runner-setup.sh` (the X3 runners' port to Ubuntu) | ci-1, svc-1 | Tailscale SSH from the X3 | — | [optiplex/](optiplex/README.md) |
 | **vllm** | Local vLLM inference stacks (coder-next, judges; `vision/`, the llama.cpp image reader on :8006, prod mode only; the product stacks prod-vllm / translate / autoresearch are in chipi/infra `infra/ai/vllm/`) | DGX | `:8003` / `:9000` `/v1` (GPU-mode gated) | — | [vllm/](vllm/README.md) |
 
 The dev Docker engine on the mini is set up by `mini-dev-engine-setup.sh` (ADR-0009), separate from

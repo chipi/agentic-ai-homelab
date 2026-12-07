@@ -2,7 +2,9 @@
 
 The private repos' Actions jobs, on the X3 instead of GitHub's paid runners
 ([ADR-0015](../../../docs/adr/ADR-0015-x3-github-actions-runners.md)). They move to the CI mini PC
-when it arrives.
+when it arrives; the CI box's setup, [`../../optiplex/ci-runner-setup.sh`](../../optiplex/README.md), uses
+these files from here (`/etc/ci-runner/host.env` names its runners, label and disk caps; without it every
+default is the X3's).
 
 | Piece | What it does |
 |---|---|
