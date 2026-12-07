@@ -62,8 +62,8 @@ run on a real box yet.
   - `ci-1`'s runner metrics are written but not pushed;
   - no Grafana CI board or alerts for `ci-1`;
   - no firewall (ufw) or Tailscale ACLs.
-- **The Ubuntu installer's root volume:** it gets half the disk by default. Extend it; the setup fails with a
-  hint if it was not.
+- **The Ubuntu installer's root volume:** with LVM it gets half the disk by default. The operator unticks LVM
+  (2026-12-07), so `/` takes the whole disk; the setup fails with a hint if `/` is too small.
 
 ## Rack, network and power (operator, 2026-12-07)
 
