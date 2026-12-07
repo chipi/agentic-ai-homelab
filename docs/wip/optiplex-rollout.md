@@ -1,0 +1,66 @@
+# OptiPlex rollout: ci-1 and svc-1
+
+Two Dell OptiPlex Micro 7010s arrived on 2026-12-07: 16 GB DDR5 and a 512 GB NVMe each. Their roles: `ci-1`, the
+CI box of [RFC-0011](../rfc/RFC-0011-ci-runner-fleet.md) B2, and `svc-1`, which takes services off the Mac mini.
+The provisioning scripts are on the branch `optiplex-provision` (`infra/optiplex/`, not merged); none of them has
+run on a real box yet.
+
+## Steps
+
+1. **Both machines up.**
+   - The operator: BIOS (storage AHCI/NVMe not RAID, AC Recovery Power On, no BIOS password), then Ubuntu
+     Server 24.04 (whole disk, no encryption, OpenSSH with the SSH identity imported from GitHub `chipi`),
+     then Tailscale.
+   - An agent: `infra/optiplex/bootstrap.sh ci-1|svc-1` (Docker, the deploy checkout, Alloy, SSH key-only).
+   - Done when both report to the mini (hub and Grafana).
+2. **`ci-1` runs CI, the X3 as extension.**
+   - `infra/optiplex/ci-runner-setup.sh` sets up the runners, with 5 slots and a cap from the box's own CPU
+     and memory.
+   - Decision open: RFC-0011 B2 (2026-11-29) takes CI off the X3 entirely, because of its local models. The X3
+     runs no models since 2026-12-07, so keeping it as extension is now an option.
+   - GitHub has no overflow setting: any idle runner with a matching label takes the job. So the X3 would serve
+     as a peer with fewer slots (proposal: 2-3, from 8), behind the same `linux-x64` label.
+3. **CI defaults to `ci-1`.**
+   - Workflows move from `[self-hosted, x3]` to `[self-hosted, linux-x64]`, one repo at a time (RFC-0011
+     items 7-8).
+   - The first week's job durations are compared with the X3's.
+   - Done when every private repo is green on `ci-1`.
+4. **Migration plan for the mini's services**, as the ADR for the two boxes, for the operator's go:
+   - an inventory of each service's memory, disk and data;
+   - what stays on the mini and what moves;
+   - the order, one window per service, backups first, a rollback per move.
+
+   The mini's load (VictoriaMetrics, 30 days to 2026-12-07): `mini_mem_used_percent` was 77% in the busiest 5%
+   of the time and 91% at peak. Swap was 2.5 GB at the median and 12.3 GB at peak (cause not looked at).
+   Containers use 8.5 GB now.
+5. **`svc-1` prepared for what step 4 moves**: storage layout, backups (ADR-0014), routing. Then the moves,
+   one service at a time.
+
+## Hardware
+
+- **RAM.** A Kingston 32 GB DDR5-5600 SODIMM (KVR56S46BD8-32) goes into `ci-1` next to its 16 GB, for 48 GB.
+  Later a second one gives 64 GB, and `ci-1`'s 16 GB stick moves to `svc-1`, for 32 GB.
+  - Check first that the fitted sticks are DDR5.
+  - Rerun `ci-runner-setup.sh` after each change, and register the runners again: the disk caps are written at
+    registration.
+- **Corsair 2x32 GB DDR4 (Mac memory).** It fits the mini (Macmini8,1, DDR4-2666 SODIMM) but not the Dells. The
+  operator is likely to sell it; the mini stays at 32 GB.
+- **Disk.** RFC-0011 sized the CI box at 1 TB; it has 512 GB, so the runner caches get a tighter budget. A
+  second NVMe depends on the exact model (Micro Plus 7010: two M.2 slots, from memory, unchecked): look it up
+  with `dmidecode -s system-product-name` once Ubuntu runs. If one is added: 1 TB with DRAM cache, not a
+  DRAM-less 2230 such as the Kioxia BG5.
+
+## Open in the scripts (from the implementer's report)
+
+- **Unchecked guesses:**
+  - Ubuntu 24.04's AppArmor restriction on user namespaces (a profile for `rootlesskit`; whether the `nsenter`
+    in `ci-runner@.service` passes);
+  - the Docker key fingerprint;
+  - the layout of the Alloy release zip.
+- **The pins:** `dockerd-rootless.sh` stays pinned to moby v29.7.2 while apt installs the current docker-ce.
+- **Not built yet:**
+  - `ci-1`'s runner metrics are written but not pushed;
+  - no Grafana CI board or alerts for `ci-1`;
+  - no firewall (ufw) or Tailscale ACLs.
+- **The Ubuntu installer's root volume:** it gets half the disk by default. Extend it; the setup fails with a
+  hint if it was not.
