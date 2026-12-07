@@ -68,6 +68,16 @@ unreadable. The stacks' `.env` files are not in the backups: keep a copy in the 
   - `n8n-egress-errors`: more than 3 allowed connections failed in 30 min (Google unreachable, proxy broken).
   - `n8n-egress-silent`: no connection in 30 min. The case 3 Drive trigger polls every minute, so this means
     the proxy, n8n or the trigger stopped. While that flow is deliberately off, pause this rule.
+    - **Seen 2026-12-04 to 12-07: a dead Google token.** At n8n's restart on 12-04 16:00Z the trigger did not
+      activate (`docker logs n8n`: `The credential "Google Drive account" needs to be reconnected.`), and n8n
+      does not retry. The credential page still said "Account connected". Fix: in n8n, the credential →
+      "Switch account" → the same Google account → save; then
+      `docker exec n8n n8n publish:workflow --id=case3meetinghook` and check that `docker logs n8n` shows no
+      new "Triggers failed" and `n8n-egress` logs a `www.googleapis.com` connection each minute.
+    - **The likely cause, unverified:** the Google OAuth app (project `homelab-n8n-515523`) is in Testing,
+      where Google expires refresh tokens after 7 days. The other Google credentials (Docs, Tasks, "Google
+      account") die the same way, but nothing polls with them, so they fail only when a flow next uses them.
+      Publishing the app needs the branding page filled in; the operator declined that on 2026-12-07.
 - **Hub:** the Automation tab's n8n section has an "Egress 7d" card (allowed, refused, failed, top hosts, the
   last refused host, connections per day).
 - **Health:** the container healthcheck (`/healthz`), and alloy scrapes `n8n:5678/metrics` (job `n8n`).
