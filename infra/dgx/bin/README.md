@@ -39,21 +39,31 @@ config is needed after a `git pull`.
 
 ### The modes — what each one is about
 
-Each mode decides three things: which **main LLM** holds the GPU, whether the
-**translate vLLM** (:8005, 29 GiB) runs beside it, and whether the **Ollama daemon**
-runs. Only one main LLM at a time, and Ollama never beside a vLLM (#63). Operator's
-design, 2026-11-01:
+Each mode decides four things: which **main LLM** holds the GPU, whether the
+**translate vLLM** (:8005, 29 GiB) runs beside it, whether the **llama-vision** image reader
+(:8006, ~10 GiB) runs beside it, and whether the **Ollama daemon** runs. Only one main LLM
+at a time, and Ollama never beside a vLLM (#63). Operator's design, 2026-11-01 (vision added
+2026-12-07):
 
-| Mode | Main LLM | translate :8005 | Ollama daemon | Use it for |
-|---|---|---|---|---|
-| `prod` | prod-vllm :8003 (`Qwen3-30B-A3B FP4`) | started | stopped | prod serving + the nightly |
-| `ollama` | Ollama :11434, pinned `qwen3.5:35b` warmed (24h) | started | started | the podcast pipeline on Ollama |
-| `research-vllm` | autoresearch vLLM :8003 (`Qwen3-30B-A3B FP4`) | stopped | stopped | the autoresearch pipeline |
-| `research-ollama` | Ollama :11434, any model, room for ~90 GiB | stopped | started | research and eval runs, incl. the large models |
-| `code` | coder-next vLLM :9000 (`Qwen3-Coder-Next-FP8`) | stopped | stopped | coding assistants |
-| `judging {a\|b\|n\|x}` | one judge vLLM :8003 (a=Qwen3-30B, b=Llama-3.3-70B, n=Qwen3-Next-80B, x=Nemotron-120B) | stopped | stopped | the multi-judge sweep |
-| `free` | — | stopped | left as is | free the GPU (all but the speech services) |
-| `status` *(default)* | read-only | | | print the current state |
+| Mode | Main LLM | translate :8005 | vision :8006 | Ollama daemon | Use it for |
+|---|---|---|---|---|---|
+| `prod` | prod-vllm :8003 (`Qwen3-30B-A3B FP4`) | started | started | stopped | prod serving + the nightly |
+| `ollama` | Ollama :11434, pinned `qwen3.5:35b` warmed (24h) | started | stopped | started | the podcast pipeline on Ollama |
+| `research-vllm` | autoresearch vLLM :8003 (`Qwen3-30B-A3B FP4`) | stopped | stopped | stopped | the autoresearch pipeline |
+| `research-ollama` | Ollama :11434, any model, room for ~90 GiB | stopped | stopped | started | research and eval runs, incl. the large models |
+| `code` | coder-next vLLM :9000 (`Qwen3-Coder-Next-FP8`) | stopped | stopped | stopped | coding assistants |
+| `judging {a\|b\|n\|x}` | one judge vLLM :8003 (a=Qwen3-30B, b=Llama-3.3-70B, n=Qwen3-Next-80B, x=Nemotron-120B) | stopped | stopped | stopped | the multi-judge sweep |
+| `robotics` | Microduck training container | stopped | stopped | stopped | robot policy training |
+| `free` | — | stopped | stopped | left as is | free the GPU (all but the speech services) |
+| `status` *(default)* | read-only | | | | print the current state |
+
+**llama-vision (:8006) runs in `prod` only** (operator, 2026-12-07): llama.cpp's
+llama-server with `gemma4:12b`, the chat route's image reader behind LiteLLM's `vision`
+alias, from `infra/vllm/vision`. In every other mode it is stopped and `vision` falls back
+to the cloud model. `prod` starts it last, after prod-vllm and translate serve and after
+dropping the page cache (an out-of-memory once froze this box, #63), and counts it done when
+`GET :8006/health` is 200 (`GPU_MODE_VISION_START_TIMEOUT`, default 300 s;
+`GPU_MODE_VISION_WITH_PROD=0` skips it).
 
 **The speech services — `faster-whisper` (:8000), `pyannote` (:8001), `moss` (:8004)
 — run in every mode but `robotics`** (own stacks under `/opt/…`, ~5 GiB together; prod's
@@ -138,7 +148,7 @@ take effect" signal the VRAM delta used to give on discrete GPUs.
 
 | Code | Meaning |
 |---|---|
-| `0` | Every stack the mode needs serves its expected model (prod: `:8003` **and** `:8005`) |
+| `0` | Every stack the mode needs serves its expected model (prod: `:8003` **and** `:8005`, and `:8006` answers `/health`) |
 | `1` | That end state was not reached — a stack not serving within `GPU_MODE_START_TIMEOUT`, or its container exited |
 | `2` | Usage error / unknown mode |
 | `3` | Config error (compose dir missing) |
@@ -206,6 +216,11 @@ Available variables (all optional):
 | `GPU_MODE_START_TIMEOUT` | `600` | Seconds a stack may take from `compose up` to serving (slowest cold load measured: translate, ~400 s) |
 | `GPU_MODE_PRODVLLM_MODEL` | `NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4` | Id prod-vllm must list on `/v1/models` (`""` = any) |
 | `GPU_MODE_TRANSLATE_MODEL` | `google/translategemma-12b-it` | Id translate must list on `/v1/models` (`""` = any) |
+| `GPU_MODE_VISION_DIR` | `<repo>/infra/vllm/vision` | llama-vision compose dir (its `.env` holds `VISION_API_KEY`) |
+| `GPU_MODE_VISION_PORT` | `8006` | llama-vision port |
+| `GPU_MODE_VISION_SVC` | `llama-vision` | llama-vision container name |
+| `GPU_MODE_VISION_WITH_PROD` | `1` | `0` = `prod` does not start llama-vision |
+| `GPU_MODE_VISION_START_TIMEOUT` | `300` | Seconds llama-vision may take to answer `/health` |
 | `GPU_MODE_STATE_DIR` | `~/.local/state/gpu-mode` | Swap logs, `last.log`, the lock |
 
 ### Common failure modes

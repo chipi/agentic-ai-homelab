@@ -169,7 +169,7 @@ What the new cases change:
   - It is reachable from the operator's devices at `https://omarchy.tail6d0ed4.ts.net:8444`.
   - Also live in Chat (2026-12-04, each tested end to end through Open WebUI's API):
     - **Images:** the image reader filter sends each image to LiteLLM's `vision` alias, gemma4:12b on the
-      X3 ([`llama-vision.service`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/llama-vision.service)).
+      X3 (until 2026-12-07; since then on the DGX in prod mode, `infra/vllm/vision`, :8006, with `vision-cloud` in the other modes, after the X3's GPU failed; [`llama-vision.service`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/llama-vision.service)).
       The text model answers from the reading; an invoice and a ticket were read right, about 16 s each.
     - **The second brain's tools:** library, docs and tasks, the Slack agent's own servers, through
       `second-brain.tail6d0ed4.ts.net`.

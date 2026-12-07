@@ -1,5 +1,8 @@
 # X3 deploy — the assistant, the collector and the host jobs
 
+!!! warning "2026-12-07: `ollama` and `llama-vision` are stopped and disabled"
+    the X3's GPU failed (amdgpu SMU init fails at boot; it boots with `nomodeset` and has no GPU), so `ollama` and `llama-vision` were stopped and disabled. To restore them once the GPU works: `systemctl --user link <the unit file in infra/x3/>` and `systemctl --user enable --now <unit>`. The image reader moved to the DGX (llama-vision, `infra/vllm/vision`, :8006, GPU mode prod only; LiteLLM's `vision` falls back to `vision-cloud` in other modes), and Chat's `assistant` now goes to the DGX prod-vllm, then `assistant-cloud`. The commands below describe the X3 as it was with a working GPU.
+
 ## Why this exists
 
 The X3 (`omarchy`) is the third deployment surface next to the mini and the DGX (RFC-0008). Its

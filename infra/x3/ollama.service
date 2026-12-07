@@ -3,6 +3,9 @@ Description=Ollama on the X3, on the tailnet, port 11435 (keeps LiteLLM's assist
 After=network-online.target
 
 [Service]
+# 2026-12-07: STOPPED AND DISABLED, the X3's GPU failed (amdgpu SMU init fails at boot; it boots with nomodeset and has no GPU).
+# To restore once the GPU works: systemctl --user link <this file>, then systemctl --user enable --now ollama.
+# Chat's `assistant` now goes to the DGX prod-vllm, then assistant-cloud.
 # The X3's one Ollama (operator, 2026-11-19: plain `ollama`, for whatever needs a local model; renamed from
 # ollama-assistant, and the eval harness's 127.0.0.1:11434 instance is gone). It preloads and keeps the model
 # behind LiteLLM's `assistant` alias (LOAD below),

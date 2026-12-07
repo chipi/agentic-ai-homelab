@@ -9,18 +9,21 @@
 # pyannote :8001, moss :8004 — run in every mode but robotics, which stops them and drops
 # the page cache, operator 2026-11-30; every other mode starts them again):
 #
-#   mode             main LLM                             translate :8005   Ollama daemon
-#   prod             prod-vllm :8003                      started           stopped
-#   ollama           Ollama, pinned OLLAMA_LLM_MODEL warm started           started
-#   research-vllm    autoresearch vLLM :8003              stopped           stopped
-#   research-ollama  Ollama, any model (room for ~90 GiB) stopped           started
-#   code             coder-next vLLM :9000                stopped           stopped
-#   judging {a|b|n|x} one judge vLLM :8003                stopped           stopped
-#   robotics         Microduck training (robotics-train)  stopped           stopped
-#   free             —                                    stopped           left as is
+#   mode             main LLM                             translate :8005   vision :8006   Ollama daemon
+#   prod             prod-vllm :8003                      started           started       stopped
+#   ollama           Ollama, pinned OLLAMA_LLM_MODEL warm started           stopped       started
+#   research-vllm    autoresearch vLLM :8003              stopped           stopped       stopped
+#   research-ollama  Ollama, any model (room for ~90 GiB) stopped           stopped       started
+#   code             coder-next vLLM :9000                stopped           stopped       stopped
+#   judging {a|b|n|x} one judge vLLM :8003                stopped           stopped       stopped
+#   robotics         Microduck training (robotics-train)  stopped           stopped       stopped
+#   free             —                                    stopped           stopped       left as is
 #   status (default) read-only
 #
 #   prod — production serving + the nightly. ollama — the podcast pipeline on Ollama.
+#   vision (llama-vision, gemma4:12b, ~10 GiB) is the chat route's image reader; it runs only
+#   in prod (operator, 2026-12-07), and LiteLLM's `vision` alias falls back to the cloud model
+#   in every other mode.
 #   research-ollama — research/eval runs, including the large models (translate's 29 GiB
 #   freed). `research` is still accepted as the old name of research-vllm.
 #   robotics — a training job owns the GPU (infra/robotics/microduck, 2026-11-13): it is a
@@ -219,6 +222,7 @@
 #   * waits per stack until /health is 200 AND /v1/models lists the expected model id,
 #     within GPU_MODE_START_TIMEOUT (default 600 s: slowest cold load measured 400 s).
 #   * checks the end state before exiting: prod = :8003 and :8005 both serving their models.
+#     :8006 (llama-vision) is started last and only warns if it does not answer /health.
 #     Exit 0 means that state was reached; anything short of it exits non-zero.
 #   * ends its log with one line, `MODE=<mode> OK` or `MODE=<mode> FAILED: <reason>`.
 #   * holds a lock: a second swap while one runs fails at once (exit 4).
@@ -249,6 +253,11 @@
 #   GPU_MODE_PRODVLLM_MODEL  Model id prod-vllm must list on /v1/models
 #   GPU_MODE_TRANSLATE_MODEL Model id translate must list on /v1/models
 #                            ("" = any model; the other slots always accept any)
+#   GPU_MODE_VISION_DIR      llama-vision compose dir (default infra/vllm/vision in this checkout)
+#   GPU_MODE_VISION_PORT     llama-vision port (default 8006)
+#   GPU_MODE_VISION_SVC      llama-vision container name (default llama-vision)
+#   GPU_MODE_VISION_WITH_PROD  1 (default) = prod also starts llama-vision; 0 = skip it
+#   GPU_MODE_VISION_START_TIMEOUT  Seconds llama-vision may take to answer /health (default 300)
 #   GPU_MODE_STATE_DIR       Where swap logs and the lock live
 #                            (default ~/.local/state/gpu-mode)
 #   GPU_MODE_RESEARCH_MIN_FREE_GIB  Free VRAM (GiB) required before starting
@@ -267,7 +276,7 @@
 #                            still proceeds and warns rather than failing.
 #
 # Exit codes:
-#   0  success — every stack the mode needs is serving its expected model
+#   0  success — every stack the mode needs is serving its expected model (prod: llama-vision only warns)
 #   1  the end state was not reached (a stack not serving within the timeout, or exited)
 #   2  usage error / unknown mode
 #   3  config error (compose dir missing)
@@ -356,6 +365,18 @@ TRANSLATE_MODEL="${GPU_MODE_TRANSLATE_MODEL-google/translategemma-12b-it}"
 # memory for a heavier prod model).
 TRANSLATE_WITH_PROD="${GPU_MODE_TRANSLATE_WITH_PROD:-1}"
 
+# vision — llama-vision, llama.cpp's llama-server with gemma4:12b (infra/vllm/vision), the chat
+# route's image reader. Not a vLLM and not a mode of its own: like translate it has its own port
+# and is brought up BY `prod`, but unlike translate it runs in no other mode (operator,
+# 2026-12-07) — LiteLLM's `vision` alias falls back to the cloud model there. "Serving" is
+# /health 200: the server holds one fixed ~10 GiB and takes the stack's own --api-key on
+# /v1/models, which this script has no key for.
+VISION_DIR="${GPU_MODE_VISION_DIR:-$REPO_ROOT/infra/vllm/vision}"
+VISION_PORT="${GPU_MODE_VISION_PORT:-8006}"
+VISION_SVC="${GPU_MODE_VISION_SVC:-llama-vision}"
+VISION_WITH_PROD="${GPU_MODE_VISION_WITH_PROD:-1}"
+VISION_START_TIMEOUT="${GPU_MODE_VISION_START_TIMEOUT:-300}"
+
 # robotics — the Microduck training stack (infra/robotics/microduck). Not a vLLM and not
 # serving: "up" means its container runs (uv sync, then training). Its checkout and cache
 # are made once by infra/robotics/microduck/prepare.sh.
@@ -412,7 +433,8 @@ while (( $# )); do
         *)
             echo "usage: $0 [prod|ollama|research-vllm|research-ollama|code|judging {a|b|n|x}|robotics|free|status] [--json] [--mode-only] [--no-color] [--force] [--foreground]" >&2
             echo "  prod = serving vLLM on :$PRODVLLM_PORT PLUS the co-resident translate vLLM on :$TRANSLATE_PORT" >&2
-            echo "         (GPU_MODE_TRANSLATE_WITH_PROD=0 brings up the serving vLLM only)" >&2
+            echo "         and the llama-vision image reader on :$VISION_PORT" >&2
+            echo "         (GPU_MODE_TRANSLATE_WITH_PROD=0 / GPU_MODE_VISION_WITH_PROD=0 skip them)" >&2
             exit 2
             ;;
     esac
@@ -660,6 +682,9 @@ require_dir() {
 # the caller can then bring it up cleanly.
 stop_all_composes() {
     local except="${1:-}"
+    # vision runs in prod only: every other mode, and a full swap into prod (which restarts it
+    # after prod-vllm and translate serve), starts from it down
+    stop_vision
     # the robotics stack too: every other mode stops a training job (compose down honours
     # its stop_grace_period, so the trainer can write a checkpoint)
     for d in "$CODER_DIR" "$RESEARCH_DIR" "$PRODVLLM_DIR" "$JUDGE_A_DIR" "$JUDGE_B_DIR" "$JUDGE_QWEN_NEXT_DIR" "$JUDGE_NEMOTRON_DIR" "$ROBOTICS_DIR"; do
@@ -830,6 +855,11 @@ action_status() {
     else
         dim "translate vLLM down (:$TRANSLATE_PORT) — translation unavailable"
     fi
+    if grep -qx "$VISION_SVC" <<<"$(running_containers)"; then
+        ok "llama-vision up on :$VISION_PORT (co-resident)"
+    else
+        dim "llama-vision down (:$VISION_PORT) — images go to the cloud fallback"
+    fi
     # "free" above only means no vLLM; ollama and research-ollama also run none.
     if systemctl is-active --quiet ollama 2>/dev/null; then
         ok "ollama daemon up (:11434) — ollama or research-ollama mode"
@@ -850,6 +880,8 @@ swap_slot() {  # <mode> <dir> <port> <container> [model]
     do_swap "$@"
     grep -qx "$TRANSLATE_SVC" <<<"$(running_containers)" \
         && fail "end-state check: translate still running in $1 mode"
+    grep -qx "$VISION_SVC" <<<"$(running_containers)" \
+        && fail "end-state check: llama-vision still running in $1 mode"
     ((JSON)) && emit_json "$1" true "port=$3" || true
 }
 action_code()     { swap_slot "code"          "$CODER_DIR"    "$CODER_PORT"    "$CODER_SVC"; }
@@ -863,8 +895,9 @@ stop_translate() {
     compose_down "$TRANSLATE_DIR" || fail "compose down failed for $TRANSLATE_DIR"
 }
 
-# prod = the serving vLLM on :8003 AND the co-resident translation vLLM on :8005, and it
-# is done only when BOTH serve their models. It used to report success with translate down
+# prod = the serving vLLM on :8003 AND the co-resident translation vLLM on :8005, and it is
+# done only when BOTH serve (llama-vision on :8006 is started too but does not gate it, see
+# below). It used to report success with translate down
 # ("summaries still serve") — which is how the 2026-10-30 swaps ended with translation
 # missing and a hand start needed. A half-done prod is a failed prod; re-run `prod` to
 # finish it, which starts only what is missing.
@@ -876,6 +909,24 @@ action_prodvllm() {
     else
         dim "translate vLLM skipped (GPU_MODE_TRANSLATE_WITH_PROD=0)"
     fi
+    # Last: it starts only once the two big loads are done, so its page-cache drop and its
+    # ~10 GiB are measured against a settled box. Unlike translate it does not gate prod: the
+    # nightly needs prod-vllm and translate, while images have a cloud fallback, so a vision
+    # failure warns (and the dgx-vision-down alert follows) instead of failing the swap. A
+    # server that did not come up is taken down, so it holds no memory half-loaded.
+    local vision_note=""
+    if [[ "$VISION_WITH_PROD" == "1" ]]; then
+        if start_vision; then
+            (( MEASURE )) && memory_line "llama-vision serving"
+            vision_note=", :$VISION_PORT llama-vision"
+        else
+            warn "llama-vision not answering on :$VISION_PORT — prod continues without it (images go to the cloud fallback; re-run 'prod' to retry)"
+            stop_vision || true
+            vision_note=", llama-vision DOWN"
+        fi
+    else
+        dim "llama-vision skipped (GPU_MODE_VISION_WITH_PROD=0)"
+    fi
     # End state, re-checked as a whole: loading translate must not have cost :8003.
     serving_ok "$PRODVLLM_PORT" "$PRODVLLM_DIR" "$PRODVLLM_MODEL" \
         || fail "end-state check: :$PRODVLLM_PORT no longer serving $PRODVLLM_MODEL"
@@ -883,7 +934,7 @@ action_prodvllm() {
         serving_ok "$TRANSLATE_PORT" "$TRANSLATE_DIR" "$TRANSLATE_MODEL" \
             || fail "end-state check: :$TRANSLATE_PORT not serving $TRANSLATE_MODEL"
     fi
-    ok "prod complete: :$PRODVLLM_PORT ${PRODVLLM_MODEL:-serving}$([[ "$TRANSLATE_WITH_PROD" == "1" ]] && echo ", :$TRANSLATE_PORT ${TRANSLATE_MODEL:-serving}")"
+    ok "prod complete: :$PRODVLLM_PORT ${PRODVLLM_MODEL:-serving}$([[ "$TRANSLATE_WITH_PROD" == "1" ]] && echo ", :$TRANSLATE_PORT ${TRANSLATE_MODEL:-serving}")${vision_note}"
     ((JSON)) && emit_json "prod" true "port=$PRODVLLM_PORT" || true
 }
 
@@ -904,6 +955,55 @@ start_translate() {
     fi
     wait_serving "translate vLLM" "$TRANSLATE_PORT" "$TRANSLATE_DIR" "$TRANSLATE_SVC" "$TRANSLATE_MODEL"
 }
+# llama-vision answers /health once its weights are loaded (no key needed there).
+vision_ok() {
+    curl -fsS --max-time 3 -o /dev/null "http://127.0.0.1:${VISION_PORT}/health" 2>/dev/null
+}
+
+# Stop llama-vision if it runs. Idempotent; fails the swap if it will not go down, because a
+# ~10 GiB server left beside a model that needs the room is the out-of-memory #63 describes.
+stop_vision() {
+    grep -qx "$VISION_SVC" <<<"$(running_containers)" || return 0
+    [[ -d "$VISION_DIR" ]] || fail "llama-vision runs but its stack dir is missing: $VISION_DIR"
+    log "stopping llama-vision (:$VISION_PORT) — this mode runs without it"
+    compose_down "$VISION_DIR" || fail "compose down failed for $VISION_DIR"
+}
+
+# Bring llama-vision up beside prod-vllm and translate and wait until /health is 200, within
+# GPU_MODE_VISION_START_TIMEOUT. The page cache goes first: it holds ~19 GiB of model files
+# already copied to GPU memory, and an out-of-memory on this box froze it until a power-button
+# press (#63). Idempotent: a running container is only checked.
+start_vision() {
+    if [[ ! -d "$VISION_DIR" ]]; then
+        warn "llama-vision stack dir missing: $VISION_DIR"
+        return 1
+    fi
+    if grep -qx "$VISION_SVC" <<<"$(running_containers)"; then
+        dim "llama-vision container already running — checking it answers"
+    else
+        log "starting llama-vision (co-resident, :$VISION_PORT)"
+        drop_page_cache
+        (( MEASURE )) && memory_line "before llama-vision"
+        remove_stale_container "$VISION_SVC"
+        compose_up "$VISION_DIR" || { warn "compose up failed for $VISION_DIR"; return 1; }
+    fi
+    local start=$SECONDS waited=0 state=""
+    while (( waited < VISION_START_TIMEOUT )); do
+        if vision_ok; then
+            ok "llama-vision answering /health on :$VISION_PORT (${waited}s)"
+            return 0
+        fi
+        state="$($DOCKER_CMD inspect -f '{{.State.Status}}' "$VISION_SVC" 2>/dev/null)" || state="absent"
+        if [[ "$state" =~ ^(absent|exited|dead)$ ]] && (( waited >= 20 )); then
+            warn "llama-vision container $VISION_SVC is $state — check 'docker logs $VISION_SVC'"
+            return 1
+        fi
+        sleep 5
+        waited=$(( SECONDS - start ))
+    done
+    warn "llama-vision not answering /health on :$VISION_PORT within ${VISION_START_TIMEOUT}s — check 'docker logs $VISION_SVC'"
+    return 1
+}
 action_judging_a() { swap_slot "judging-a" "$JUDGE_A_DIR" "$JUDGE_A_PORT" "$JUDGE_A_SVC"; }
 action_judging_b() { swap_slot "judging-b" "$JUDGE_B_DIR" "$JUDGE_B_PORT" "$JUDGE_B_SVC"; }
 action_judging_n() { swap_slot "judging-qwen-next" "$JUDGE_QWEN_NEXT_DIR" "$JUDGE_QWEN_NEXT_PORT" "$JUDGE_QWEN_NEXT_SVC"; }
@@ -912,12 +1012,12 @@ action_judging_x() { swap_slot "judging-nemotron"  "$JUDGE_NEMOTRON_DIR"  "$JUDG
 action_free() {
     log "→ free (bringing all vLLM composes down)"
     local apps_before; apps_before=$(gpu_compute_app_count)
-    # ...INCLUDING the co-resident translator: `free` means nothing holds the GPU, and
+    # ...INCLUDING the co-resident translator (and, via stop_all_composes, llama-vision): `free` means nothing holds the GPU, and
     # stop_all_composes omits it on purpose (a swap into prod must not kill it).
     stop_all_composes_including_translate
     sleep 2
     local left="" svc names; names="$(running_containers)"
-    for svc in "$CODER_SVC" "$RESEARCH_SVC" "$PRODVLLM_SVC" "$TRANSLATE_SVC" "$JUDGE_A_SVC" "$JUDGE_B_SVC" "$JUDGE_QWEN_NEXT_SVC" "$JUDGE_NEMOTRON_SVC"; do
+    for svc in "$CODER_SVC" "$RESEARCH_SVC" "$PRODVLLM_SVC" "$TRANSLATE_SVC" "$VISION_SVC" "$JUDGE_A_SVC" "$JUDGE_B_SVC" "$JUDGE_QWEN_NEXT_SVC" "$JUDGE_NEMOTRON_SVC"; do
         grep -qx "$svc" <<<"$names" && left+=" $svc"
     done
     [[ -z "$left" ]] || fail "end-state check: still running after free:$left"
@@ -965,7 +1065,7 @@ action_robotics() {
         fail "end-state check: $ROBOTICS_SVC is $state, not running"
     fi
     local left="" svc names; names="$(running_containers)"
-    for svc in "$CODER_SVC" "$RESEARCH_SVC" "$PRODVLLM_SVC" "$TRANSLATE_SVC" "$JUDGE_A_SVC" "$JUDGE_B_SVC" "$JUDGE_QWEN_NEXT_SVC" "$JUDGE_NEMOTRON_SVC"; do
+    for svc in "$CODER_SVC" "$RESEARCH_SVC" "$PRODVLLM_SVC" "$TRANSLATE_SVC" "$VISION_SVC" "$JUDGE_A_SVC" "$JUDGE_B_SVC" "$JUDGE_QWEN_NEXT_SVC" "$JUDGE_NEMOTRON_SVC"; do
         grep -qx "$svc" <<<"$names" && left+=" $svc"
     done
     [[ -z "$left" ]] || fail "end-state check: still running in robotics:$left"
@@ -1158,7 +1258,7 @@ action_research_ollama() {
     ok "Ollama answering at ${host}"
     speech_services_ok || fail "research-ollama: whisper/pyannote not answering (this script started them; check /opt/faster-whisper, /opt/pyannote-server)"
     local left="" svc names; names="$(running_containers)"
-    for svc in "$CODER_SVC" "$RESEARCH_SVC" "$PRODVLLM_SVC" "$TRANSLATE_SVC" "$JUDGE_A_SVC" "$JUDGE_B_SVC" "$JUDGE_QWEN_NEXT_SVC" "$JUDGE_NEMOTRON_SVC"; do
+    for svc in "$CODER_SVC" "$RESEARCH_SVC" "$PRODVLLM_SVC" "$TRANSLATE_SVC" "$VISION_SVC" "$JUDGE_A_SVC" "$JUDGE_B_SVC" "$JUDGE_QWEN_NEXT_SVC" "$JUDGE_NEMOTRON_SVC"; do
         grep -qx "$svc" <<<"$names" && left+=" $svc"
     done
     [[ -z "$left" ]] || fail "end-state check: still running in research-ollama:$left"
@@ -1179,7 +1279,7 @@ do_swap() {
     # manually, a model loaded) still reports the same mode; --force is the reset.
     if [[ "$current" == "$target" && $FORCE -eq 0 ]]; then
         log "already in $target mode — checking it serves (use --force to re-run the full swap)"
-        (( STOP_TRANSLATE )) && stop_translate
+        (( STOP_TRANSLATE )) && { stop_translate; stop_vision; }
         wait_serving "$target vLLM" "$start_port" "$start_dir" "$start_svc" "$start_model" \
             || fail "$target vLLM not serving on :$start_port"
         return 0

@@ -96,9 +96,9 @@ model_list:
 
   # The chat route (docs/reference/x3-chat-model.md, operator 2026-12-04): every chat use case takes
   # the same local backends in the same order, then the cloud. Both serve Qwen3-30B-A3B-Instruct-2507:
-  #   order 1  Ollama on the X3 (infra/x3/ollama.service)
-  #   order 2  the DGX's prod vLLM, FP4 (the transparent proxy below); the operator runs it and changes
+  #   order 1  the DGX's prod vLLM, FP4 (the transparent proxy below); the operator runs it and changes
   #            GPU modes in the day: used whenever it is up, with no time window (operator, 2026-12-04)
+  #            (Ollama on the X3 was order 1 until 2026-12-07, when the X3's GPU failed.)
   #   then     `assistant-cloud` (the fallbacks at the end)
   # llama-server's copy (port 11436) left the route on 2026-12-04: stopped for memory, and the port is the
   # chat bake-off's candidate slot (operator). One of Ollama and llama-server stays after the bake-off.
@@ -111,28 +111,19 @@ model_list:
   #   - A HUNG Ollama (SIGSTOP) still costs its 30 s timeout on every call (5 of 5 at 29.5 s, then
   #     llama-server). LiteLLM 1.96's default cooldown needs a failure rate over a minimum of requests
   #     per minute, which 30 s timeouts never reach. Its allowed_fails_policy is router-wide, so it
-  #     would also cool down the single-deployment prod aliases. Not changed; the x3-ollama-down
-  #     alert covers it.
+  #     would also cool down the single-deployment prod aliases. Not changed; the x3-ollama-down alert covered it
+  #     until it was retired on 2026-12-07 with the X3 Ollama.
   # The callers keep their alias and key; only the patience differs: `assistant` (the briefing, the
   # chat UIs, Grafana, the judge) 30 s, `second-brain` (the n8n agent's long tool turns) 120 s.
   # `second-brain` falls back to the cloud too (operator 2026-12-04, replacing 2026-11-26's none).
-  - model_name: assistant
-    litellm_params: &chat-x3-ollama
-      model: openai/qwen3:30b-a3b-instruct-2507-q4_K_M
-      api_base: http://100.92.54.65:11435/v1
-      api_key: ollama
-      order: 1
-      timeout: 30
-      num_retries: 0
-      cooldown_time: 60
-      input_cost_per_token: 0
-      output_cost_per_token: 0
+  # The X3's Ollama (order 1, the `chat-x3-ollama` anchor) left the route on 2026-12-07: the X3's GPU failed
+  # and the unit is stopped and disabled. Restore it from git history with infra/x3/ollama.service.
   - model_name: assistant
     litellm_params: &chat-dgx
       model: hosted_vllm/NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4
       api_base: http://100.69.49.126:8003/v1
       api_key: EMPTY
-      order: 2
+      order: 1
       timeout: 30
       num_retries: 0
       cooldown_time: 60
@@ -140,14 +131,15 @@ model_list:
       output_cost_per_token: 0
 
   # `vision`: the chat route's image reader (C5, the team pattern): Open WebUI's image filter sends it each
-  # image with the question and hands its description to the text model. gemma4:12b on the X3
-  # (infra/x3/llama-vision.service), then Qwen3.8-Flash on the Alibaba token plan (`vision-cloud`). A
-  # 12B on one picture answers in a few seconds; 60 s covers a large one.
+  # image with the question and hands its description to the text model. gemma4:12b on the DGX
+  # (infra/vllm/vision, llama-vision, GPU mode prod only), then Qwen3.8-Flash on the Alibaba token plan
+  # (`vision-cloud`) in every other mode. It moved off the X3 (infra/x3/llama-vision.service) on 2026-12-07,
+  # when the X3's GPU failed. A 12B on one picture answers in a few seconds; 60 s covers a large one.
   - model_name: vision
     litellm_params:
       model: openai/gemma4:12b
-      api_base: http://100.92.54.65:11437/v1
-      api_key: none
+      api_base: http://100.69.49.126:8006/v1
+      api_key: os.environ/VISION_API_KEY
       timeout: 60
       num_retries: 0
       cooldown_time: 60
@@ -166,10 +158,6 @@ model_list:
       input_cost_per_token: 0.15e-6
       output_cost_per_token: 0.47e-6
 
-  - model_name: second-brain
-    litellm_params:
-      <<: *chat-x3-ollama
-      timeout: 120
   - model_name: second-brain
     litellm_params:
       <<: *chat-dgx

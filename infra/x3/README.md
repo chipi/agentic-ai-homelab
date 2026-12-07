@@ -3,6 +3,8 @@
 What runs on the X3 (`omarchy`, 100.92.54.65) for the homelab, and how. Rules for agents:
 [`AGENTS.md`](AGENTS.md). Deploy, status, logs and undo: `docs/recipes/x3-deploy.md`.
 
+> **2026-12-07:** the X3's GPU failed (amdgpu SMU init fails at boot; it boots with `nomodeset` and has no GPU), so `ollama` and `llama-vision` were stopped and disabled. To restore them once the GPU works: `systemctl --user link <the unit file in infra/x3/>` and `systemctl --user enable --now <unit>`. The image reader moved to the DGX (llama-vision, `infra/vllm/vision`, :8006, GPU mode prod only; LiteLLM's `vision` falls back to `vision-cloud` in other modes), and Chat's `assistant` now goes to the DGX prod-vllm, then `assistant-cloud`.
+
 | Service | What | Where |
 |---|---|---|
 | `ollama` (user unit; `ollama-assistant` before 2026-11-19) | the X3's one Ollama, for whatever needs a local model; it preloads and keeps LiteLLM's assistant model, `qwen3:30b-a3b-instruct-2507-q4_K_M`, 64k context (65536; Home Assistant asks for the same, or Ollama reloads), kept loaded | `100.92.54.65:11435` (tailnet only; the mini reaches it, nothing else) |

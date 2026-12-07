@@ -13,7 +13,10 @@ Every 20s it:
    ollama/whisper/diarization/openai-whisper/moss/cadvisor/dcgm. **TCP-open, not
    HTTP**: the inference servers saturate under load and stop answering HTTP
    `/health` while still serving (MOSS during load tests) — a listening port is
-   the honest "is it up" signal; a crashed service closes its port.
+   the honest "is it up" signal; a crashed service closes its port. Two exceptions
+   check HTTP `/health` because a bound port is not enough: `moss` (`"status": "ok"`)
+   and `vision` (llama-vision :8006, 200 only once the model is loaded; it runs in
+   prod mode only, so the alert is gated on `dgx_gpu_mode`).
 
 ## Interim
 This is a stopgap. The designed model is a push-collector **on the DGX** itself

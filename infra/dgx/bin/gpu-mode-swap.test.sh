@@ -80,6 +80,7 @@ chmod +x "$T/bin"/*
 
 mkstack prod-vllm vllm-prod-vllm 8003 Model/Prod 2
 mkstack translate vllm-translate 8005 google/translategemma-12b-it 3
+mkstack vision llama-vision 8006 gemma4:12b 1
 mkstack autoresearch vllm-autoresearch 8003 Model/Research 1
 mkstack coder vllm-coder-next 9000 Model/Coder 1
 # the speech services: containers that answer at once; robotics stops them, every other mode starts them
@@ -89,7 +90,7 @@ vllms() { ls "$FAKE/containers" | grep '^vllm-' | tr '\n' ' '; }
 
 export PATH="$T/bin:$PATH" HOME="$T/home"
 export GPU_MODE_DOCKER=docker GPU_MODE_SUDO="" GPU_MODE_STATE_DIR="$T/state" GPU_MODE_DROP_CACHES="$FAKE/drop_caches" GPU_MODE_IDLE_SETTLE=0
-export GPU_MODE_PRODVLLM_DIR="$T/stacks/prod-vllm" GPU_MODE_TRANSLATE_DIR="$T/stacks/translate"
+export GPU_MODE_PRODVLLM_DIR="$T/stacks/prod-vllm" GPU_MODE_TRANSLATE_DIR="$T/stacks/translate" GPU_MODE_VISION_DIR="$T/stacks/vision"
 export GPU_MODE_PRODVLLM_MODEL=Model/Prod GPU_MODE_START_TIMEOUT=40
 export GPU_MODE_INFRA_ROOT="$T/none" GPU_MODE_CODER_DIR="$T/stacks/coder" GPU_MODE_RESEARCH_DIR="$T/stacks/autoresearch"
 
@@ -212,8 +213,50 @@ rm -f "$FAKE/containers/robotics-train"   # the job ended by itself: mode free, 
    && -f "$FAKE/containers/moss" && "$(lastline)" == "MODE=prod OK" ]] \
     && pass "robotics -> prod: speech services started again, prod serving" || bad "back from robotics: rc=$rc vllms='$(vllms)' last='$(lastline)'"
 stages="$(sed -n 's/^\[gpu-mode\] memory \(.*\): total .*/\1/p' "$T/state/last.log" | tr '\n' ';')"
-[[ "$stages" == "idle;idle +0s;speech services up;prod vLLM serving;translate serving;" ]] \
+[[ "$stages" == "idle;idle +0s;speech services up;prod vLLM serving;translate serving;before llama-vision;llama-vision serving;" ]] \
     && pass "leaving robotics logs memory in stages: $stages" || bad "memory stages: '$stages'"
 reset; "$SWAP" prod >/dev/null 2>&1
 grep -q '\] memory \|starting the speech' "$T/state/last.log" && bad "prod with speech up started them again" || pass "speech up already: no restart, no memory lines"
+
+# --- llama-vision (2026-12-07): started by prod after prod-vllm and translate, down in every other mode ---
+# 18. prod from cold: vision up, and its start came after translate's with the page cache dropped before it
+reset; rm -f "$FAKE/drop_caches"
+"$SWAP" prod >/dev/null 2>&1; rc=$?
+[[ $rc == 0 && -f "$FAKE/containers/llama-vision" && "$(cat "$FAKE/drop_caches" 2>/dev/null)" == 3 \
+   && "$(grep -n 'compose up' "$FAKE/calls" | sed 's/^[0-9]*:compose up //' | tr '\n' ' ')" == "vllm-prod-vllm vllm-translate llama-vision " ]] \
+    && pass "prod: llama-vision started last, page cache dropped first" || bad "prod vision: rc=$rc calls=$(tr '\n' ';' <"$FAKE/calls")"
+# 19. re-run with vision down: starts only vision
+rm -f "$FAKE/containers/llama-vision" "$FAKE/calls"
+"$SWAP" prod >/dev/null 2>&1; rc=$?
+[[ $rc == 0 && "$(tr '\n' ';' <"$FAKE/calls")" == "compose up llama-vision;" ]] \
+    && pass "prod re-run starts only the missing llama-vision" || bad "vision re-run: rc=$rc calls=$(tr '\n' ';' <"$FAKE/calls")"
+# 20. vision never answers /health: prod still OK (the nightly needs prod-vllm and translate;
+#     images have a cloud fallback), the warning is logged and the half-started server is taken down
+reset; echo 9999 >"$FAKE/delay/llama-vision"
+GPU_MODE_VISION_START_TIMEOUT=10 "$SWAP" prod >/dev/null 2>&1; rc=$?
+[[ $rc == 0 && "$(lastline)" == "MODE=prod OK" ]] && grep -q "llama-vision not answering" "$T/state/last.log" \
+    && grep -q "compose down llama-vision" "$FAKE/calls" \
+    && pass "llama-vision not healthy: prod exits 0, warns, takes it down" || bad "vision unhealthy: rc=$rc last='$(lastline)'"
+echo 1 >"$FAKE/delay/llama-vision"
+# 21. vision compose fails: prod still OK, with the warning
+reset; touch "$FAKE/fail-up-llama-vision"
+"$SWAP" prod >/dev/null 2>&1; rc=$?
+[[ $rc == 0 && "$(lastline)" == "MODE=prod OK" ]] && grep -q "llama-vision not answering" "$T/state/last.log" \
+    && pass "llama-vision cannot start: prod exits 0 with the warning" || bad "vision compose fail: rc=$rc last='$(lastline)'"
+# 22. GPU_MODE_VISION_WITH_PROD=0: prod OK without it
+reset
+GPU_MODE_VISION_WITH_PROD=0 "$SWAP" prod >/dev/null 2>&1; rc=$?
+[[ $rc == 0 && ! -f "$FAKE/containers/llama-vision" ]] && pass "VISION_WITH_PROD=0: prod OK, no llama-vision" || bad "vision skipped: rc=$rc"
+# 23. every other mode stops it
+for m in "research-vllm" "code" "research-ollama" "ollama" "free" "robotics"; do
+    reset; "$SWAP" prod >/dev/null 2>&1
+    [[ -f "$FAKE/containers/llama-vision" ]] || bad "$m: precondition, prod left no llama-vision"
+    "$SWAP" $m >/dev/null 2>&1
+    [[ ! -f "$FAKE/containers/llama-vision" ]] && pass "$m: llama-vision stopped" || bad "$m: llama-vision still running"
+done
+# 24. status reports it
+reset; "$SWAP" prod >/dev/null 2>&1
+st="$("$SWAP" status 2>&1)"
+[[ "$st" == *'llama-vision up on :8006'* ]] && pass "status reports llama-vision up" || bad "status lacks llama-vision: $st"
+
 (( FAILS == 0 )) && echo "ALL PASS" || { echo "$FAILS FAILED"; exit 1; }

@@ -50,9 +50,10 @@ ENGINE_EVERY=30
 # bake-off; its files stay on the DGX but it's no longer a monitored service. The label
 # stays "whisper" so the series and the dgx-services dashboard keep their history.
 # :8003 is whichever vLLM the GPU mode puts there (prod-vllm, autoresearch, a judge),
-# :8005 the translate vLLM, :9000 coder-next; which of them SHOULD answer depends on the
-# mode, so the hub reads dgx_gpu_mode below before calling a closed port red.
-SVCS="ollama:11434 whisper:8000 diarization:8001 moss:8004 cadvisor:8080 dcgm:9400 vllm8003:8003 translate:8005 coder:9000"
+# :8005 the translate vLLM, :8006 the llama-vision image reader (prod mode only), :9000
+# coder-next; which of them SHOULD answer depends on the mode, so the hub reads dgx_gpu_mode
+# below before calling a closed port red.
+SVCS="ollama:11434 whisper:8000 diarization:8001 moss:8004 cadvisor:8080 dcgm:9400 vllm8003:8003 translate:8005 vision:8006 coder:9000"
 # The TCP health checks need no SSH and run every 20 s. Only the container inventory
 # SSHes in, and a container table does not need 20 s freshness: run it every 6th loop
 # (~120 s), cutting DGX login sessions from ~180/h to ~30/h (#66). The first loop runs it.
@@ -66,6 +67,9 @@ while true; do
       # shows only while it stops, infra's reading of moss-server/app.py, but the route is the server's own word).
       if [ "$n" = moss ]; then
         curl -s -m2 "http://$DGX:$port/health" 2>/dev/null | grep -q '"status": *"ok"' && up=1 || up=0
+      elif [ "$n" = vision ]; then
+        # llama-server's /health is 200 only once the model is loaded (503 while loading), and needs no key
+        curl -fs -m2 -o /dev/null "http://$DGX:$port/health" 2>/dev/null && up=1 || up=0
       else
         nc -z -G2 -w2 "$DGX" "$port" 2>/dev/null && up=1 || up=0
       fi

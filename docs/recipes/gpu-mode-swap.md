@@ -21,6 +21,7 @@ override any of them via env vars or `~/.config/gpu-mode.env`, see
 > | Coder compose dir | `<repo>/infra/vllm/coder-next` | `GPU_MODE_CODER_DIR` |
 > | Research compose dir | `~/chipi-infra/infra/ai/vllm/autoresearch` | `GPU_MODE_RESEARCH_DIR` |
 > | Prod / translate compose dirs | `~/chipi-infra/infra/ai/vllm/{prod-vllm,translate}` | `GPU_MODE_PRODVLLM_DIR`, `GPU_MODE_TRANSLATE_DIR` |
+> | llama-vision compose dir / port | `<repo>/infra/vllm/vision` / `8006` | `GPU_MODE_VISION_DIR`, `GPU_MODE_VISION_PORT` |
 > | Coder vLLM port | `9000` | `GPU_MODE_CODER_PORT` |
 > | Research vLLM port | `8003` | `GPU_MODE_RESEARCH_PORT` |
 > | Coder service name | `vllm-coder-next` | `GPU_MODE_CODER_SVC` |
@@ -52,7 +53,7 @@ Modes (only one vLLM owns the GPU at a time):
 | `code` | coder-next vLLM (:9000) | Day-to-day opencode / Claude Code work with local model |
 | `research-vllm` | autoresearch vLLM (:8003), translate stopped | podcast_scraper eval / sweep harness |
 | `research-ollama` | no vLLM; Ollama, any model, translate stopped | research and eval runs, incl. the ~90 GiB models |
-| `prod` | prod serving vLLM (:8003, 64k) | production serving — an identical EMPTY drop-in for autoresearch |
+| `prod` | prod serving vLLM (:8003, 64k), translate (:8005), llama-vision (:8006, gemma4:12b image reader; prod only, 2026-12-07) | production serving — an identical EMPTY drop-in for autoresearch |
 | `ollama` | no vLLM; Ollama warm (podcast pipeline) | pipeline runtime — whisper/pyannote/moss + the pinned summary model |
 | `judging {a\|b\|n\|x}` | one judge vLLM (:8003) | multi-judge sweep phases (a / b / qwen-next / nemotron) |
 | `robotics` | no vLLM, Ollama stopped; the Microduck training container (`robotics-train`) | robot policy training: [robotics-training.md](robotics-training.md) |
@@ -135,7 +136,7 @@ Should print current mode + GPU memory used.
 ## Verification (first runs)
 
 The script checks the end state itself and exits non-zero if it isn't reached (prod:
-`:8003` and `:8005` both serving their models). To read the outcome afterwards:
+`:8003` and `:8005` both serving their models, `:8006` llama-vision answering `/health`). To read the outcome afterwards:
 `sudo -u ops tail -1 /home/ops/.local/state/gpu-mode/last.log`.
 
 By hand, after each transition, three things should be true:

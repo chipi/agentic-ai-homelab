@@ -3,6 +3,9 @@ Description=llama.cpp llama-server with gemma4:12b on the X3, port 11437 (the ch
 After=network-online.target
 
 [Service]
+# 2026-12-07: STOPPED AND DISABLED, the X3's GPU failed (amdgpu SMU init fails at boot; it boots with nomodeset and has no GPU).
+# To restore once the GPU works: systemctl --user link <this file>, then systemctl --user enable --now llama-vision.
+# The image reader moved to the DGX: infra/vllm/vision (llama-vision :8006, GPU mode prod only).
 # The vision half of the chat team (docs/reference/x3-chat-model.md, C5; operator 2026-12-04): the text
 # model never sees an image. Open WebUI's image filter sends each image to LiteLLM's `vision` alias, and
 # the text model answers from the description. Ollama's gemma4:12b files, by digest (`ollama rm` breaks this

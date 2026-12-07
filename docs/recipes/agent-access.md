@@ -694,6 +694,7 @@ ssh dgx-llm-1 '~/bin/gpu-mode-swap.sh status 2>&1'     # which vLLMs own the GPU
 | `:8003` | vLLM (prod serving) | models `NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4`, alias `autoresearch` |
 | `:8004` | moss | `/v1/models` |
 | `:8005` | vLLM (translate) | models `google/translategemma-12b-it`, alias `translate` |
+| `:8006` | llama-vision (llama.cpp, gemma4:12b image reader) | prod mode only; `/health`, `/v1/chat/completions`; key `VISION_API_KEY` in `infra/vllm/vision/.env` (in the checkout on the DGX) |
 
 Both vLLMs need their API key (compose: chipi/infra `infra/ai/vllm/{prod-vllm,translate}/`, checked out at `/home/ops/chipi-infra` on the DGX):
 

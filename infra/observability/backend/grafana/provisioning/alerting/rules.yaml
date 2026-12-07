@@ -91,7 +91,7 @@ groups:
             model:
               # The DGX's robotics mode stops pyannote and moss (2026-11-30): no alert while it holds, nor for
               # the 20 min after, which covers the swap back starting them.
-              expr: 'min by (job, instance) (up{job!~"vllm|vllm-autoresearch|vllm-translate|ollama|pyannote-app|moss-app"}) or (min by (job, instance) (max_over_time(up{job=~"pyannote-app|moss-app"}[15m])) unless on() (max(last_over_time(dgx_gpu_mode{mode="robotics"}[20m])) == 1))'
+              expr: 'min by (job, instance) (up{job!~"vllm|vllm-autoresearch|vllm-translate|llama-vision|ollama|pyannote-app|moss-app"}) or (min by (job, instance) (max_over_time(up{job=~"pyannote-app|moss-app"}[15m])) unless on() (max(last_over_time(dgx_gpu_mode{mode="robotics"}[20m])) == 1))'
               instant: true
               queryType: instant
           - refId: threshold
@@ -2443,6 +2443,34 @@ groups:
             datasourceUid: victoriametrics
             model:
               expr: '(((max(dgx_service_up{service="translate"}) == bool 0) * on() group_left(mode) (max by (mode) (dgx_gpu_mode) == 1)) or on() (max(dgx_service_up{service="translate"}) == bool 0)) unless on() (max(last_over_time(dgx_gpu_mode{mode="robotics"}[20m])) == 1)'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
+      # --- Prod's DGX image reader not served ---------------------------------------
+      # llama-vision :8006 (gemma4:12b, infra/vllm/vision) runs in prod mode only (operator, 2026-12-07); in
+      # every other mode it is stopped on purpose, so the rule fires only while dgx_gpu_mode{mode="prod"} is 1
+      # (no `or` branch for an unknown mode, unlike the translate rule). Warning, not critical: LiteLLM's
+      # `vision` alias falls back to the cloud model. 15m: prod's swap loads prod-vllm and translate first.
+      - uid: dgx-vision-down
+        title: "DGX image reader (llama-vision :8006) not served in prod mode"
+        condition: threshold
+        for: 15m
+        noDataState: OK
+        labels: { severity: warning, kind: infra, host: dgx-llm-1, service: vision, environment: prod }
+        annotations:
+          summary: "llama-vision :8006 (gemma4:12b image reader) on dgx-llm-1 has been down for 15 min in prod mode: chat images go to the cloud fallback (vision-cloud) meanwhile. A swap into prod starts it last: ~/bin/gpu-mode-swap.sh status on dgx-llm-1, and `docker logs llama-vision`; ~/bin/gpu-mode-swap.sh prod starts only what is missing."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: '(max(dgx_service_up{service="vision"}) == bool 0) * on() group_left(mode) (max by (mode) (dgx_gpu_mode{mode="prod"}) == 1)'
               instant: true
               queryType: instant
           - refId: threshold

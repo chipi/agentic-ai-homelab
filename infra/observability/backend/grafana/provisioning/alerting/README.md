@@ -8,7 +8,7 @@ Rules are grouped by domain. Thresholds are tuned against real baselines observe
 
 | Rule | Fires when (threshold + for) | Datasource | Intent |
 |---|---|---|---|
-| **Scrape target down** `infra-target-down` | `up == 0` for 5m | VictoriaMetrics | Critical scrape target lost. Excludes on-demand GPU services (vllm, vllm-autoresearch, vllm-translate, ollama — they swap with gpu-mode-swap). |
+| **Scrape target down** `infra-target-down` | `up == 0` for 5m | VictoriaMetrics | Critical scrape target lost. Excludes on-demand GPU services (vllm, vllm-autoresearch, vllm-translate, llama-vision, ollama — they swap with gpu-mode-swap). |
 | **Host disk low** `infra-disk-low` | Free space < 10% for 10m | VictoriaMetrics | Warning: filesystem usage elevated. Current baselines 33–58% free; 10% is pure headroom. |
 | **Host disk critical** `infra-disk-crit` | Free space < 5% for 5m | VictoriaMetrics | Critical: imminent fill risk. Emailed and pushed to Slack #ops-critical. |
 | **FastAPI 5xx errors elevated** `app-http-5xx` | Rate > 0.01 req/s for 5m | VictoriaMetrics | Application error spike. Covers api, pyannote, moss (all instrumented). Baseline is 0/h; 0.01 req/s ≈ 3+ errors in 5m. |
@@ -54,7 +54,8 @@ the last two are also muted),
 because none gets worse by the minute; 8 rules muted (the list in `policies.yaml`; a 9th, OpenRouter month-to-date spend, the same day); the DGX model
 rules stopped firing in robotics mode; the CI runner rule's nightly window covers every runner. The DGX
 follows prod's logic: dark, memory and OOM were already critical, and prod's DGX models (vLLM :8003
-and :8005) not served are critical too, as the site not answering is, outside robotics mode.
+and :8005) not served are critical too, as the site not answering is, outside robotics mode. The prod-only image reader
+(llama-vision :8006, rule `dgx-vision-down`) is a warning, firing only while the GPU mode is prod: vision falls back to the cloud model.
 
 **Noisy rules are reviewed weekly.** A rule that fired 5+ times in 7 days, or cleared by itself
 within 30 min 3+ times, is listed in Monday's briefing and on the hub's Levels tab ("Alert noise",

@@ -11,9 +11,18 @@ infra/vllm/
 ├── coder-next/  operator's daily-driver deploy: Qwen3-Coder-Next-FP8
 │                serving on port 9000. Includes the .26.05-py3
 │                image-bump sibling per the documented dance.
-└── openwebui/   alt path: Qwen 2.5-7B served via vLLM behind Open WebUI
-                 on port 3000. Mutex with coder-next at runtime (same GPU).
+├── openwebui/   alt path: Qwen 2.5-7B served via vLLM behind Open WebUI
+│                on port 3000. Mutex with coder-next at runtime (same GPU).
+└── vision/      the chat route's image reader (2026-12-07): gemma4:12b on
+                 llama.cpp's llama-server (NOT vLLM) on port 8006, ~10 GiB.
+                 Runs beside prod-vllm in GPU mode `prod` only.
 ```
+
+`vision/` is a deliberate exception to "vLLM only": llama.cpp has the smaller
+footprint and reads the gemma4:12b GGUF already on the DGX (Ollama's store, by
+digest), where a vLLM image reader would need its own weights and a bigger
+reservation. It is started and stopped by `gpu-mode-swap.sh` (prod only), not by
+hand; its `VISION_API_KEY` lives in its untracked `.env`.
 
 ## When to use which
 

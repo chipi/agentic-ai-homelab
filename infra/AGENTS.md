@@ -56,5 +56,6 @@ local endpoint (`http://<dgx>:9000/v1`, `:8003/v1`):
   RFC-0014), on the mini, internal networks only
 - `mini-metrics/`, `dgx-scrape/`, `homelab-home/` — mini launchd collectors +
   the tailnet start page
-- `vllm/` — local vLLM compose stacks (coder-next, judges) on the DGX; prod-vllm,
+- `vllm/` — local vLLM compose stacks (coder-next, judges) on the DGX, plus `vision/`
+  (llama.cpp, not vLLM: the image reader, prod mode only); prod-vllm,
   translate and autoresearch live in chipi/infra `infra/ai/vllm/`

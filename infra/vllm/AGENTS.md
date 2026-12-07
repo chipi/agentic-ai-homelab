@@ -9,6 +9,13 @@ Loaded when working under `infra/vllm/`. Layers on top of
 and a `template/` to copy for new stacks. The rules here are the conventions
 shared across those stacks.
 
+`vision/` is the one stack that is not vLLM: llama.cpp's llama-server serving
+gemma4:12b (the chat route's image reader, :8006, `VISION_API_KEY`, 2026-12-07).
+A deliberate exception: a ~10 GiB fixed footprint and the GGUF already on the DGX.
+It runs only in GPU mode `prod`, beside prod-vllm and translate, and
+`gpu-mode-swap.sh` drops the page cache before starting it (an out-of-memory once
+froze the box, #63); never start it by hand in another mode.
+
 ## Port and key conventions
 
 - **The serving vLLM listens on `9000`** (`coder-next` and `openwebui` target

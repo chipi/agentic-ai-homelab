@@ -436,6 +436,7 @@ dsvc "ollama"         "11434" "LLM inference" "$DASH_DGX"
 dsvc "speaches"       "8000"  "transcription" "$DASH_DGX"
 dsvc "diarization"    "8001"  "speaker split" "$DASH_DGX"
 dsvc "moss"           "8004"  "transcription" "$DASH_DGX"
+dsvc "llama-vision"   "8006"  "image reader"  "$DASH_DGX"
 dsvc "cadvisor"       "8080"  "containers"    "$DASH_CAD"
 dsvc "dcgm"           "9400"  "GPU exporter"  "$DASH_GPU"
 cat <<MID2
@@ -927,6 +928,7 @@ const SVCS={
  dgx:[
   ['GPU','Main LLM',[],[],'MAIN'],
   ['GPU','Translate',['vllm-translate'],[],'translate',['prod','ollama']],
+  ['GPU','Image reader',['llama-vision'],[],'vision',['prod']],
   ['Speech','Speaches',['faster-whisper'],[],'whisper',['!robotics']],
   ['Speech','Diarization',['pyannote'],[],'diarization',['!robotics']],
   ['Speech','MOSS',['moss'],[],'moss',['!robotics']],

@@ -207,6 +207,19 @@ prometheus.scrape "vllm_translate" {
   scrape_interval = "15s"
 }
 
+// ---------- LLM SERVING: llama-vision (llama.cpp) on port 8006 ----------
+// The chat route's image reader, gemma4:12b (infra/vllm/vision), started with --metrics. Runs in prod
+// mode only; gpu-mode-swap stops it in the other modes, so up=0 there is expected.
+// UNVERIFIED: whether llama-server's /metrics requires the stack's --api-key. If it does (401 in
+// the target's health), add authorization { type = "Bearer", credentials = sys.env("VISION_API_KEY") }
+// here and VISION_API_KEY to the DGX Alloy .env.
+prometheus.scrape "llama_vision" {
+  targets         = [{ __address__ = "localhost:8006", instance = coalesce(sys.env("HOMELAB_INSTANCE"), "homelab-1") }]
+  forward_to      = [prometheus.remote_write.sink.receiver]
+  job_name        = "llama-vision"
+  scrape_interval = "15s"
+}
+
 // ---------- Optional: project FastAPI servers with prometheus_client wired in ----------
 // Uncomment + adjust ports/services after wiring prometheus_client into your app.
 // prometheus.scrape "fastapi" {

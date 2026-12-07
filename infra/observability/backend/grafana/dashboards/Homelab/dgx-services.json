@@ -336,6 +336,79 @@
       ]
     },
     {
+      "id": 9,
+      "type": "timeseries",
+      "title": "llama-vision (gemma4:12b image reader, :8006)",
+      "description": "llama.cpp's llama-server behind LiteLLM's vision alias; runs in prod GPU mode only, so no data in the other modes is expected. Shows requests being processed or deferred (one slot: a second concurrent image waits) and prompt / generated tokens per second. UNVERIFIED: the llamacpp:* metric names are from llama.cpp's server docs and have not been checked against a live /metrics; if the panel is empty while the service is up, check the names there.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 44
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "fillOpacity": 20,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "llamacpp:requests_processing{job=\"llama-vision\"}",
+          "legendFormat": "processing"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "llamacpp:requests_deferred{job=\"llama-vision\"}",
+          "legendFormat": "deferred"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "rate(llamacpp:prompt_tokens_total{job=\"llama-vision\"}[5m])",
+          "legendFormat": "prompt tok/s"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "rate(llamacpp:tokens_predicted_total{job=\"llama-vision\"}[5m])",
+          "legendFormat": "generated tok/s"
+        }
+      ]
+    },
+    {
       "id": 7,
       "type": "stat",
       "title": "Support DBs (up)",
@@ -540,7 +613,7 @@
       },
       "targets": [
         {
-          "expr": "container_memory_working_set_bytes{instance=\"dgx-llm-1\",name=~\"pyannote|faster-whisper|moss|vllm-prod-vllm|vllm-translate\"}",
+          "expr": "container_memory_working_set_bytes{instance=\"dgx-llm-1\",name=~\"pyannote|faster-whisper|moss|vllm-prod-vllm|vllm-translate|llama-vision\"}",
           "refId": "A",
           "legendFormat": "{{name}}"
         }

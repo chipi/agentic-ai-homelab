@@ -4,6 +4,7 @@ The X3 (`omarchy`, 100.92.54.65) is the operator's workstation and the third dep
 next to the mini and the DGX (RFC-0008). It runs the local assistant model; the eval harness uses
 the same box for its own runs.
 
+- **2026-12-07: the `ollama` and `llama-vision` units are stopped and disabled.** the X3's GPU failed (amdgpu SMU init fails at boot; it boots with `nomodeset` and has no GPU), so `ollama` and `llama-vision` were stopped and disabled. To restore them once the GPU works: `systemctl --user link <the unit file in infra/x3/>` and `systemctl --user enable --now <unit>`. The image reader moved to the DGX (llama-vision, `infra/vllm/vision`, :8006, GPU mode prod only; LiteLLM's `vision` falls back to `vision-cloud` in other modes), and Chat's `assistant` now goes to the DGX prod-vllm, then `assistant-cloud`.
 - **Deploy from `~/deploy/agentic-ai-homelab`, a checkout on `main`, never from `/work/...`.**
   `/work/agentic-ai-homelab` is the dev tree (branches, uncommitted edits). Every unit here and the
   X3 collector are linked from the deploy checkout: `git -C ~/deploy/agentic-ai-homelab pull
