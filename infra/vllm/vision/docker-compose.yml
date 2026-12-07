@@ -1,0 +1,63 @@
+# The chat route's image reader on the DGX: llama.cpp's llama-server with gemma4:12b, behind LiteLLM's
+# `vision` alias. It replaces the X3's llama-vision unit (infra/x3/llama-vision.service), stopped 2026-12-07
+# when the X3's GPU failed; same model files, same flags, plus --no-mmap.
+#
+# Memory (GB10 unified memory, ~121 GiB shared by CPU and GPU): about 10 GiB, sized to run beside prod
+# mode's prod-vllm, translate and the speech services (~14 GiB MemAvailable there on 2026-12-07, plus ~19 GiB
+# of page cache). An out-of-memory on this box froze it until a power-button press (#63), so the footprint is
+# fixed: one slot, an 8k context, and --no-mmap so the weights are not also held in the page cache. Drop the
+# page cache before the first start.
+#
+# The files are Ollama's gemma4:12b, by digest, read-only from the Ollama store: `ollama rm gemma4:12b`
+# breaks this stack.
+services:
+  llama-vision:
+    # llama.cpp's own CUDA 13 server build (CUDA 13 for the GB10's Blackwell GPU), arm64, pinned by digest.
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda13@sha256:06586ffebe9d294228ff70175215524d82d0452c45bd48678ed02319bf28da28
+    container_name: llama-vision
+    runtime: nvidia
+    restart: unless-stopped
+    ports:
+      - "${VISION_PORT:-8006}:8006"
+    volumes:
+      - /usr/share/ollama/.ollama/models/blobs:/models:ro
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    command:
+      - -m
+      - /models/sha256-bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391
+      - --mmproj
+      - /models/sha256-0cb0cd0a5c499d92942caa22fe5abb98f6e8874868d590e2b094ece4ac8e6d28
+      - --alias
+      - gemma4:12b
+      - -c
+      - "8192"
+      # an image needs all its tokens in one non-causal batch; at the default 512 llama.cpp caps an image at 512
+      - -b
+      - "2048"
+      - -ub
+      - "2048"
+      - -np
+      - "1"
+      - -ngl
+      - "999"
+      - --no-mmap
+      - --jinja
+      - --metrics
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8006"
+      - --api-key
+      - ${VISION_API_KEY:?set VISION_API_KEY in this stack's .env}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8006/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
