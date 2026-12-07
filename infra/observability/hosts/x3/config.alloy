@@ -1,11 +1,9 @@
 // Research collector for the X3 workstation (Linux, AMD Strix Halo): what a local model run
 // needs next to its results — host CPU/memory/pressure, the AMD GPU's busy % and memory (drm
-// collector), and the Ollama log — pushed to the mini over the tailnet. Same series names as the
+// collector) — pushed to the mini over the tailnet. Same series names as the
 // DGX's collector, so one board can put the three research hosts side by side (instance label).
 //
-// Runs as a systemd USER service (no root): see alloy-research.service and README.md. Ollama on
-// this box is started by eval-harness through the long-job skill, so its log is that job's file,
-// not a journal.
+// Runs as a systemd USER service (no root): see alloy-research.service and README.md.
 
 prometheus.exporter.unix "host" {
   enable_collectors  = ["drm", "pressure"]
@@ -34,22 +32,8 @@ prometheus.remote_write "sink" {
   external_labels = { cluster = "workstation" }
 }
 
-// The X3's one Ollama (infra/x3/ollama.service, port 11435; service="assistant" before 2026-11-19,
-// and the eval harness's long-job Ollama, service="ollama" from long-job/*ollama*.log, is gone).
-local.file_match "ollama" {
-  path_targets = [{
-    "__path__" = "/home/marko/.local/state/ollama/ollama.log",
-    "job"      = "ollama",
-    "service"  = "ollama",
-  }]
-}
-
-loki.source.file "ollama" {
-  targets       = local.file_match.ollama.targets
-  // Start at the end: a backfill would arrive stamped "now".
-  tail_from_end = true
-  forward_to    = [loki.write.sink.receiver]
-}
+// The Ollama log source (infra/x3/ollama.service, ~/.local/state/ollama/ollama.log) retired 2026-12-07: the
+// X3's GPU failed and Ollama is stopped, so the file no longer grows. Restore it from git history with the unit.
 
 // The CI runners' sync log (RFC-0011): one line per runner and action (restarted, FAIL, freed, offline),
 // written by gh-runner, world-readable.

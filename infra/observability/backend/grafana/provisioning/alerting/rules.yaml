@@ -28,6 +28,8 @@ deleteRules:
     uid: bugfix-mass-stuck               # the bugfix-metrics job that fed it retired 2026-11-16
   - orgId: 1
     uid: x3-assistant-down               # renamed x3-ollama-down (the X3's unit is plain ollama), 2026-11-19
+  - orgId: 1
+    uid: x3-ollama-down                  # retired 2026-12-07 (the X3's GPU failed; the X3 runs no models)
 
 # A NOTE ON execErrState — read before setting it to OK again.
 #
@@ -1831,32 +1833,7 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: gt, params: [3600] } }]
 
-      # --- The X3's Ollama (RFC-0008; x3-assistant-down before 2026-11-19) ------------
-      # The mini's probe of 100.92.54.65:11435/api/ps (green = LiteLLM's assistant model is loaded). Warning, not
-      # critical: LiteLLM's assistant alias fails over to OpenRouter, so nothing stops; the cost
-      # moves to the failover. Expected while the operator stops it for a big eval-harness run.
-      - uid: x3-ollama-down
-        title: "X3 Ollama: the assistant model not loaded"
-        condition: threshold
-        for: 15m
-        noDataState: OK
-        labels: { severity: warning, kind: infra }
-        annotations:
-          summary: "The X3's Ollama (omarchy:11435) has not had LiteLLM's assistant model loaded for 15 minutes; chats and the briefing run on the OpenRouter failover. On the X3: systemctl --user status ollama. docs/recipes/x3-deploy.md."
-        data:
-          - refId: q
-            relativeTimeRange: { from: 300, to: 0 }
-            datasourceUid: victoriametrics
-            model:
-              expr: 'max(max_over_time(probe_success{job="x3-ollama-probe"}[5m]))'
-              instant: true
-              queryType: instant
-          - refId: threshold
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: q
-              conditions: [{ evaluator: { type: lt, params: [1] } }]
+      # x3-ollama-down retired 2026-12-07: the X3's GPU failed, Chat's assistant is on the DGX then assistant-cloud; restore it from git history with the ollama unit.
 
       # --- The X3 as a host (2026-11-04, alongside the DGX's and the mini's) --------------
       # Warning, not critical: the X3 runs the assistant, whose LiteLLM alias fails over to
@@ -1870,7 +1847,7 @@ groups:
         noDataState: Alerting
         labels: { severity: warning, kind: infra, host: x3, service: host-metrics, environment: operations }
         annotations:
-          summary: "No node samples from the X3 (omarchy) for 10m: its Alloy (alloy-research) is not pushing, or the box is off or off the tailnet. The assistant runs on the OpenRouter failover meanwhile. On the X3: systemctl --user status alloy-research; tailscale status."
+          summary: "No node samples from the X3 (omarchy) for 10m: its Alloy (alloy-research) is not pushing, or the box is off or off the tailnet. On the X3: systemctl --user status alloy-research; tailscale status."
         data:
           - refId: q
             relativeTimeRange: { from: 600, to: 0 }
@@ -1934,6 +1911,7 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: gt, params: [0] } }]
+      # Dormant while the X3 has no GPU (2026-12-07): no node_drm series, and noDataState is OK.
       - uid: x3-gpu-memory-full
         title: "X3 GPU memory nearly full (>95% of GTT for 15m)"
         condition: threshold

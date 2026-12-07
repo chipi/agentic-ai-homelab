@@ -460,7 +460,7 @@ cat <<MID2
   <details class=sect><summary class=sectitle id=engsum_x3>Docker disk</summary>
   <table class=ctbl><tbody id=eng_x3></tbody></table>
   </details>
-  <p class=sec>The operator's workstation; also runs Ollama (the ollama unit, :11435), which serves LiteLLM's assistant (RFC-0008). Containers and unit health come from <code>infra/x3/x3-host.sh</code> (a user timer, every minute); no cAdvisor here, so the cards show state and uptime, not memory or CPU.</p>
+  <p class=sec>The operator's workstation; runs no models since 2026-12-07 (its GPU failed; Chat's assistant and the image reader moved to the DGX). Containers and unit health come from <code>infra/x3/x3-host.sh</code> (a user timer, every minute); no cAdvisor here, so the cards show state and uptime, not memory or CPU.</p>
 </div>
 <div class="col sub" data-sub=prod>
   <h2><span class="dot stale" id=st_prod></span><a href="$DASH_PROD">Production &middot; prod-podcast &rarr;</a></h2>
@@ -932,7 +932,6 @@ const SVCS={
   ['Speech','MOSS',['moss'],[],'moss',['!robotics']],
   ['Collectors','Collectors',['alloy','cadvisor','dcgm-exporter'],[],'cadvisor']],
  x3:[
-  ['Ollama','Ollama (:11435; LiteLLM assistant)',[],[],'ollama'],
   ['Assistant eval UIs','LibreChat',['assistant-eval-librechat','assistant-eval-mongodb','assistant-eval-meilisearch'],[]],
   ['Assistant eval UIs','Open WebUI',['assistant-eval-openwebui'],[]],
   ['Assistant eval UIs','Grafana MCP',['assistant-eval-mcp-grafana'],[]],
