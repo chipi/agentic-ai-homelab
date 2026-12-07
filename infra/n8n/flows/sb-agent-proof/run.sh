@@ -4,24 +4,25 @@
 # (`docker build --target serve` of its checkout, over an index built from its own test fixtures), a stub of docs and tasks MCP, a stub of
 # Slack (Web API and Socket Mode), and the real bridge (sb-bridge/bridge.js, run in n8n's image). The workflow is generated against them (gen_sb_agent.js, with the proof seam), installed by install-sb-agent.sh as on the
 # mini, driven by proof.py. Every credential, token and key is generated per run. Tears its compose project, volumes and temp dir down at
-# the end (KEEP=1 leaves it up). The model is the X3's Ollama (SB_MODEL_URL, SB_MODEL), the one model it keeps loaded.
+# the end (KEEP=1 leaves it up). The model is the DGX's prod vLLM (SB_MODEL_URL, SB_MODEL), what LiteLLM's second-brain alias uses;
+# it was the X3's Ollama until 2026-12-07, when the X3's GPU failed. The DGX vLLM takes the key EMPTY (SB_MODEL_KEY overrides).
 #   [SB_CHECKOUT=/work/second-brain/main] bash run.sh
 set -u
 D="docker --context ${DEV_CONTEXT:-dev}"
 HERE="$(cd "$(dirname "$0")" && pwd)"; FLOWS="$(dirname "$HERE")"
 SB_CHECKOUT="${SB_CHECKOUT:-/work/second-brain/main}"
-export SB_MODEL_URL="${SB_MODEL_URL:-http://100.92.54.65:11435/v1}" SB_MODEL="${SB_MODEL:-qwen3:30b-a3b-instruct-2507-q4_K_M}"
+export SB_MODEL_URL="${SB_MODEL_URL:-http://100.69.49.126:8003/v1}" SB_MODEL="${SB_MODEL:-NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4}"
 [ -x "$SB_CHECKOUT/bin/sb" ] && [ -f "$SB_CHECKOUT/Dockerfile" ] || { echo "STOP: no second-brain checkout at $SB_CHECKOUT"; exit 1; }
 $D info >/dev/null 2>&1 || { echo "STOP: no dev engine ($D info failed)"; exit 1; }
 SOCK="$($D context inspect "${DEV_CONTEXT:-dev}" --format '{{.Endpoints.docker.Host}}')"
 case "$SOCK" in unix://*) ;; *) echo "STOP: the dev context is not a local socket ($SOCK)"; exit 1;; esac
 $D ps -a --format '{{.Names}}' | grep -qxE 'n8n|n8n-db|n8n-proof-slack|n8n-proof-library|n8n-proof-docs|n8n-proof-tasks|n8n-proof-bridge|n8n-proof-bridge2|n8n-proof-bridge3' && { echo "STOP: a container of this proof (n8n, n8n-db, n8n-proof-*) already exists on this engine"; exit 1; }
-curl -fsS -m 10 "${SB_MODEL_URL%/v1}/api/ps" | grep -q "$SB_MODEL" || echo "NOTE: $SB_MODEL is not listed as loaded at $SB_MODEL_URL (the first answer will wait for it to load)"
+case "$SB_MODEL_URL" in *:11434*|*:11435*) curl -fsS -m 10 "${SB_MODEL_URL%/v1}/api/ps" | grep -q "$SB_MODEL" || echo "NOTE: $SB_MODEL is not listed as loaded at $SB_MODEL_URL (the first answer will wait for it to load)";; esac
 W="$(mktemp -d)"; chmod 755 "$W"; export PROOF_HOME="$W/home"; mkdir -p "$PROOF_HOME" "$W/flows" "$W/sb"
 cleanup() { $D rm -f n8n-proof-bridge2 n8n-proof-bridge3 >/dev/null 2>&1; [ "${KEEP:-0}" = 1 ] && { echo "KEEP=1: project n8nsbagentproof left up, $W kept"; return; }; $C --profile bridge down -v --remove-orphans >/dev/null 2>&1; rm -rf "$W"; echo "torn down: project n8nsbagentproof and its volumes, $W"; }
 export PROOF_PORT="${PROOF_PORT:-15680}" PROOF_BROKER_PORT=15690 DB_PORT="${DB_PORT:-15432}" SLACK_STUB_PORT="${SLACK_STUB_PORT:-18081}" SLACK_WS_PORT="${SLACK_WS_PORT:-18084}" BRIDGE_PORT="${BRIDGE_PORT:-18085}" LIB_PORT="${LIB_PORT:-18790}" DOCS_PORT="${DOCS_PORT:-18082}" TASKS_PORT="${TASKS_PORT:-18083}"
 export PROOF_DB_PASSWORD="$(openssl rand -hex 16)" PROOF_ENCRYPTION_KEY="$(openssl rand -hex 24)" PROOF_SLACK_TOKEN="$(openssl rand -hex 24)" PROOF_APP_TOKEN="xapp-proof-$(openssl rand -hex 16)" PROOF_BRIDGE_SECRET="$(openssl rand -hex 32)"
-export PROOF_DOCS_TOKEN="$(openssl rand -hex 24)" PROOF_TASKS_TOKEN="$(openssl rand -hex 24)" PROOF_LIB_TOKEN="$(openssl rand -hex 24)" PROOF_MODEL_KEY="$(openssl rand -hex 24)"
+export PROOF_DOCS_TOKEN="$(openssl rand -hex 24)" PROOF_TASKS_TOKEN="$(openssl rand -hex 24)" PROOF_LIB_TOKEN="$(openssl rand -hex 24)" PROOF_MODEL_KEY="${SB_MODEL_KEY:-EMPTY}"
 C="$D compose -p n8nsbagentproof -f $HERE/docker-compose.yml"
 trap cleanup EXIT
 # second-brain's real server image, and an index built from its own fixtures (seed, then build), as its README does
