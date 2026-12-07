@@ -464,6 +464,27 @@ model_list:
       num_retries: 0
       input_cost_per_token: 0
       output_cost_per_token: 0
+  # The same baseline on the DGX (operator 2026-12-07): A is prod-vllm as it serves the chat route's
+  # fallback (NVFP4 on vLLM, `prod` mode); B is the X3's own Q4_K_M file on the DGX's Ollama
+  # (`research-ollama` mode), the hardware comparison.
+  - model_name: chatbake-qwen3-30b-dgx-vllm
+    litellm_params:
+      model: hosted_vllm/NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4
+      api_base: http://100.69.49.126:8003/v1
+      api_key: EMPTY
+      timeout: 600
+      num_retries: 0
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: chatbake-qwen3-30b-dgx-ollama
+    litellm_params:
+      model: openai/qwen3:30b-a3b-instruct-2507-q4_K_M
+      api_base: http://100.69.49.126:11434/v1
+      api_key: ollama
+      timeout: 600
+      num_retries: 0
+      input_cost_per_token: 0
+      output_cost_per_token: 0
   - model_name: chatbake-grader-claude
     litellm_params:
       model: openrouter/anthropic/claude-sonnet-5.5
