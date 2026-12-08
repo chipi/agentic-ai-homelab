@@ -258,6 +258,13 @@ gateway (`proj-podcast-dev`, the DGX model).
       - the fallback when the DGX is down: an X3 model loaded on demand (not resident), then the cloud;
       - the image reader moving too.
       The bake-off's finalist gets a DGX vLLM arm, so the decision is measured on the runtime it would run on.
+- [ ] **A vision model bake-off, after the chat bake-off** (operator, 2026-12-08), as its own research: which
+      model and settings read images best for the chat route's `vision` alias, within ~10 GiB beside prod mode
+      on the DGX. Today it is gemma4:12b on llama.cpp (`infra/vllm/vision/`), moved off the X3 on 2026-12-08.
+      Starting points:
+      - the setup research of 2026-12-08: image token budget, thinking off, sampling;
+      - a labelled photo set: the first 20 questions are the operator's own photos, kept out of the repo;
+      - candidates at that size, such as the Qwen-VL and MiniCPM-V families.
 - [x] ~~**Langfuse setup is not in a repo script**~~ — *done 2026-11-04: the three calls are `infra/langfuse/judge/`,
       explained in its README ("The briefing judge"); two are internal tRPC, fragile across upgrades.*
 - [x] ~~**No log rotation** for `~/.local/state/ollama-assistant/ollama.log` on the X3.~~ — *done 2026-11-04 (eb4e57b):
