@@ -523,7 +523,10 @@ model_list:
       model: anthropic/deepseek-v4-pro
       api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
       api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
-      timeout: 120
+      # Long judge prompts reason for minutes: 120 s timed out a 74-insight value-gate call, and the router's 6
+      # retries stretched that one call to ~13 min (eval, 2026-12-08). The judge scripts retry themselves.
+      timeout: 900
+      num_retries: 0
     model_info:
       mode: chat
       input_cost_per_token: 0
