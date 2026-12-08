@@ -305,6 +305,35 @@ the run; SimpleQA v2, 100 items × 3. Restored to NVFP4 and translate by 12:16Z 
 - prod-vllm also serves the product pipeline (summaries, GI/KG); infra and prod have the result, and whether the
   pipeline changes checkpoint is theirs.
 
+### A 4-bit drop-in: AWQ (2026-12-08)
+
+On the operator's choice ("test AWQ first"), prod-vllm served `cyankiwi/Qwen3-30B-A3B-Instruct-2507-AWQ-4bit`
+(revision `8d3f99e`, compressed-tensors W4A16, the most used 4-bit build of the model) from 12:29 to 12:48Z,
+translate and vision up. Boot log: Marlin kernel, `kv_cache_dtype=auto` (16-bit), 16.93 GiB (NVFP4: 16.91),
+weights in 20 s, a 65,536-token pool. Arm `qwen3_30b_dgx_vllm_awq`, committed before the run; SimpleQA v2,
+100 × 3. Restored to NVFP4 at 12:50Z (`/health` 200; one ssh timeout delayed the restore by a minute).
+
+| SimpleQA v2, 3 repeats | Correct | Invented | Not attempted | tok/s |
+|---|---|---|---|---|
+| X3, Ollama Q4_K_M | 0.087 | 0.537 | 0.377 | |
+| DGX, community NVFP4 | 0.023 | 0.370 | 0.607 | 68–71 |
+| DGX, Qwen FP8 | 0.087 | 0.597 | 0.317 | 56 |
+| DGX, AWQ 4-bit | 0.090 | 0.653 | 0.257 | 77 |
+
+| Paired per item | Correct | Invented | Not attempted |
+|---|---|---|---|
+| AWQ − NVFP4 | +0.067 (10 up / 1 down, p 0.012) | +0.283 (41 / 8, p 2·10⁻⁶) | −0.350 (1 / 44, p 2.6·10⁻¹²) |
+| AWQ − Qwen FP8 | +0.003 (3 / 4, p 1) | +0.057 (16 / 5, p 0.027) | −0.060 (2 / 12, p 0.013) |
+| AWQ − X3 | +0.003 (4 / 4, p 1) | +0.117 (20 / 3, p 0.0005) | −0.120 (1 / 19, p 4·10⁻⁵) |
+
+- AWQ recovers what NVFP4 lost at NVFP4's size: as correct as Qwen's FP8 and the X3, and the fastest.
+- It guesses more than both: on the items the X3 declined, AWQ answers, mostly wrongly. With `invented` the
+  goal's guard (lower is better), that is a cost the P2 prompt was tuned against; P2 may need re-tuning on it.
+- Its 16-bit KV halves the pool in the same 6 GiB (65,536 tokens: one full-length request at a time), which
+  matters for the pipeline's concurrency, not for chat.
+- Measured on short facts only. A switch of prod-vllm is infra's and prod's; for the chat bake-off, AWQ is a
+  candidate arm, and the baseline waits for that decision.
+
 ### The baseline now
 
 The DGX prod-vllm arm after the KV and checkpoint ladder, locked as v5. X3 v4 is retired as historical, not
