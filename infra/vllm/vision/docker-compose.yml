@@ -1,12 +1,12 @@
 # The chat route's image reader on the DGX: llama.cpp's llama-server with gemma4:12b, behind LiteLLM's
 # `vision` alias. It replaces the X3's llama-vision unit (infra/x3/llama-vision.service), stopped 2026-12-07
-# when the X3's GPU failed; same model files, same flags, plus --no-mmap.
+# when the X3's GPU failed; same model files, same flags, plus `--load-mode none` (no mmap).
 #
 # Memory (GB10 unified memory, ~121 GiB shared by CPU and GPU): about 10 GiB, sized to run beside prod
 # mode's prod-vllm, translate and the speech services (~14 GiB MemAvailable there on 2026-12-07, plus ~19 GiB
 # of page cache). An out-of-memory on this box froze it until a power-button press (#63), so the footprint is
-# fixed: one slot, an 8k context, and --no-mmap so the weights are not also held in the page cache. Drop the
-# page cache before the first start.
+# fixed: one slot, an 8k context, and `--load-mode none` (no mmap, so the weights are not also held in the
+# page cache; this build has no --no-mmap, 2026-12-08). Drop the page cache before the first start.
 #
 # The files are Ollama's gemma4:12b, by digest, read-only from the Ollama store: `ollama rm gemma4:12b`
 # breaks this stack.
@@ -41,7 +41,8 @@ services:
       - "1"
       - -ngl
       - "999"
-      - --no-mmap
+      - --load-mode
+      - none
       - --jinja
       - --metrics
       - --host
