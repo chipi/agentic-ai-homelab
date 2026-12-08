@@ -265,6 +265,16 @@ gateway (`proj-podcast-dev`, the DGX model).
       - the setup research of 2026-12-08: image token budget, thinking off, sampling;
       - a labelled photo set: the first 20 questions are the operator's own photos, kept out of the repo;
       - candidates at that size, such as the Qwen-VL and MiniCPM-V families.
+- [ ] **Validate the prod-vllm checkpoint candidates on podcast scenarios, with the eval agent** (operator,
+      2026-12-08). The chat bake-off found that prod-vllm's community NVFP4 build of Qwen3-30B-A3B-Instruct-2507
+      drops short facts the model knows. Two builds of the same model recovered them on SimpleQA (RFC-0014,
+      "The checkpoint test" and "A 4-bit drop-in"):
+      - cyankiwi's AWQ 4-bit (`8d3f99e`): NVFP4's size (16.9 GiB), the fastest, but it guesses more;
+      - Qwen's official FP8 (`5a5a776`): 29.1 GiB, too big for prod mode beside translate and vision.
+
+      Before any switch, the eval agent runs them against NVFP4 on the pipeline's own tasks (summaries, GI/KG
+      extraction, speaker detection), on its eval sets. The switch is the operator's and infra's call, with prod.
+      Both checkpoints are already in the DGX's model store.
 - [x] ~~**Langfuse setup is not in a repo script**~~ — *done 2026-11-04: the three calls are `infra/langfuse/judge/`,
       explained in its README ("The briefing judge"); two are internal tRPC, fragile across upgrades.*
 - [x] ~~**No log rotation** for `~/.local/state/ollama-assistant/ollama.log` on the X3.~~ — *done 2026-11-04 (eb4e57b):
