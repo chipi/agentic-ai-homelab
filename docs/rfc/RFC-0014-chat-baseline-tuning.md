@@ -274,6 +274,36 @@ nothing committed to chipi/infra. The boot log showed `kv_cache_dtype: 'bfloat16
 - One 16-bit answer also looped to the 16,384-token cap (simpleqa-3233), so the loops are not the fp8 cache's.
 - What remains: the community NVFP4 weights, or vLLM itself (its kernels, its template path). Run B, or another
   checkpoint on vLLM, separates them; the advisor's second review ranks the next step.
+- The KV arm's hypothesis named `not_attempted` with direction "better" while the adapter then called a higher
+  `not_attempted` better, so the harness read it as predicting a rise. It is left as run; from 2026-12-08
+  `not_attempted` has no direction (operator: correct is the quality, invented the guard, abstaining described).
+
+### The checkpoint test (2026-12-08): the community NVFP4 weights are the cause
+
+The advisor's second review ranked a weights-only change next. On the operator's go, with prod and database
+clear and vllm-translate stopped for the memory, prod-vllm served Qwen's official
+`Qwen/Qwen3-30B-A3B-Instruct-2507-FP8` (revision `5a5a776`) from 11:30 to 12:09Z: a compose override, same flags,
+same served names. Boot log: `quantization=fp8`, `kv_cache_dtype=auto` (16-bit), 29.1 GiB, a 65,536-token
+pool. Arm `qwen3_30b_dgx_vllm_qwenfp8` (deployment `dgx-vllm-qwen-fp8`), committed with its hypothesis before
+the run; SimpleQA v2, 100 items × 3. Restored to NVFP4 and translate by 12:16Z (`/health` 200 on both).
+
+| Paired per item | Correct | Invented | Not attempted |
+|---|---|---|---|
+| Qwen FP8 − NVFP4 | +0.063 (9 up / 2 down, p 0.065) | +0.227 (36 / 7, p 9·10⁻⁶) | −0.290 (1 / 38, p 1.5·10⁻¹⁰) |
+| Qwen FP8 − X3 | 0.000 (4 / 2, p 0.69) | +0.060 (11 / 2, p 0.022) | −0.060 (1 / 12, p 0.003) |
+
+- On the same vLLM, Qwen's own weights answer like the X3's Q4_K_M: the community NVFP4 checkpoint
+  (`NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4`, ~1,150 downloads) is what makes the model abstain on facts it knows.
+  Neither vLLM nor the KV cache is.
+- Qwen FP8 guesses slightly more than the X3 (invented +0.06), and one answer looped to the cap
+  (`truncated` 0.01), so loops are not the NVFP4 checkpoint's alone.
+- MultiChallenge, repeat 1 only on the NVFP4 arm (exploratory: v4 has no deployment record): 0.293 correct,
+  the X3's 0.293–0.307. The checkpoint's effect shows on short facts, not on long conversations.
+- FP8 holds 29.1 GiB against NVFP4's 17, so it does not fit beside translate and vision in prod mode as
+  configured. No official NVFP4 of this model is on Hugging Face (searched 2026-12-08); the other 4-bit builds
+  (AWQ, GPTQ) are community uploads too.
+- prod-vllm also serves the product pipeline (summaries, GI/KG); infra and prod have the result, and whether the
+  pipeline changes checkpoint is theirs.
 
 ### The baseline now
 
