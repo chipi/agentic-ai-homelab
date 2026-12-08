@@ -257,6 +257,24 @@ CoCoNot show no difference.
 - **Run B** (the Q4_K_M file on the DGX's Ollama) changes three things at once and answers "is it the
   hardware", the least likely cause. It is not the next step.
 
+### The 16-bit KV cache test (2026-12-08): the KV cache is not the cause
+
+On the operator's go, prod-vllm ran with `--kv-cache-dtype=bfloat16` from 10:15 to 10:39Z: a compose override,
+nothing committed to chipi/infra. The boot log showed `kv_cache_dtype: 'bfloat16'`, a 65,536-token pool (fp8:
+131,072) and no fp8 or scaling-factor warning. Arm `qwen3_30b_dgx_vllm_kvbf16` (deployment
+`dgx-vllm-nvfp4-kvbf16`), SimpleQA v2, 100 items × 3, then restored to fp8 (the fp8 lines back, `/health` 200 at
+10:41Z).
+
+| Paired per item | Correct | Invented | Not attempted |
+|---|---|---|---|
+| 16-bit − fp8 | −0.010 (1 up / 3 down, p 0.62) | +0.003 (13 / 9, p 0.52) | +0.007 (9 / 11, p 0.82) |
+| 16-bit − X3 | −0.073 (1 / 10, p 0.012) | −0.163 (7 / 30, p 0.0002) | +0.237 (35 / 2, p 10⁻⁸) |
+
+- The uncalibrated fp8 KV cache does not explain the gap to the X3: the 16-bit arm reproduces it.
+- One 16-bit answer also looped to the 16,384-token cap (simpleqa-3233), so the loops are not the fp8 cache's.
+- What remains: the community NVFP4 weights, or vLLM itself (its kernels, its template path). Run B, or another
+  checkpoint on vLLM, separates them; the advisor's second review ranks the next step.
+
 ### The baseline now
 
 The DGX prod-vllm arm after the KV and checkpoint ladder, locked as v5. X3 v4 is retired as historical, not
