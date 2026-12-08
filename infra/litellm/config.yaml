@@ -473,16 +473,26 @@ model_list:
       num_retries: 0
       input_cost_per_token: 0
       output_cost_per_token: 0
+  # Priced here because LiteLLM's own price map does not know these OpenRouter ids and counted them at $0, so no
+  # virtual key's cap saw their spend (found by the eval session, 2026-12-08). OpenRouter list prices, 2026-12-08.
   - model_name: chatbake-grader-claude
     litellm_params:
       model: openrouter/anthropic/claude-sonnet-5.5
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
       timeout: 120
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.000002
+      output_cost_per_token: 0.00001
   - model_name: chatbake-grader-gemini
     litellm_params:
       model: openrouter/google/gemini-4-neon
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
       timeout: 120
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.000003
+      output_cost_per_token: 0.000015
 
   # Cheaper graders, calibrated against Claude's verdicts before any grades a run (RFC-0014; operator 2026-12-04:
   # DeepSeek V4 Flash for sure, and two from the Alibaba plan). All three are on the Alibaba token plan, $0 a call;
