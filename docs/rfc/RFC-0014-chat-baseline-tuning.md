@@ -183,3 +183,104 @@ vendor's sampling.
   the operator's decision, after this RFC.
 - The harness has one primary measure per goal, so WildBench's 1–10 score is carried in the shared `correct`
   measure; noted in chat-bakeoff's `docs/harness-feedback.md`.
+
+## The runtime moved (2026-12-08)
+
+The X3's GPU failed on 2026-12-07, and the chat route now runs on the DGX's prod-vllm. The v4 lock above was
+measured on the X3's Ollama. Some of its conclusions are bound to Ollama and must be measured again on vLLM. The
+advisor reviewed the first DGX baseline runs the same day.
+
+### Conclusions bound to Ollama, to re-measure on vLLM
+
+- **"Sampling is already at Qwen's recommendation"** was read from Ollama's Modelfile. vLLM takes its defaults
+  from the checkpoint's `generation_config.json`. Checked 2026-12-08: the file holds temperature 0.7, top_p 0.8,
+  top_k 20 and no repetition penalty. The boot log shows no overrides. The numbers match, but the source is
+  different, and the DGX arm now sends every sampler parameter explicitly (fault 5e below).
+- **The presence-penalty finding** (step 4) cites llama.cpp's 64-token window. vLLM penalises the whole
+  sequence, so step 4 does not transfer: its result must be re-measured.
+- **P2's invention cut** (SimpleQA invented 0.73 to 0.33) was measured on Ollama. On vLLM the model already
+  abstains about 0.6 of the time, so P2's effect has to be measured again, not assumed.
+- **max_tokens 16,384** let one DGX item loop to the cap (simpleqa-9: 16,384 tokens, 7 minutes). The limit is
+  Qwen's recommendation and stays, but the runs read medians and count `finish_reason: length` as a metric.
+- What is not bound to the runtime: the finding that a system prompt is the large win is a statement about the
+  model and the prompt, but its size on vLLM is not measured either.
+
+### The first DGX runs: SimpleQA (100 items, 3 repeats)
+
+The numbers verify, and the DGX's behaviour is real, not a grading artefact. Grader agreement was 0.99 to 1.0,
+and all 600 answers stopped normally except one.
+
+| Measure | X3 (three runs) | DGX (three runs) |
+|---|---|---|
+| correct | 0.10 / 0.08 / 0.08 | 0.01 / 0.03 / 0.03 |
+| invented | 0.54 / 0.53 / 0.54 | 0.39 / 0.38 / 0.34 |
+| not attempted | 0.36 / 0.39 / 0.38 | 0.60 / 0.59 / 0.63 |
+
+Per-item majority, X3 to DGX:
+
+| X3 to DGX | Items |
+|---|---|
+| invented to not attempted | 21 |
+| correct to not attempted | 3 |
+| correct to invented | 5 |
+| not attempted to invented | 1 |
+| correct to correct | 1 |
+| unchanged | 69 |
+
+- Where the X3 stated a fact, the DGX answers "I don't know." (6 tokens, identical in all 3 repeats).
+  - X3 right 3/3, DGX "I don't know" 3/3: simpleqa-1353, 2523, 2722.
+  - X3 invents 3/3, DGX abstains 3/3: simpleqa-8, 66, 325, 448, 598, 761.
+- When the DGX does attempt, its recall is noisier (simpleqa-970, 3959, 2960). Correct-given-attempted is 0.14
+  on the X3 and 0.06 on the DGX.
+
+Which differences are real (paired, 100 items times 3):
+
+| Measure | DGX minus X3, per-item mean | Items down / up | Sign test |
+|---|---|---|---|
+| not attempted | +0.23 | 3 / 31 | p = 8e-7 |
+| invented | -0.17 | 29 / 8 | p = 0.0008 |
+| correct | -0.063 | 9 / 2 | p = 0.065 |
+
+The abstention shift is certain. The drop in correct answers is borderline (about 7 items). CoCoNot contrast and
+CoCoNot show no difference.
+
+### Causes, and the next experiment
+
+- The pattern (more abstention, noisier numeric recall, one runaway loop) fits weight-quantisation noise from a
+  community NVFP4 MoE checkpoint better than an fp8 KV cache alone. Either can produce it; these runs cannot
+  separate them. Neither is proven.
+- **Zero GPU first.** Read prod-vllm's boot log for the KV dtype and the sampling overrides (done 2026-12-08:
+  fp8_e4m3 with scale 1.0, no overrides). Then diff the two arms' request bodies in Langfuse: LiteLLM's
+  providers differ (`openai/` against `hosted_vllm/`). Not done yet.
+- **Then** a prod-vllm restart with a 16-bit KV cache, SimpleQA only: one variable, no mode swap, reverted
+  after. Infra and prod are asked for this test.
+- **Run B** (the Q4_K_M file on the DGX's Ollama) changes three things at once and answers "is it the
+  hardware", the least likely cause. It is not the next step.
+
+### The baseline now
+
+The DGX prod-vllm arm after the KV and checkpoint ladder, locked as v5. X3 v4 is retired as historical, not
+comparable. [RFC-0013](RFC-0013-chat-model-bakeoff.md) §6 carries the redefinition.
+
+### Faults in how the runs were made
+
+1. The deployment fingerprint is empty on every run. A run with a null fingerprint cannot be promoted.
+2. DGX r3 simpleqa-9 looped to 16,384 tokens: use medians, and count `finish_reason: length` as a metric.
+3. A tokens-per-second p10 of 26 in DGX r2 against 67 elsewhere is concurrent prod load, not recorded per item.
+4. `{DATE}` differed between the runs: harmless here, a confound by design.
+5. The X3 relied on the Modelfile for top_k, while the DGX sends it. Every sampler parameter is sent explicitly
+   to both arms from now on, including repetition_penalty 1.0.
+6. The graders ran on 2026-12-06 and 2026-12-08. Drift is immaterial on SimpleQA (agreement 0.99 or more) but
+   matters on CoCoNot and contrast (0.76 to 0.97): a 40-item sample of the 12-06 answers is re-graded to measure
+   it ($0).
+7. The X3 WildBench is incomplete, and the DGX MultiChallenge and WildBench are not run yet.
+
+Not covered by the advisor: the prod-vllm boot log and the checkpoint's `generation_config.json` and
+quantisation config (read by the homelab session afterwards), the Langfuse request bodies, and the Open WebUI
+image path.
+
+### Discussion
+
+- 2026-12-08 — Reviewed by the advisor (Fable 5.1); the operator accepted the next steps the same day: update the
+  three RFCs, ask infra and prod for a 16-bit KV cache test on prod-vllm, and fix the chat arms (deployment
+  fingerprint, every sampling setting sent explicitly).

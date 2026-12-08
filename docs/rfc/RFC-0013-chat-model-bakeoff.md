@@ -1,6 +1,10 @@
 # RFC-0013 — The chat model bake-off: how we evaluate chat models
 
 **Status:** Proposed (drafted 2026-12-04 for the operator's review).
+**Update 2026-12-08:** the X3's GPU failed on 2026-12-07, and the chat route now runs on the DGX's prod-vllm.
+The baseline is redefined (§6, §7) and server settings are part of every arm (§4); see the dated notes and §9.
+The text that records the 2026-12-04 decisions is kept as it was.
+
 **Relates to:** [the X3 chat model reference](../reference/x3-chat-model.md) (stages 1–2: what runs, the use
 cases, the decisions this RFC builds on), [RFC-0008](RFC-0008-x3-local-assistant.md) (the assistant; its model
 "is not chosen on an eval"), [x3-assistant-evals](../wip/x3-assistant-evals.md) (goals G1–G8 and what the
@@ -147,6 +151,19 @@ recorder runs the searches once through SearXNG and every arm gets the recording
 - **Fingerprint:** context, parallel slots, KV cache type, flash attention and reasoning mode go in the
   system's `deployment.server_settings`, so the run fingerprint differs when they do. Each system has a
   `warmup()`, so loading the model is not the first item's latency.
+- **A null fingerprint cannot be promoted** (2026-12-08). Every chat-bakeoff run so far has
+  `deployment.server`, `weights.digest` and `where.machine` null: only the alias name separates the X3 and DGX
+  arms. A run whose `deployment` is null or lacks a checklist item below is not a baseline.
+- **Server settings checklist** (2026-12-08), filled for every arm and for the baseline:
+  - the runtime and its image digest;
+  - the weights' repository and revision SHA, or the GGUF digest, the quantisation format, and who made it;
+  - the KV cache dtype, and whether its scales are calibrated;
+  - the context and the parallel slots;
+  - the sampling defaults the server injects: vLLM's `generation_config` and its boot log, Ollama's `/api/show`;
+  - the chat template's hash;
+  - the reasoning flags and the prompt-cache settings.
+- **A check that needs no GPU** (2026-12-08): tokenise one item on each backend (`/tokenize`) and diff the
+  results; a different template or tokeniser shows before any run.
 - **Load during a run:** concurrent requests on the same GPU are recorded per item in `Result.extra`, so an
   item that met live chat is visible.
 
@@ -181,8 +198,17 @@ the run's fingerprint shows exactly what differs.
   provider is pinned in the alias, or a repeat served by another provider splits the arm.
 - **Hosted references:** the ceiling, three, one per family (proposed: qwen4-max on the Alibaba plan, a
   Gemini, a DeepSeek). They run once; they are not candidates.
-- **Runtimes:** only the finalists run on both Ollama and llama.cpp. The llama.cpp system names the Ollama one
-  as its `parent:` with a `hypothesis:`, so `pair-test --a` tests the change against its parent.
+- **Runtimes:** the incumbent runs on both runtimes before any candidate (changed 2026-12-08; 2026-12-04's text
+  was "only the finalists"). A runtime is a setting that can move the baseline as much as a model can. The
+  llama.cpp system names the Ollama one as its `parent:` with a `hypothesis:`, so `pair-test --a` tests the
+  change against its parent.
+- **Arms on the DGX's incumbent** (added 2026-12-08, after the first DGX run differed from the X3's; see
+  [RFC-0014](RFC-0014-chat-baseline-tuning.md)). Each changes one thing from what serves the route today:
+  - vLLM with a 16-bit KV cache. The compose has no `--kv-cache-dtype`: the fp8 comes from the checkpoint's
+    quantisation config, so "auto" may change nothing. The boot log's KV-dtype line is the evidence;
+  - the Q4_K_M file on the DGX's Ollama (run B), which separates the hardware from the runtime and the
+    checkpoint. It changes three things at once, so it does not by itself say which one moved a result;
+  - an official checkpoint of the same model, if memory allows.
 - **Reasoning mode:** Qwen4, Gemma 4 and gpt-oss have one; today's 2507 instruct model does not. Each arm
   states it (off, or low) in its settings.
 - **Pilot:** 5 items per goal, 1 repeat, `--use selection`, to trim the models already on the X3 before full
@@ -192,6 +218,9 @@ All arms are called through LiteLLM on their own `chatbake-*` aliases, so every 
 
 - the local aliases point at exactly one backend each, never the live chat route;
 - the hosted aliases carry a capped key (proposed: $30 for the whole bake-off).
+
+*Note 2026-12-08: the X3's GPU failed on 2026-12-07, so the X3 runs nothing now. What follows records the
+2026-12-04 plan; candidates now run on the DGX in prod mode, one at a time.*
 
 The X3 runs one candidate at a time beside the live chat route (operator, 2026-12-04):
 
@@ -207,13 +236,21 @@ The X3 runs one candidate at a time beside the live chat route (operator, 2026-1
 
 ### 6. The decision rule: per goal, then across goals
 
+**Note 2026-12-08: the baseline is redefined.** The X3 arm cannot be re-run, and it behaves differently from
+what serves the route now. The baseline is **what serves the chat route today (the DGX's prod-vllm), locked
+after a server-settings ladder** (RFC-0014's method, applied to the KV dtype, the checkpoint and the runtime).
+The X3 numbers (v4) stay as a historical reference and are not comparable: wherever this section says "the
+baseline" it means the DGX one, and the guard numbers below are the X3's.
+
 **Within each goal** (one file per use case, written before any run):
 
 - **Quality:** no worse than what runs now: `quality: {reference: baseline, margin: <set from the baseline>}`
   on the goal's own measure, with `min_items`. "Cannot be separated from the best" is not the rule: on 20
   items every arm would be inseparable (the detectable gap is about 0.4), and the smallest model would win by
   construction.
-- **Guards** (`success_criteria.axes`, the same in every goal; an arm outside them is out):
+- **Guards** (`success_criteria.axes`, the same in every goal; an arm outside them is out). *The numbers
+  below were the X3's and are to be re-derived from the DGX's prod-mode budget (2026-12-08); no new number is
+  set here.*
   - memory held ≤ 38 GB: today's setup (about 35 GB) plus a little. The band's 32 GB is a target, not a wall
     (operator, 2026-12-04: "we are fluid");
   - time to first token ≤ 3 s median on a 4k-token prompt, quiet window (a project axis; the built-in
@@ -253,8 +290,9 @@ baseline, on eval-harness; then, once the baseline is trusted, how the candidate
    - the recorder;
    - the seven goals on public datasets, in the order of the project's design (conversation first);
    - the judges, validated against public human labels.
-2. **Baseline** (`round-open --baseline`): today's Qwen3-30B on Ollama with gemma4:12b as the image reader,
-   in the configuration [RFC-0014](RFC-0014-chat-baseline-tuning.md) locks (system prompt, output length,
+2. **Baseline** (`round-open --baseline`): *as written 2026-12-04:* today's Qwen3-30B on Ollama with gemma4:12b
+   as the image reader (*2026-12-08: the baseline is now the DGX's prod-vllm after a server-settings ladder; see
+   §6 and §9*), in the configuration [RFC-0014](RFC-0014-chat-baseline-tuning.md) locks (system prompt, output length,
    repetition penalty), 3 times; the hosted references once. It is trusted, and stage 3 starts, when:
    1. the dataset and recordings are frozen and committed (`items_sha256`), and every item is passed by at
       least one hosted reference (an item nobody passes is a bad item or a bad recording);
@@ -262,15 +300,15 @@ baseline, on eval-harness; then, once the baseline is trusted, how the candidate
       grow first), and `rank-stability` has been read;
    3. the judges' `judge-validate` runs are committed, and `judge-score` runs without `--unvalidated`;
    4. speed is recorded in the quiet window and under load, and memory by the one instrument, with the
-      page-cache line;
+      page-cache line (2026-12-08: the instrument and the quiet window are re-derived for the DGX);
    5. the goal file is committed with the operator's numbers, `evh validate` is clean, and the baseline is
-      promoted (`limit: baseline` needs it);
+      promoted (`limit: baseline` needs it). A run with a null deployment fingerprint is not promoted (§4);
    6. three items run through Open WebUI match the adapter's answers (in November the UI moved a score from
       39/39 to 32/39).
 3. **Candidates:** how they run is settled after the baseline (operator). The pilot trims the list, then full
    runs, 3 times each.
 4. **Finalists:**
-   - the top arms on both runtimes;
+   - the top arms, on the runtime that serves them (the incumbent already ran on both: §5);
    - the team against the single multimodal model;
    - the finalist's hosted copy;
    - goals grown where the decision is close.
@@ -299,11 +337,26 @@ detection between captures. "The commands are what a schedule would call." So th
 here, and the comparison between captures is this project's code. Each gap is a candidate for the harness's
 own roadmap, reported as eval-harness feedback rather than built around it.
 
+### 9. Rules learned on 2026-12-08
+
+From the first DGX baseline runs and the advisor's review of them (applies to
+[RFC-0015](RFC-0015-vision-model-bakeoff.md) too):
+
+1. Server settings are part of the arm. A run with a null deployment fingerprint cannot be promoted to
+   baseline.
+2. A settings ladder on the incumbent, on the box it will run on, comes before any model comparison.
+3. Every warning in the server's boot log is recorded in the arm's notes; one about accuracy is a ladder step.
+4. Prove the wire before trusting a baseline: diff the rendered prompt, and for images the bytes that reach the
+   server through the UI path.
+5. Gaps are reported as paired per-item differences with intervals, not run means plus or minus a spread.
+6. A host move re-baselines; the old numbers are labelled historical.
+
 ## Open questions
 
 Decided by the operator, 2026-12-04:
 
 - **Guard numbers:** as proposed (38 GB, 3 s, 20 tok/s), checked by the baseline. The 32 GB band is a target.
+  *(2026-12-08: X3 numbers; to be re-derived from the DGX's prod-mode budget.)*
 - **Judges:** Claude and Gemini; validated on public human labels in phase 1, the operator's 30 ratings in phase 2.
 - **Items from real use:** Chat traces from Langfuse become items in phase 2, in the private repo.
 - **Phase 1 is public data only; every dataset found is integrated** (deciding or as context).
@@ -342,3 +395,9 @@ Still open:
   speed in a quiet window; one memory instrument with a page-cache line; replay matching per tool;
   `judge-validate` with two named judges; the baseline's exit criteria; hosted copies and references cut
   to the finalist and three.
+- 2026-12-08 — Reviewed by the advisor (Fable 5.1) after the first DGX baseline runs; taken in: a server-settings
+  checklist and the rule that a null deployment fingerprint cannot be promoted, the baseline redefined as what
+  serves the route today (the DGX's prod-vllm) locked after a settings ladder, with the X3's v4 kept as a
+  historical reference, the guards marked for re-derivation from the DGX's budget, arms for a 16-bit KV cache, the
+  Q4_K_M file on the DGX's Ollama and an official checkpoint, the incumbent on both runtimes before any
+  candidate, and six rules (§9). The X3's GPU failure (2026-12-07) is noted where the X3 runs things.

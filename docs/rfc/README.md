@@ -48,3 +48,4 @@ landed on an answer.
 - [RFC-0012 — A services box: the production Docker stacks off the Mac mini](RFC-0012-services-box.md) — *Proposed*
 - [RFC-0013 — The chat model bake-off: how we evaluate chat models](RFC-0013-chat-model-bakeoff.md) — *Proposed*
 - [RFC-0014 — Tuning the chat baseline before the bake-off](RFC-0014-chat-baseline-tuning.md) — *In progress*
+- [RFC-0015 — The vision model bake-off: how we evaluate the image reader](RFC-0015-vision-model-bakeoff.md) — *Proposed*

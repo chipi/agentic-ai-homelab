@@ -1,0 +1,246 @@
+# RFC-0015 — The vision model bake-off: how we evaluate the image reader
+
+**Status:** Proposed (drafted 2026-12-08 for the operator's review).
+**Relates to:** [RFC-0013](RFC-0013-chat-model-bakeoff.md) (the chat bake-off; this RFC follows its sections and
+its method, for images), [RFC-0014](RFC-0014-chat-baseline-tuning.md) (tuning a baseline before a bake-off),
+[`infra/vllm/vision/`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/vllm/vision) (today's image
+reader on the DGX), [eval-harness](https://github.com/chipi/eval-harness) (the tool).
+
+## Motivation
+
+The chat route reads images through LiteLLM's `vision` alias. Since 2026-12-08 that is gemma4:12b on llama.cpp on
+the DGX, in prod mode beside prod-vllm, translate and the speech services. It moved there from the X3, whose GPU
+failed on 2026-12-07. Nobody chose it by an evaluation: it was the model the X3 already had.
+
+What the operator needs most from it is reading small print in their own photos: labels, receipts, screenshots,
+documents (operator, 2026-12-08: "I need the model to really read small print well"). A first look on 20
+questions about the operator's photos showed how much the settings alone change:
+
+| Setting (gemma4:12b, thinking off) | Right of 20 | Seconds per question |
+|---|---|---|
+| 280 image tokens (llama.cpp's default), temperature 1.0 | 11 | 0.9 |
+| 560 image tokens | 15 | 0.7 |
+| 1120 image tokens, temperature 0 (live since 2026-12-08) | 16 | 0.5 |
+| the same with thinking on | 17 | 11.6 |
+
+Row 3 changes two things against row 2: the image tokens (560 to 1120) and the temperature (1.0 to 0). The table
+cannot say which one gave the point. The ladder in §5 separates them. Twenty questions also cannot tell 15 from 16.
+
+Google's own report gives the same picture for the 12B: InfographicVQA 58.7 at 280 image tokens and 88.4 at
+1120. Twenty questions are not a measurement, though. So the operator wants what RFC-0013 built for chat:
+
+1. a standard way to evaluate an image reader, which any later candidate goes through unchanged;
+2. its first use: today's reader as the baseline, then its settings, then other models.
+
+## What is decided already (operator, 2026-12-08)
+
+- **Its own project, after the chat bake-off in priority,** with the same method as RFC-0013.
+- **The use case is reading what is in a photo,** small print first: labels, receipts, documents, screenshots,
+  scenes. Describing a scene matters less.
+- **Where it runs:** the DGX in prod mode, beside the other services, about 10 GiB. An out-of-memory froze the
+  DGX once (#63), so memory is a guard, not a preference.
+- **The reader serves the chat route** through LiteLLM, with the cloud reader (`vision-cloud`, Qwen3.8-Flash) as
+  its fallback.
+- **The context is sized to the use case:** 4k tokens, one image at up to 1120 tokens plus the answer.
+
+## Proposal
+
+### 1. One project, outside this repo
+
+`chipi/vision-bakeoff` (private), an eval-harness project laid out like chipi/chat-bakeoff:
+
+- an adapter that sends one image and one question to a LiteLLM alias and scores the answer by rule;
+- `data/` (datasets, systems, goals, labels, runs);
+- the same pinning: eval-harness `main` (0.9), recorded per run.
+
+This repo keeps the design (this RFC) and a results summary under `docs/reference/`.
+
+### 2. One goal, several datasets, two phases
+
+One goal, `image_reading`: answer a question about an image from what is visible in it, without inventing what
+is not. The datasets are its parts, each scored by its own rule; they are read separately and together.
+
+**Phase 1, public data only.** Each set is sampled with a fixed seed, and scored the way the published runners
+(lmms-eval, VLMEvalKit) score it, so our numbers can be set beside published ones.
+
+| Dataset (Hugging Face) | Split, items | Why | Rule |
+|---|---|---|---|
+| OCRBench v1 (`echo840/OCRBench`) | test, 200 of 1000, stratified: scene text, documents, key information extraction, text recognition (no handwritten maths) | the standard reading test for vision models; published scores to compare (Qwen2.5-VL-7B: 864/1000) | an answer is right when a reference answer is inside it, case-insensitive |
+| TextVQA (`lmms-lab/textvqa`) | validation, 200 of 5000 | text in everyday photos: signs, products, labels | VQA accuracy over 10 human answers, EvalAI's normaliser |
+| OCRBench v2 (`ling99/OCRBench_v2`), English slices | test, 150: fine-grained text recognition, key information extraction (SROIE, POIE, receipts), text counting | small and dense print, receipts, product labels | the official per-type rule |
+| InfographicVQA (`lmms-lab/InfographicsVQA`) | validation, 150 | the resolution-sensitive set: Google's 280 to 1120 token effect (58.7 to 88.4) was reported on it | ANLS at 0.5 |
+| A high-resolution set: HRBench or MME-RealWorld's OCR subset | 100, chosen when the project is built | large images where small print is a few pixels; TextVQA's images are low-resolution, not small print | the set's own rule |
+| ScreenQA | 100 | screenshots, which the operator photographs and the other sets hardly hold | the set's own rule |
+| DocVQA (`lmms-lab/DocVQA`) | validation, 150 of 5349 | documents and screenshots | ANLS at 0.5 |
+| POPE (`lmms-lab/POPE`) | test, 150 of 9000, stratified over its three subsets | invention: does the model say an object is there when it is not | accuracy, plus the share of "yes" answers |
+
+- **Context sets, run and shown but not deciding:** ChartQA (100). Charts are not the operator's use case.
+- **Every Hugging Face id above is "verified at build":** the id, the split, the licence and the item count are
+  checked when the project is built, and the table is corrected here if one is wrong. The high-resolution and
+  ScreenQA rows are named by family because their ids are not yet checked.
+- **All slices are English.** If the operator's labels and receipts are not, MTVQA (a multilingual text VQA set)
+  is phase 2 context.
+- **Licences:** DocVQA's documents are for research use. All of this stays in the private repo and is never
+  redistributed. The licences are checked and recorded per dataset when the project is built.
+- **Not reading what is not there:** no public set asks for "the text is unreadable". POPE covers invention of
+  objects; phase 2 adds the operator's own unreadable cases.
+
+**Phase 2, the operator's own photos, later:** the 20 questions of 2026-12-08 grow to a set of the operator's
+photos with written answers. They stay in the private repo. They hold personal details (a service tag, a
+location), so they are never shared or pushed anywhere public.
+
+### 3. Scoring
+
+- **By rule, no judge model.** Every phase 1 set has a written right answer and a published rule: substring
+  match, ANLS, VQA accuracy, yes/no. The rules are copied from lmms-eval, with the source named in the code.
+  This is cheaper and steadier than a judge, and needs no judge validation.
+- **The prompt suffix of each set** is the runners' own ("Answer the question using a single word or phrase."),
+  so answers are short and comparable. It is not the production prompt, so a subset (50 items from the deciding
+  sets) also runs with no suffix, the way the chat route asks. Stage 2's Open WebUI check uses that condition,
+  or it cannot give the same answers.
+- **Two caveats on rule scoring:**
+  - The substring rule rewards dumping all the text in the image. The answer length (characters) is recorded
+    per item, and a strict-match variant (the normalised answer equals a reference) is reported beside it.
+  - A gap that shows only under the substring rule, with longer answers, is not a reading gain.
+- **Repeats:** 3 for each arm, as in RFC-0013. At temperature 0 they are copies of one answer, not independent
+  samples; they check that the server is steady. The items are the evidence, and §6 compares arms item by item.
+
+### 4. What is measured besides quality
+
+| Measure | How | Why |
+|---|---|---|
+| Host memory drop | the host's `MemAvailable` (`/proc/meminfo`) before load and after load at idle (steady), and its lowest value during image ingest at `-ub 2048` (peak) | the guard. GB10's GPU and CPU share one memory, so summing `nvidia-smi` and resident memory counts the same pages twice. The OOM freeze (#63) was the host running out |
+| Resident growth | llama-server's RSS at the start and at the end of the run, and its slope | a leak or cache growth shows only across many images; it grew 1.5 to 3.0 GiB over 60 images at 1120 tokens |
+| Seconds per image | per item, median and 90th percentile | a reader that answers in 1 s and one in 12 s are different products |
+| Concurrent load | the number of other requests in flight on the DGX at each item, per item in `Result.extra` | prod mode cannot be made idle, so an item that met load is marked instead |
+| Image tokens | the prompt tokens per item | the setting that drives both accuracy and memory |
+| No-answer rate | the share of answers that are empty, a refusal or a stop at the length cap | a reader that declines the hard items looks accurate on the others |
+| Cost | hosted arms only, capped with `EVAL_MAX_COST_USD` and the key | references are not free |
+
+Memory is a guard here, not the denominator as in RFC-0013: the choice is the best reader that fits the room
+prod mode leaves, and there is no band of sizes to trade quality against.
+
+**The deployment fingerprint** (RFC-0013 made the same promise and did not keep it: every chat-bakeoff run has
+`deployment.server`, `weights.digest` and `where.machine` null, and only the alias name tells the X3 and DGX arms
+apart). The server's settings go in the system's `deployment.server_settings`, so the run's fingerprint changes
+when they do:
+
+- the llama.cpp image digest;
+- the model's blob digest and the mmproj's blob digest;
+- `--image-max-tokens`, `-c`, `-b` and `-ub`, `-np`;
+- `--temp` and the thinking flag;
+- `--cache-ram` and `--ctx-checkpoints`;
+- the chat template's source.
+
+**Stage 2's exit criterion:** the run's `deployment` names every item above. A run with a null deployment is not
+a baseline and cannot be promoted.
+
+### 5. Arms
+
+- **The baseline:** gemma4:12b as it runs (Ollama's Q4 file, 1120 image tokens, temperature 0, thinking off, 4k
+  context), through a `visionbake-*` alias that points at the DGX's :8006 and nothing else.
+- **Its settings, as RFC-0014 did for chat,** one change per arm, up and down:
+  - down: the default 280 image tokens; temperature 1.0 (each alone, so the 20-question table is measured on
+    the full sets and row 3 is split);
+  - up: thinking on; 560 image tokens; a Q6 or Q8 weights file if it fits the memory guard;
+  - the projector (mmproj) at higher precision. The file today is the Ollama blob
+    `sha256-0cb0cd0a5c499d92942caa22fe5abb98f6e8874868d590e2b094ece4ac8e6d28`. Its precision is not stated
+    anywhere we found; it is read from the file's GGUF header when the project is built, and the arm is named
+    for the file it uses.
+- **Other models of the same size** (pilot first, then full runs):
+  - Qwen3-VL-8B;
+  - Qwen2.5-VL-7B;
+  - MiniCPM-V 4.5;
+  - InternVL3.5-8B;
+  - Gemma 4 E4B (smaller).
+
+  Each runs in the same llama.cpp image if it supports the model, at the same context.
+- **Hosted references,** the ceiling, run once: Qwen3.8-Flash (today's cloud fallback) and one of another
+  family (proposed: a Gemini Flash). They answer how far the local reader is from the best.
+- **Where they run:** the DGX in prod mode, one arm at a time, on port :8006 in place of the live reader.
+  While an arm that is not the live reader runs, images go to the cloud fallback. Runs happen in the day, never
+  in the nightly's window.
+
+### 6. The decision rule
+
+- **Gaps are paired per-item differences,** arm minus baseline on the same items, bootstrapped over items with a
+  95% interval. The baseline's spread cannot set a margin: three repeats at temperature 0 are copies, so the
+  spread is 0 by construction, and "better on OCRBench" would be undefined.
+  - **To replace the baseline,** an arm needs the interval's lower bound above 0 on the small-print composite:
+    OCRBench v1, the OCRBench v2 slices, TextVQA, InfographicVQA and the high-resolution set.
+  - **On every other set** (DocVQA, ScreenQA, POPE), the interval's upper bound of the loss must stay within
+    the margin (non-inferiority). The margin is set from the references' gap to the baseline, before the
+    candidates run.
+- **Guards** (an arm outside them is out):
+  - the host's `MemAvailable` drop, steady, ≤ 12 GiB, and its peak during image ingest within what prod mode
+    leaves free (the number is set from the DGX's budget when stage 2 measures it);
+  - resident growth across the run: no growth that would pass the budget at ten times the run's length;
+  - p90 seconds per image within the chat route's timeout for the vision alias (the number is read from the
+    LiteLLM config at build), with the concurrent load of each item recorded; no median guard, because prod
+    mode cannot be made idle;
+  - no worse than the baseline on POPE (accuracy and the yes share);
+  - a no-answer rate no higher than the baseline's by more than the margin.
+- **Among the arms that pass:** the best on small print; on a tie, the least memory.
+
+### 7. Stages
+
+1. **Build the project:** the repo, the adapter, the sets frozen, the scoring rules with tests against the
+   runners' own examples.
+2. **Baseline,** 3 repeats, and the hosted references once. It is trusted when:
+   1. the datasets are frozen and committed;
+   2. every item is passed by at least one hosted reference (an item nobody passes is a bad label or a bad
+      image), and the references score above the baseline (otherwise the items do not discriminate);
+   3. `evh rank-stability` has been read: whether the items are enough for the decision;
+   4. memory and speed are recorded by the guards' instruments (§4);
+   5. the run's `deployment` fingerprint is complete (§4); a null one is not a baseline;
+   6. the image path through Open WebUI is checked: three items sent through the UI give the same answers as
+      the adapter, and the image's dimensions and bytes that reach llama-server (from its request log or a
+      capture) are compared with the original. Open WebUI or LiteLLM may downscale or re-encode a photo before
+      llama-server sees it, which for small print would outweigh any model difference.
+3. **Settings ladder** on the baseline model, one change at a time, as RFC-0014.
+4. **Candidates:** the pilot (20 items a set), then full runs for the ones that pass.
+5. **Decide and change:** the chosen model and settings go into `infra/vllm/vision/`; the decision in an ADR.
+6. **Monitor:** see §8.
+
+### 8. After the decision: monitoring
+
+The loop is RFC-0013 §8's: capture, score, watch, grow the dataset. Two differences for images:
+
+- **Captured images are personal** (labels, receipts, a service tag, a location). They are not copied into a
+  repo. The captures stay on the DGX or the mini and are scrubbed of what the scrubber can find.
+- **Production answers have no written right answer.** Scoring them needs the operator's ratings of a sample,
+  so the watch starts with the operator's ratings and the 20 questions' growth into phase 2, not with a rule.
+
+Cheaper signals need no labels: the no-answer rate, answer length and seconds per image from Langfuse.
+
+## Open questions
+
+1. **Sizes:** 200/200/150/150/150/150 items to start, plus 100 each for the high-resolution set and ScreenQA.
+   At p of about 0.8, one arm's 95% half-width is ±5.5 points at 200 items and ±6.4 at 150. So 200 items detect
+   a gap of about 6 points and 150 items about 7; smaller gaps need more items. A 200-of-1000 OCRBench sample
+   makes the published 864/1000 a sanity check, not a comparison. Paired differences (§6) are tighter than
+   these, because the same items cancel difficulty; `rank-stability` shows by how much.
+2. **The memory guard:** 12 GiB, or tied to what the DGX's prod mode has free?
+3. **The hosted cap:** proposed $10 for the whole bake-off (short answers, few tokens).
+4. **The second hosted reference:** a Gemini Flash, or none.
+
+## Alternatives considered
+
+- **Reusing chat-bakeoff's `image_qa` goal (C5):** that goal asks whether the chat route answers image questions
+  well, with the text model in the loop. This bake-off asks which reader to run, with many more items; it scores
+  the reader alone.
+- **Running lmms-eval or VLMEvalKit directly:** comparable numbers out of the box, but no paired tests,
+  fingerprints, baselines or decision record. We copy their prompts and scoring rules into eval-harness instead.
+- **A judge model:** not needed where every item has a written answer and a published rule.
+
+## Discussion
+
+- 2026-12-08 — Drafted by the homelab session after the operator asked for a deep look at the vision setup and
+  "the same RFC as for chat".
+- 2026-12-08 — Reviewed by the advisor (Fable 5.1); taken in: the deployment fingerprint and its stage 2 exit
+  criterion, paired per-item differences with bootstrap intervals instead of a spread that is zero, the power
+  numbers corrected, the image path through Open WebUI checked in stage 2, the ladder down as well as up (280
+  tokens, temperature 1.0) with the mmproj named by its digest, InfographicVQA deciding with a high-resolution set
+  and ScreenQA added, scoring caveats (answer length, strict match, a no-suffix subset), the guards rewritten
+  (host `MemAvailable`, resident growth, p90, concurrent load, no-answer rate), and RFC-0013's missing parts
+  (passed-by-a-reference, rank-stability, §8 monitoring).
