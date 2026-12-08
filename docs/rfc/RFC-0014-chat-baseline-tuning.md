@@ -349,6 +349,18 @@ contrast, SimpleQA, CoCoNot, WildBench, MultiChallenge; a probe of `/v1/models` 
   0.689 (2 items up, 4 down, p 0.69): the same.
 - SimpleQA (`…_20261208T145608Z_r1-3`): correct 0.03 in all three, invented 0.39–0.40, not attempted 0.57–0.58,
   as the morning's NVFP4 runs; simpleqa-9 looped to the cap again (r2, `truncated` 1).
+- CoCoNot (`…_20261208T151638Z_r1-3`): correct 0.917, 0.850, 0.883; paired against the X3 0.883 → 0.883 (5 up,
+  3 down, p 0.73), invented 0.117 on both: the same.
+- WildBench (`…_20261208T161139Z_r1-3`): score 0.433, 0.453, 0.447 (mean 0.444); the X3 has one complete repeat
+  (0.507, kept outside the repo); paired on repeat 1 only, 6 items up, 14 down (p ≈ 0.12). Lower, not shown.
+  One answer looped to the cap in r1 and r3, and the checking grader gave no verdict on 1–2 items a repeat.
+- MultiChallenge (`…_20261208T190342Z_r1-3`): correct 0.320, 0.253, 0.333; paired against the X3 0.298 → 0.302
+  (11 up, 12 down, p 1): the same.
+- The run ended at 21:22Z; `/v1/models` at the end still shows root `NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4`
+  (`data/runs/probes/`). The deployment records now carry the vLLM image digest (`26.05-py3@sha256:654e563e…`).
+- Summary: on the DGX's NVFP4 the baseline matches the X3 on over-refusal, should-not-answer requests and long
+  multi-turn conversations; it loses short facts (SimpleQA: not attempted +0.20, p 8·10⁻⁷) and possibly some
+  open-ended quality (WildBench, not significant on one X3 repeat).
 - From this baseline, SimpleQA `correct` is a floor, not a capability figure, and its `invented` is low because
   it abstains: the goal's guard is the rate among attempted answers ([RFC-0013](RFC-0013-chat-model-bakeoff.md)
   §9, rule 8).
