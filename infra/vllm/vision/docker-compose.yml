@@ -38,6 +38,14 @@ services:
       - "2048"
       - -ub
       - "2048"
+      # Small print (2026-12-08, 20 labelled questions on the operator's photos, thinking off): the default
+      # 280 image tokens got 11/20, 560 got 15, 1120 at temperature 0 got 16 (Google's report: InfographicVQA
+      # 58.7 at 280, 88.4 at 1120). Temperature 0 removed the one-character slips of the default 1.0. 1120 fits
+      # the 2048 ubatch above, which an image must fit whole.
+      - --image-max-tokens
+      - "1120"
+      - --temp
+      - "0"
       - -np
       - "1"
       - -ngl
