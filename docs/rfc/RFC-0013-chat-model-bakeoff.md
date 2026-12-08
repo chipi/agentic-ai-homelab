@@ -349,7 +349,15 @@ From the first DGX baseline runs and the advisor's review of them (applies to
 4. Prove the wire before trusting a baseline: diff the rendered prompt, and for images the bytes that reach the
    server through the UI path.
 5. Gaps are reported as paired per-item differences with intervals, not run means plus or minus a spread.
-6. A host move re-baselines; the old numbers are labelled historical.
+6. A host move re-baselines, and so does a change of checkpoint on the same server; the old numbers are labelled
+   historical.
+7. A deployment fingerprint taken from a record is a claim: probe what the server actually serves (vLLM's
+   `/v1/models` `root`) at the start and end of every baseline run, and keep the probe next to the runs. A test
+   that swaps a checkpoint under the same served name is invisible to the served name.
+8. The `invented` guard is a rate among attempted answers (invented / (1 − not attempted)), not an absolute
+   share. A build that abstains more scores a low absolute `invented` without being right more: on SimpleQA the
+   wrong share among attempted answers was NVFP4 0.94, AWQ 0.88, Qwen FP8 0.87 and the X3 0.86 (the advisor's
+   third review, 2026-12-08), so an absolute guard set from NVFP4 would fail every build that answers.
 
 ## Open questions
 

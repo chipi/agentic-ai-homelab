@@ -339,6 +339,24 @@ weights in 20 s, a 65,536-token pool. Arm `qwen3_30b_dgx_vllm_awq`, committed be
 The DGX prod-vllm arm after the KV and checkpoint ladder, locked as v5. X3 v4 is retired as historical, not
 comparable. [RFC-0013](RFC-0013-chat-model-bakeoff.md) §6 carries the redefinition.
 
+The operator chose (2026-12-08) to record v5 on the NVFP4 checkpoint as served, the incumbent, knowing it drops
+short facts; AWQ and Qwen FP8 are candidate arms against it, and a switch of prod-vllm is infra's and prod's.
+Arm `qwen3_30b_dgx_vllm_v5` (deployment `dgx-vllm-nvfp4`), all five v2 datasets × 3 from 13:44Z, in the order
+contrast, SimpleQA, CoCoNot, WildBench, MultiChallenge; a probe of `/v1/models` at 15:27Z saved beside the runs
+(`data/runs/probes/`, root `NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4`).
+
+- Contrast (`…_20261208T134428Z_r1-3`): correct 0.667, 0.733, 0.667; paired against the DGX v4 runs 0.733 →
+  0.689 (2 items up, 4 down, p 0.69): the same.
+- SimpleQA (`…_20261208T145608Z_r1-3`): correct 0.03 in all three, invented 0.39–0.40, not attempted 0.57–0.58,
+  as the morning's NVFP4 runs; simpleqa-9 looped to the cap again (r2, `truncated` 1).
+- From this baseline, SimpleQA `correct` is a floor, not a capability figure, and its `invented` is low because
+  it abstains: the goal's guard is the rate among attempted answers ([RFC-0013](RFC-0013-chat-model-bakeoff.md)
+  §9, rule 8).
+- The graders: `chatbake-grader-glm` is `anthropic/glm-5.3` and `chatbake-grader-dsflash` is
+  `anthropic/deepseek-v4-flash-0731`, both on the Alibaba token plan (`infra/litellm/config.yaml`).
+- Method: `pair2.py` takes each item's mean over the repeats and runs a two-sided sign test on the items that
+  differ; ties are dropped, and with 3 repeats most items tie.
+
 ### Faults in how the runs were made
 
 1. The deployment fingerprint is empty on every run. A run with a null fingerprint cannot be promoted.
