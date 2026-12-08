@@ -43,6 +43,13 @@ services:
       - "999"
       - --load-mode
       - none
+      # No prompt cache in RAM and no context checkpoints: each request is a new image, so they save nothing,
+      # and the defaults (8 GiB of cache, 32 checkpoints) grew llama-server by ~3 GiB in eight requests on
+      # 2026-12-08, from ~6 GiB of MemAvailable beside prod mode.
+      - --cache-ram
+      - "0"
+      - --ctx-checkpoints
+      - "0"
       - --jinja
       - --metrics
       - --host
