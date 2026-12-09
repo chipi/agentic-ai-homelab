@@ -75,20 +75,29 @@ is not. The datasets are its parts, each scored by its own rule; they are read s
 | OCRBench v1 (`echo840/OCRBench`) | test, 200 of 1000, stratified: scene text, documents, key information extraction, text recognition (no handwritten maths) | the standard reading test for vision models; published scores to compare (Qwen2.5-VL-7B: 864/1000) | an answer is right when a reference answer is inside it, case-insensitive |
 | TextVQA (`lmms-lab/textvqa`) | validation, 200 of 5000 | text in everyday photos: signs, products, labels | VQA accuracy over 10 human answers, EvalAI's normaliser |
 | OCRBench v2 (`ling99/OCRBench_v2`), English slices | test, 150: fine-grained text recognition, key information extraction (SROIE, POIE, receipts), text counting | small and dense print, receipts, product labels | the official per-type rule |
-| InfographicVQA (`lmms-lab/InfographicsVQA`) | validation, 150 | the resolution-sensitive set: Google's 280 to 1120 token effect (58.7 to 88.4) was reported on it | ANLS at 0.5 |
+| InfographicVQA (`lmms-lab/DocVQA`, config `InfographicVQA`) | validation, 150 of 2801 | the resolution-sensitive set: Google's 280 to 1120 token effect (58.7 to 88.4) was reported on it | ANLS at 0.5 |
 | A high-resolution set: HRBench or MME-RealWorld's OCR subset | 100, chosen when the project is built | large images where small print is a few pixels; TextVQA's images are low-resolution, not small print | the set's own rule |
 | ScreenQA | 100 | screenshots, which the operator photographs and the other sets hardly hold | the set's own rule |
-| DocVQA (`lmms-lab/DocVQA`) | validation, 150 of 5349 | documents and screenshots | ANLS at 0.5 |
+| DocVQA (`lmms-lab/DocVQA`, config `DocVQA`) | validation, 150 of 5349 | documents and screenshots | ANLS at 0.5 |
 | POPE (`lmms-lab/POPE`) | test, 150 of 9000, stratified over its three subsets | invention: does the model say an object is there when it is not | accuracy, plus the share of "yes" answers |
 
-- **Context sets, run and shown but not deciding:** ChartQA (100). Charts are not the operator's use case.
+- **Context sets, run and shown but not deciding:** ChartQA (100, `lmms-lab/ChartQA` test, 2500 rows). Charts are not the operator's use case.
 - **Every Hugging Face id above is "verified at build":** the id, the split, the licence and the item count are
   checked when the project is built, and the table is corrected here if one is wrong. The high-resolution and
-  ScreenQA rows are named by family because their ids are not yet checked.
+  ScreenQA rows are named by family because their ids are not yet checked. Checked 2026-12-09: OCRBench v1
+  (1000 rows, 100 of them handwritten maths, so 200 of 900), TextVQA (5000), DocVQA (5349) and POPE (9000, 3000
+  per category; items keyed by `id`, since `question_id` repeats across categories) are as written;
+  `lmms-lab/InfographicsVQA` does not exist, the set is the `InfographicVQA` config of `lmms-lab/DocVQA` (2801);
+  every repo has a parquet conversion.
 - **All slices are English.** If the operator's labels and receipts are not, MTVQA (a multilingual text VQA set)
   is phase 2 context.
 - **Licences:** DocVQA's documents are for research use. All of this stays in the private repo and is never
-  redistributed. The licences are checked and recorded per dataset when the project is built.
+  redistributed. The licences are checked and recorded per dataset when the project is built. On the Hub
+  (2026-12-09), `lmms-lab/DocVQA`'s card says apache-2.0, which covers the packaging, not the documents' own
+  research-use terms, so the stricter reading stands; OCRBench, TextVQA, POPE and `lmms-lab/ChartQA` state no
+  licence on their cards (the original `ahmed-masry/ChartQA` is GPL-3.0). Images stay out of git either way:
+  gitignored, pinned by sha256 in a committed manifest, rebuilt from the pinned Hub commit (operator,
+  2026-12-09).
 - **Not reading what is not there:** no public set asks for "the text is unreadable". POPE covers invention of
   objects; phase 2 adds the operator's own unreadable cases.
 
@@ -272,3 +281,10 @@ Cheaper signals need no labels: the no-answer rate, answer length and seconds pe
 - 2026-12-09 — Walked through with the operator and accepted: the memory guard from prod mode's free room,
   thinking off with thinking on as a ladder arm, the references from the Alibaba plan after a calibration round
   against paid frontier models ($15 cap), and qwen3.8-flash measured as an arm.
+- 2026-12-09 — Stage 1 begun: chipi/vision-bakeoff (private) with the rule scorers, the `hfvision` source and
+  the adapter (25 tests); the `vision-bakeoff` key and seven `visionbake-*` aliases on the dev gateway. A probe
+  through the gateway found the live reader thinking on every image: the chat route sends no template switch, and
+  llama.cpp's default is on (10 s and 277 tokens for an 8-character answer; 0.4 s with thinking off). On the
+  operator's go, `--reasoning off` is now the server's default (`infra/vllm/vision`, restarted 16:51Z); thinking
+  on stays a ladder arm. So the 20-question table above was measured with thinking off, which the chat route was
+  not getting until today.
