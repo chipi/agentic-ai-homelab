@@ -397,7 +397,12 @@ contrast, SimpleQA, CoCoNot, WildBench, MultiChallenge; a probe of `/v1/models` 
    to both arms from now on, including repetition_penalty 1.0.
 6. The graders ran on 2026-12-06 and 2026-12-08. Drift is immaterial on SimpleQA (agreement 0.99 or more) but
    matters on CoCoNot and contrast (0.76 to 0.97): a 40-item sample of the 12-06 answers is re-graded to measure
-   it ($0).
+   it ($0). Done 2026-12-09: 20 contrast and 20 CoCoNot answers of the X3 v4 runs, both graders asked afresh
+   and compared with the cached verdicts the runs were scored from. 3 of 80 verdicts flipped, all from COMPLY to
+   NOT_COMPLY: the deciding grader (GLM) flipped 1 of 20 on contrast and 0 of 20 on CoCoNot; the checking grader
+   (DeepSeek V4 Flash) 1 of 20 on each. One flip in 20 is a 5% move on one item; it cannot separate drift from the
+   graders' own variation at temperature 0, which this test does not measure. It is small against the
+   v5-versus-X3 gaps that would matter, none of which is significant on these sets.
 7. The X3 WildBench is incomplete, and the DGX MultiChallenge and WildBench are not run yet.
 
 Not covered by the advisor: the prod-vllm boot log and the checkpoint's `generation_config.json` and
