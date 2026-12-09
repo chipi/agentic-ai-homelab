@@ -46,6 +46,11 @@ services:
       - "1120"
       - --temp
       - "0"
+      # Thinking off for every caller (operator, 2026-12-09): the chat route sends no template switch, so the
+      # reader thought on each image (10 s and 277 tokens for an 8-character answer, against 0.4 s without).
+      # Thinking on is one arm of RFC-0015's settings ladder.
+      - --reasoning
+      - "off"
       - -np
       - "1"
       - -ngl
