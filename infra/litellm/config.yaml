@@ -756,6 +756,80 @@ model_list:
       model: openrouter/google/gemma-4-26b-a4b-it
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
 
+  # ── the vision bake-off (chipi/vision-bakeoff, RFC-0015), 2026-12-09 ──────────────────
+  #
+  # Arms and references, each through its own alias so a run's fingerprint names one reader. The key
+  # `vision-bakeoff` holds these aliases only, $15 cap (operator, 2026-12-09). The plan references are $0; the
+  # three paid flagships serve the calibration round only (stage 1b), with reasoning low and answers capped, since
+  # a reasoning model's hidden tokens would otherwise dominate the cost. Added at runtime (/model/new) too.
+  - model_name: visionbake-gemma4-12b-dgx
+    litellm_params:
+      model: openai/gemma4:12b
+      api_base: http://100.69.49.126:8006/v1
+      api_key: os.environ/VISION_API_KEY
+      timeout: 120
+      num_retries: 0
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: visionbake-qwen4-max
+    litellm_params:
+      model: anthropic/qwen4-max
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 300
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: visionbake-dsv41flash
+    litellm_params:
+      model: anthropic/deepseek-v4.1-flash
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 300
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: visionbake-qwen38flash
+    litellm_params:
+      model: anthropic/qwen3.8-flash
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 120
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  # OpenRouter list prices, 2026-12-09
+  - model_name: visionbake-claude-fable
+    litellm_params:
+      model: openrouter/anthropic/claude-fable-5.2
+      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      timeout: 300
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.000008
+      output_cost_per_token: 0.00004
+  - model_name: visionbake-gemini-argon
+    litellm_params:
+      model: openrouter/google/gemini-4-argon
+      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      timeout: 300
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.000004
+      output_cost_per_token: 0.00002
+  - model_name: visionbake-gpt-astra
+    litellm_params:
+      model: openrouter/openai/gpt-6.2-astra
+      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      timeout: 300
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.000008
+      output_cost_per_token: 0.00004
+
 litellm_settings:
   # full-package observability from day one (operator requirement):
   # Langfuse traces on success+failure, GlitchTip (sentry-compatible) on failure
