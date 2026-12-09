@@ -303,3 +303,27 @@ Cheaper signals need no labels: the no-answer rate, answer length and seconds pe
   accepted both as the references ($0), since no two hosted readers differ on 120 items: 0 of 15 pairs
   distinguishable, and the detectable margin is about 0.10 against the rule's 0.05. The live fallback refuses
   images over 3.2 MB and some content. Paid spend: $5.51.
+- 2026-12-10 — Stage 2 runs done (chipi/vision-bakeoff `docs/stage2/`): the baseline (3 repeats) and both
+  references on the nine sets, $0.
+  - **The baseline trails on every deciding set.** qwen4-max is ahead of Gemma by 0.10–0.30 on OCRBench v1 and v2,
+    TextVQA, InfographicVQA and MME. The two tie on DocVQA (0.966 against 0.968).
+  - **Condition 2:** 109 of 1,300 items were passed by neither reference. A review opened every image (two reviewers,
+    three verdicts checked by hand):
+    - 55 are scoring artifacts under the published rules;
+    - 24 have a wrong gold answer;
+    - 16 are references' misreadings (qwen4-max once answered in Russian);
+    - 8 are hard;
+    - 6 are unanswerable from the image.
+  - **The operator's calls (2026-12-10):**
+    - The 30 wrong or unanswerable items are dropped in `vis_<set>_v2` (DocVQA lost none), and the v1 runs are
+      re-scored against v2 for $0.
+    - The rules stay as published. One example: OCRBench v2's golds carry a literal `\n` between lines, which
+      lmms-eval scores as is.
+  - **No-suffix check:** asked the way chat asks, Gemma's `correct` drops by 0.366 (50 items, p < 0.0001). Its
+    answers grow by 84 characters, and on the items it lost, at least one accepted answer appears inside the long
+    answer. The rules can't score a sentence, so the Open WebUI check compares answer content, not scores.
+  - **Memory:** the DGX's free memory fell from 15.35 to 10.31 GiB, and the reader's resident memory rose from 2.53
+    to 3.81 GiB, peaking at the end of the run.
+  - **Still open for stage 2:**
+    - the Open WebUI image path;
+    - quantization and precision, null in the deployment fingerprint.
