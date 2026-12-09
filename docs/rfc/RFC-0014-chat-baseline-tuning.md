@@ -334,6 +334,24 @@ weights in 20 s, a 65,536-token pool. Arm `qwen3_30b_dgx_vllm_awq`, committed be
 - Measured on short facts only. A switch of prod-vllm is infra's and prod's; for the chat bake-off, AWQ is a
   candidate arm, and the baseline waits for that decision.
 
+### AWQ with an fp8 KV cache (2026-12-09)
+
+Infra's option for concurrency is AWQ with `--kv-cache-dtype=fp8`, which keeps NVFP4's pool in the same 6 GiB.
+Arm `qwen3_30b_dgx_vllm_awq_kvfp8` (deployment `dgx-vllm-awq-kvfp8`), committed before the run with the hypothesis
+"no worse on correct than AWQ with 16-bit KV". Served 06:34–06:57Z, translate and vision up. Boot log:
+compressed-tensors, Marlin WNA16 MoE, `kv_cache_dtype=fp8`, a 131,072-token pool (2.00× at 65,536). Whether the
+checkpoint carries KV scales was not checked. SimpleQA v2, 100 × 3, ~74 tok/s.
+
+| Paired per item, fp8 KV − 16-bit KV | Correct | Invented | Not attempted |
+|---|---|---|---|
+| AWQ | +0.010 (5 up / 2 down, p 0.45) | −0.087 (2 / 17, p 0.0007) | +0.077 (13 / 2, p 0.0074) |
+
+- The hypothesis held: fp8 KV costs AWQ nothing on correct (0.100 against 0.090).
+- With fp8 KV, AWQ declines more of the items it would have got wrong. Its attempted-wrong rate is 0.85
+  (0.567 / 0.667), against 0.88 with 16-bit KV. Unlike on NVFP4, where fp8 and 16-bit KV answered alike, here
+  the KV type moved abstention; the cause is not known, and one run of each is not enough to say it is stable.
+- One test set of short facts. The pipeline's own scenarios (eval's arms N, N2, A, F the same day) decide a switch.
+
 ### The baseline now
 
 The DGX prod-vllm arm after the KV and checkpoint ladder, locked as v5. X3 v4 is retired as historical, not
