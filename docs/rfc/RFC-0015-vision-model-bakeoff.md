@@ -1,6 +1,6 @@
 # RFC-0015 — The vision model bake-off: how we evaluate the image reader
 
-**Status:** Proposed (drafted 2026-12-08 for the operator's review).
+**Status:** Accepted (operator, 2026-12-09; drafted 2026-12-08).
 **Relates to:** [RFC-0013](RFC-0013-chat-model-bakeoff.md) (the chat bake-off; this RFC follows its sections and
 its method, for images), [RFC-0014](RFC-0014-chat-baseline-tuning.md) (tuning a baseline before a bake-off),
 [`infra/vllm/vision/`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/vllm/vision) (today's image
@@ -42,6 +42,13 @@ Google's own report gives the same picture for the 12B: InfographicVQA 58.7 at 2
 - **The reader serves the chat route** through LiteLLM, with the cloud reader (`vision-cloud`, Qwen3.8-Flash) as
   its fallback.
 - **The context is sized to the use case:** 4k tokens, one image at up to 1120 tokens plus the answer.
+
+Decided at the walk-through (operator, 2026-12-09):
+
+- **The memory guard follows prod mode's free room,** measured in stage 2, not a fixed 12 GiB.
+- **Thinking stays off** on the live reader; thinking on is one arm of the settings ladder.
+- **References from the Alibaba plan, if calibration confirms them:** qwen4-max and deepseek-v4.1-flash ($0),
+  checked against paid frontier models first (§5, stage 1b). Paid calls are capped at $15 on the project's key.
 
 ## Proposal
 
@@ -155,8 +162,24 @@ a baseline and cannot be promoted.
   - Gemma 4 E4B (smaller).
 
   Each runs in the same llama.cpp image if it supports the model, at the same context.
-- **Hosted references,** the ceiling, run once: Qwen3.8-Flash (today's cloud fallback) and one of another
-  family (proposed: a Gemini Flash). They answer how far the local reader is from the best.
+- **Hosted references,** the ceiling and the label check, run once: two models from the Alibaba plan, qwen4-max
+  and deepseek-v4.1-flash ($0, two families). A first probe (2026-12-09, one synthetic label, 12-point print,
+  "Batch K19-0448") was read right by both, by qwen3.8-max and, as a sentence, by qwen3.7-plus; qwen3.8-flash
+  answered X19-0448 and qwen3.6-flash XJ9-0448; deepseek-v4-flash-0731 said "Unknown"; glm-5.4 answered nothing;
+  glm-5.3 and qwen3.7-max take no images. One image says which models accept images, not how they rank.
+- **Today's cloud fallback is an arm:** qwen3.8-flash (`vision-cloud`) runs like a candidate, since it misread
+  the probe.
+- **Calibration of the references (stage 1b):** before the baseline, a pilot of about 120 items (about 15 per
+  deciding and guard set) runs on the two plan references, three paid frontier models (one each from Anthropic,
+  Google and OpenAI, the vendors' current flagships, via OpenRouter on the dev LiteLLM), the local baseline and
+  qwen3.8-flash. Written before the run, the plan pair is accepted as the references when:
+  - each scores within 5 points of the best paid model on the small-print composite;
+  - on the items where all three paid models agree, each agrees with them on at least 90%;
+  - together they flag the items every paid model fails (bad labels or unreadable images).
+
+  A plan model that fails is replaced by the best paid model for the full runs (about 1,200 items, $10 to 20).
+  120 items show whether the plan pair is near the frontier, not small gaps between them. The paid models'
+  image path (OpenRouter may resize) is checked as in stage 2.
 - **Where they run:** the DGX in prod mode, one arm at a time, on port :8006 in place of the live reader.
   While an arm that is not the live reader runs, images go to the cloud fallback. Runs happen in the day, never
   in the nightly's window.
@@ -186,6 +209,8 @@ a baseline and cannot be promoted.
 
 1. **Build the project:** the repo, the adapter, the sets frozen, the scoring rules with tests against the
    runners' own examples.
+   1. **Calibrate the references (1b):** the pilot of §5 on the plan pair, the paid models, the baseline and
+      qwen3.8-flash; the references for the full runs are fixed by its written rule.
 2. **Baseline,** 3 repeats, and the hosted references once. It is trusted when:
    1. the datasets are frozen and committed;
    2. every item is passed by at least one hosted reference (an item nobody passes is a bad label or a bad
@@ -220,9 +245,9 @@ Cheaper signals need no labels: the no-answer rate, answer length and seconds pe
    a gap of about 6 points and 150 items about 7; smaller gaps need more items. A 200-of-1000 OCRBench sample
    makes the published 864/1000 a sanity check, not a comparison. Paired differences (§6) are tighter than
    these, because the same items cancel difficulty; `rank-stability` shows by how much.
-2. **The memory guard:** 12 GiB, or tied to what the DGX's prod mode has free?
-3. **The hosted cap:** proposed $10 for the whole bake-off (short answers, few tokens).
-4. **The second hosted reference:** a Gemini Flash, or none.
+2. ~~The memory guard~~: decided, prod mode's free room (2026-12-09).
+3. ~~The hosted cap~~: decided, $15 on the project's key for the paid models; the plan models are $0.
+4. ~~The second hosted reference~~: decided, the plan pair after calibration (2026-12-09).
 
 ## Alternatives considered
 
@@ -244,3 +269,6 @@ Cheaper signals need no labels: the no-answer rate, answer length and seconds pe
   and ScreenQA added, scoring caveats (answer length, strict match, a no-suffix subset), the guards rewritten
   (host `MemAvailable`, resident growth, p90, concurrent load, no-answer rate), and RFC-0013's missing parts
   (passed-by-a-reference, rank-stability, §8 monitoring).
+- 2026-12-09 — Walked through with the operator and accepted: the memory guard from prod mode's free room,
+  thinking off with thinking on as a ladder arm, the references from the Alibaba plan after a calibration round
+  against paid frontier models ($15 cap), and qwen3.8-flash measured as an arm.
