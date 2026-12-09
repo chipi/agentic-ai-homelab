@@ -288,3 +288,18 @@ Cheaper signals need no labels: the no-answer rate, answer length and seconds pe
   operator's go, `--reasoning off` is now the server's default (`infra/vllm/vision`, restarted 16:51Z); thinking
   on stays a ladder arm. So the 20-question table above was measured with thinking off, which the chat route was
   not getting until today.
+- 2026-12-09 — Stage 1b done: the calibration ran as its own goal in eval-harness (`reference_calibration`, round
+  r1 on 120 items; chipi/vision-bakeoff `docs/calibration.md` and `docs/calibration-r1/`, with catalog
+  screenshots). Small-print composite / all 120 items:
+  - Gemini 4 Argon 0.885 / 0.900;
+  - qwen4-max 0.851 / 0.896;
+  - qwen3.8-flash 0.846 / 0.856;
+  - deepseek-v4.1-flash 0.831 / 0.867;
+  - GPT-6.2 Astra 0.809 / 0.870;
+  - Claude Fable 5.2 0.807 / 0.861;
+  - Gemma 4 12B, the live reader, 0.688 / 0.772.
+
+  The written rule accepted qwen4-max and missed deepseek-v4.1-flash by 0.004 (less than one item). The operator
+  accepted both as the references ($0), since no two hosted readers differ on 120 items: 0 of 15 pairs
+  distinguishable, and the detectable margin is about 0.10 against the rule's 0.05. The live fallback refuses
+  images over 3.2 MB and some content. Paid spend: $5.51.
