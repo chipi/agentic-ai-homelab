@@ -150,6 +150,7 @@ nav:
     - RFC-0013 — The chat model bake-off: rfc/RFC-0013-chat-model-bakeoff.md
     - RFC-0014 — Tuning the chat baseline: rfc/RFC-0014-chat-baseline-tuning.md
     - RFC-0015 — The vision model bake-off: rfc/RFC-0015-vision-model-bakeoff.md
+    - RFC-0016 — The translation engine bake-off: rfc/RFC-0016-translation-engine-bakeoff.md
   - In progress:
     - Overview: wip/README.md
     - Next steps: wip/NEXT_STEPS.md
