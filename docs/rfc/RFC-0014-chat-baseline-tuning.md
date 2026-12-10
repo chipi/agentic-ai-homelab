@@ -414,3 +414,15 @@ image path.
 - 2026-12-08 — Reviewed by the advisor (Fable 5.1); the operator accepted the next steps the same day: update the
   three RFCs, ask infra and prod for a 16-bit KV cache test on prod-vllm, and fix the chat arms (deployment
   fingerprint, every sampling setting sent explicitly).
+- 2026-12-10 — The operator accepted two readings of podcast_scraper's checkpoint study (`prod_llm_quant_build` in
+  podcast-scraper-eval-data, whose pre-registration ends "keep N" and leaves both to the operator), at 11:25Z in the
+  homelab session, relayed to the Eval session the same day:
+  - **AWQ is read by non-inferiority at a 0.1 margin** on the existing judgments. If it passes it is a contender,
+    not a forced swap; changing production stays the operator's call.
+  - **FP8's 3 missing items are re-judged** with a judge the Alibaba filter does not refuse (the Claude calibration
+    judge). FP8 lost only on coverage (27 of 30). Its memory (29 GiB) still rules it out for chat whatever the
+    verdict.
+  - Their results are not recorded here yet. Whichever checkpoint prod serves after them is the chat baseline
+    (RFC-0013 §9, rule 6: a checkpoint change re-baselines), so nothing more runs on v5 until it is settled.
+- 2026-12-10 — Reviewed by the advisor (Fable 5.1) for decisions missing from the RFCs; recorded in RFC-0013's
+  Discussion the same day.

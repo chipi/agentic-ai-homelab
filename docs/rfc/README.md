@@ -46,7 +46,7 @@ landed on an answer.
 - [RFC-0010 — What n8n is for on the homelab, and which flows to build](RFC-0010-n8n-flows.md) — *Accepted*
 - [RFC-0011 — A self-hosted CI runner fleet across the homelab, with a CI view in the hub](RFC-0011-ci-runner-fleet.md) — *Accepted*, phase A done, the CI box chosen (B2)
 - [RFC-0012 — A services box: the production Docker stacks off the Mac mini](RFC-0012-services-box.md) — *Proposed*
-- [RFC-0013 — The chat model bake-off: how we evaluate chat models](RFC-0013-chat-model-bakeoff.md) — *Proposed*
+- [RFC-0013 — The chat model bake-off: how we evaluate chat models](RFC-0013-chat-model-bakeoff.md) — *Accepted*
 - [RFC-0014 — Tuning the chat baseline before the bake-off](RFC-0014-chat-baseline-tuning.md) — *In progress*
 - [RFC-0015 — The vision model bake-off: how we evaluate the image reader](RFC-0015-vision-model-bakeoff.md) — *Accepted*
 - [RFC-0016 — The translation engine bake-off](RFC-0016-translation-engine-bakeoff.md) — *Accepted*

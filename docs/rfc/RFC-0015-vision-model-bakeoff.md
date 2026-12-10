@@ -337,3 +337,48 @@ Cheaper signals need no labels: the no-answer rate, answer length and seconds pe
   - **DGX order (operator):** ingestion's translation test first, then the translation bake-off's baseline (operator,
     later the same day), then Gemma's v2 run (3 repeats, 8 sets, with the DGX memory log), then ingestion's top-up.
     Gemma's v2 run started 16:31Z.
+- 2026-12-10 — Reviewed by the advisor (Fable 5.1) after stage 2; the operator: "fix it all". Recorded here:
+  - **Trust condition 2 is not met as written,** and the RFC said only "the two tie" on DocVQA. On the v2 sets
+    (chipi/vision-bakeoff `docs/stage2/trust-condition-2-v2.txt`), the references' gap to Gemma is: DocVQA +0.002
+    (qwen4-max) and −0.062 (deepseek-v4.1-flash); ScreenQA +0.077 and −0.012; POPE +0.113 and +0.035. So "the
+    references' gap" cannot set the non-inferiority margin (§6): one gap is 0.002, two are negative. With Gemma at
+    0.966, DocVQA can only lose candidates, never choose one.
+  - **The margin (§6) is open, and it is the operator's call:** one fixed absolute margin per guard set (DocVQA,
+    ScreenQA, POPE), written here before any candidate runs.
+  - **The v2 drop is model-filtered,** and its provenance belongs on record. Two model reviewers (Claude Sonnet)
+    were shown each reader's answer and score (`scripts/stage2_review_packet.py`), so most bad-label verdicts read
+    "all three readers said X"; 3 of 24 were checked by hand. Only items both references failed were reviewed, so
+    the drop lifts the references more than Gemma (POPE: qwen4-max 0.927 to 0.979, Gemma 0.820 to 0.866), and it
+    removes 8 of POPE's "gold yes, model said no" items. For candidate against baseline, the drop is symmetric and
+    the tests are paired; for the margin, and for comparison with published numbers (§2), it is not. **The v2 sets
+    are not comparable with published numbers.**
+  - **No-suffix (§3):** `correct` is not valid without the prompt suffix (a scoring artifact of long answers: on the
+    19 items Gemma lost, the reference appears inside its answer). The 50 items (`data/items/nosuffix50.txt`) come
+    from the calibration pilot, not the `vis_` sets as §3 says. Every candidate that reaches full runs repeats this
+    check, scored by reference-in-answer (`scripts/nosuffix_compare.py`).
+  - **The memory guard (§4) gets a number:** the lowest MemAvailable seen under prod load, 8.64 GiB (16:58Z today,
+    during Gemma's v2 run; the translation baseline's low was 8.89 GiB). The room prod mode leaves moved about 6 GiB
+    between 2026-12-09 and today, so the guard is set from the lowest value seen, not from one day. Gemma's resident
+    memory plateaued at 3.1-3.3 GiB in the v2 run: not a leak.
+  - **Gemma's v2 run is mostly redundant** (the v1 runs re-score on v2 for $0, and the fingerprint still lacks
+    quantization and precision); it is kept for a second memory log. The GGUF header is read before the candidate
+    ladder.
+  - **Trust conditions 3 (rank stability) and 6 (the Open WebUI image path, three items) are not met;** both come
+    before the first candidate.
+  - **Decisions taken and not recorded until now:**
+    - the high-resolution set is MME-RealWorld's `ocr_cc` part;
+    - ScreenQA is `bevaya/RICO-ScreenQA-Short`, its SQuAD F1 recorded as `correct`;
+    - MME uses the authors' rule, commas included (operator, 2026-12-09);
+    - every arm gets `max_tokens` 2000;
+    - nltk's 2,000-character edit-distance guard is lifted (inputs are bounded by `max_tokens`);
+    - trust condition 2 counts an item as passed at `correct` ≥ 0.5;
+    - the 109-item review's reviewers were models;
+    - the references ran twice, not once (v1 and the repeat), with qwen4-max's spread up to 0.052 (ChartQA).
+  - **Cheapest path:**
+    1. The margins and these records, today ($0).
+    2. The GGUF header and the Open WebUI check (minutes).
+    3. The candidates, 1 repeat each plus a 20-item steadiness check (repeats at temperature 0 are copies, §3), with
+       ChartQA skipped for candidates, the temperature-1.0 arm cut, the 280-token arm on InfographicVQA only, and
+       Qwen2.5-VL only if Qwen3-VL fails to load.
+
+    To be accepted by the operator as an amendment.

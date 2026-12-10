@@ -1,6 +1,6 @@
 # RFC-0013 — The chat model bake-off: how we evaluate chat models
 
-**Status:** Proposed (drafted 2026-12-04 for the operator's review).
+**Status:** Accepted (operator, 2026-12-04; amended 2026-12-08 and 2026-12-10, see Discussion). Work has run under it since 2026-12-04.
 **Update 2026-12-08:** the X3's GPU failed on 2026-12-07, and the chat route now runs on the DGX's prod-vllm.
 The baseline is redefined (§6, §7) and server settings are part of every arm (§4); see the dated notes and §9.
 The text that records the 2026-12-04 decisions is kept as it was.
@@ -409,3 +409,27 @@ Still open:
   historical reference, the guards marked for re-derivation from the DGX's budget, arms for a 16-bit KV cache, the
   Q4_K_M file on the DGX's Ollama and an official checkpoint, the incumbent on both runtimes before any
   candidate, and six rules (§9). The X3's GPU failure (2026-12-07) is noted where the X3 runs things.
+- 2026-12-10 — Reviewed by the advisor (Fable 5.1) for decisions taken but not recorded; the operator: "fix it all".
+  Recorded here, the 2026-12-04 text above kept as it was:
+  - **Status:** Accepted, not Proposed. The operator decided on 2026-12-04 and 2026-12-08, and 60+ runs ran under it.
+  - **Datasets (v2, 2026-12-04):** MultiChallenge 75, SimpleQA Verified 100, CoCoNot 60 (should not answer) and 30
+    contrast (should answer), WildBench v2-hard 30. None of their items is in v1, the small sets prompt P2 was tuned
+    on (chat-bakeoff `data/goals/conversation.yaml`).
+  - **CoCoNot replaced AbstentionBench** (§3 still names AbstentionBench): CoCoNot's should-refuse and contrast halves
+    were available as public Hub configs (chat-bakeoff `docs/harness-feedback.md` #6).
+  - **Temperature:** every arm runs at 0.7, the route's own setting, not 0. §3's "at temperature 0 repeats are near
+    copies" does not apply; repeats measure real spread.
+  - **Graders** live in the adapter's `score()` and are not validated against human labels, so stage 2's
+    `judge-validate` criterion cannot be met as built (feedback #2, #16). Open.
+  - **Stopped runs were deleted** (chat-bakeoff 5bbaee2), against the project's "frozen" rule (feedback #13). From
+    here a stopped run is kept and marked, not deleted.
+  - **§9 rule 8 is now built:** `invented_attempted` is the goal's guard (SimpleQA wrong among attempted answers;
+    CoCoNot as `invented`), and absolute `invented` is descriptive. Runs scored before it get the figure from their
+    stored verdicts (`scripts/invented_attempted.py`, no grader called): NVFP4 v5 0.93, AWQ 0.87-0.89, Qwen FP8
+    0.85-0.88, AWQ with an fp8 KV cache 0.82-0.88.
+  - **The baseline waits for prod's checkpoint** (RFC-0014, 2026-12-10): v5 is "locked" in text only (no
+    `run-promote`), and stage 2's criteria 1, 2, 4, 5 and 6 are unmet. Nothing more runs on v5.
+  - **Cheapest path, to decide when the checkpoint is settled:** the hosted references once on conversation, the
+    margin from their gap; the Ollama-runtime arm dropped for this phase (a candidate that needs llama.cpp carries the
+    runtime in its arm); a 5-item pilot of Qwen4-35B-A3B and Gemma 4 26B-A4B; further goals built in order of
+    cheapest scoring, tool-replay goals for the finalists only. To be accepted by the operator as an amendment.
