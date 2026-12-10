@@ -326,4 +326,14 @@ Cheaper signals need no labels: the no-answer rate, answer length and seconds pe
     to 3.81 GiB, peaking at the end of the run.
   - **Still open for stage 2:**
     - the Open WebUI image path;
-    - quantization and precision, null in the deployment fingerprint.
+    - quantization and precision, null in the deployment fingerprint;
+    - the harness's `dirty: true` on the runs (recorded commit de165aea against the pin 84ae3472), not explained.
+      The translation bake-off found the same flag came from committing run files while runs were still writing
+      (RFC-0017); whether that is the cause here is not checked.
+- 2026-12-10 — Later the same day:
+  - **The goal points at the v2 sets** (operator: "Repoint goal to v2"); the references' v2 scores come from the v1
+    runs re-scored, and their run-to-run spread from repeats (chipi/vision-bakeoff `docs/stage2/references-repeat-v1-v2.txt`).
+  - **Housekeeping (operator: "delete what we don't need"):** the 24 GB MME cache deleted, the catalog server stopped.
+  - **DGX order (operator):** ingestion's translation test first, then the translation bake-off's baseline (operator,
+    later the same day), then Gemma's v2 run (3 repeats, 8 sets, with the DGX memory log), then ingestion's top-up.
+    Gemma's v2 run started 16:31Z.
