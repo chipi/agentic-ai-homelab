@@ -426,3 +426,13 @@ image path.
     (RFC-0013 §9, rule 6: a checkpoint change re-baselines), so nothing more runs on v5 until it is settled.
 - 2026-12-10 — Reviewed by the advisor (Fable 5.1) for decisions missing from the RFCs; recorded in RFC-0013's
   Discussion the same day.
+- 2026-12-10 (later) — **The checkpoint study is closed** (operator, in Eval's session: "Conclusion is that we stay as
+  we are"; podcast-scraper-eval-data PREREG, "Closed"; goal `prod_llm_quant_build` dormant). Prod stays on NVFP4,
+  which is the chat bake-off's baseline. Neither reading was completed:
+  - AWQ by non-inferiority at 0.1 returns "too few": the harness's test needs 100+ items, and the study has 30.
+  - FP8's 3 items were not re-judged.
+
+  The operator's underlying question, the same quality for less memory, was not measured: the builds ran with
+  different KV caches (NVFP4 fp8 KV, 131,072 tokens; AWQ and FP8 16-bit KV, 65,536). If it is reopened, the
+  memory-matched test is AWQ with fp8 KV, recording weight size and KV capacity per build at the same
+  `gpu_memory_utilization`.
