@@ -13,7 +13,9 @@
     "docs/recipes/x3-storage-safety-copy-retirement.md": "removing the pre-subvolume safety copies on the X3 after the storage separation",
     "docs/wip/eval-harness-feedback-fleet.md": "the fleet session's running log of eval-harness friction and asks, each marked fixed, recorded or open",
     "docs/rfc/RFC-0013-chat-model-bakeoff.md": "Proposed. How chat models are evaluated: goals per use case, arms, guards, stages",
-    "docs/rfc/RFC-0014-chat-baseline-tuning.md": "In progress. Tuning the chat baseline before the bake-off; the runtime moved to the DGX"
+    "docs/rfc/RFC-0014-chat-baseline-tuning.md": "In progress. Tuning the chat baseline before the bake-off; the runtime moved to the DGX",
+    "docs/wip/translation-service-plan.md": "proposal: translation as a shared tool, en into 13 languages; RFC-0016 phase 2",
+    "docs/wip/DGX-SPARK-KNOWN-HARDWARE-ISSUE.md": "mitigated; the hypothesis log is closed (docs/history/0007)"
   },
   "sections": [
     {

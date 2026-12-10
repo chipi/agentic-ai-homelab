@@ -49,4 +49,4 @@ landed on an answer.
 - [RFC-0013 — The chat model bake-off: how we evaluate chat models](RFC-0013-chat-model-bakeoff.md) — *Proposed*
 - [RFC-0014 — Tuning the chat baseline before the bake-off](RFC-0014-chat-baseline-tuning.md) — *In progress*
 - [RFC-0015 — The vision model bake-off: how we evaluate the image reader](RFC-0015-vision-model-bakeoff.md) — *Accepted*
-- [RFC-0016 — The translation engine bake-off: is TranslateGemma 12B the right engine?](RFC-0016-translation-engine-bakeoff.md) — *Proposed*
+- [RFC-0016 — The translation engine bake-off](RFC-0016-translation-engine-bakeoff.md) — *Proposed*

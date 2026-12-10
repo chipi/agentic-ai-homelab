@@ -1,4 +1,4 @@
-# RFC-0016 — The translation engine bake-off: is TranslateGemma 12B the right engine?
+# RFC-0016 — The translation engine bake-off
 
 **Status:** Proposed (drafted 2026-12-10, for the operator's walk-through).
 **Relates to:** [RFC-0013](RFC-0013-chat-model-bakeoff.md) and [RFC-0015](RFC-0015-vision-model-bakeoff.md) (the
@@ -10,7 +10,7 @@ open since 2026-10-02), [eval-harness](https://github.com/chipi/eval-harness) (t
 
 ## Motivation
 
-The podcast pipeline translates non-English episodes into English before summary, GI and KG run on the English
+The podcast pipeline translates five languages into English. Summary, GI and KG run on the English
 render. Since the multilingual arc, the engine is `google/translategemma-12b-it`, bf16, on vLLM on the DGX at `:8005`
 (chipi/infra `infra/ai/vllm/translate/`), about 29 GiB in prod mode beside prod-vllm, llama-vision and the speech
 services.
