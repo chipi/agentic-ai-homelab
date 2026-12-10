@@ -35,13 +35,16 @@ One table, in `models.json`, mirroring the Claude Code agents in `~/.claude/agen
 
 | Role | Model | Tools | claude-gw tier |
 |---|---|---|---|
-| `advisor` | `ali-qwen4-max` | read, grep, bash | opus |
+| `advisor` | `ali-glm-54` | read, grep, bash | fable |
 | `planner` | `ali-glm-54` | read, grep, glob; may call the advisor | sonnet |
 | `implementer` | `ali-qwen37-plus` | all; may call the advisor | sonnet |
 | `reviewer` | `ali-deepseek-v4-pro` | read, grep, glob, bash; may call the advisor | sonnet |
 | `explore` (Claude's `Explore`) | `ali-deepseek-v41-flash` | read, grep, glob, bash | sonnet |
 | `tester` | `ali-qwen38-flash` | all but the advisor | haiku |
 | `docs-writer` | `ali-qwen38-flash` | all but the advisor | haiku |
+
+The ladder (operator, 2026-12-10): the advisor at the top on `ali-glm-54` (`claude-gw`'s fable tier), opus a step below on
+`ali-qwen4-max` (`models.json` `claude_tiers`, since no role names it).
 
 opencode, pi, Qwen Code and goose name them `ali-<role>` (so they never collide with the operator's own agents) and
 run each on the model above. The read-only roles get edit and write denied (opencode permissions) or left out of the

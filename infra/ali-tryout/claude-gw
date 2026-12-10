@@ -18,8 +18,8 @@ export ANTHROPIC_MODEL="$M"
 export ANTHROPIC_DEFAULT_OPUS_MODEL="$(env_get opus)" ANTHROPIC_DEFAULT_SONNET_MODEL="$M"
 export ANTHROPIC_DEFAULT_HAIKU_MODEL="$(env_get haiku)"
 # fable is a tier too (ANTHROPIC_DEFAULT_FABLE_MODEL): unmapped, a fable request reached the gateway as claude-fable-5-1, which
-# the plan key may not use (403, 2026-12-10). It goes to the opus tier's model, as the advisor role does.
-export ANTHROPIC_DEFAULT_FABLE_MODEL="$(env_get opus)"
+# the plan key may not use (403, 2026-12-10). It is the top of the ladder, the advisor role's model (models.json).
+export ANTHROPIC_DEFAULT_FABLE_MODEL="$(env_get fable)"
 export CLAUDE_CODE_MAX_CONTEXT_TOKENS=131072
 # Enter in /model writes the pick into ~/.claude/settings.json as the global default, which would put plain
 # `claude` (the Anthropic subscription) on a gateway model it can't reach: save it now, put it back after.

@@ -18,9 +18,10 @@
     {"alias": "ali-deepseek-v4-flash-0731", "plan": "deepseek-v4-flash-0731", "label": "DeepSeek V4 Flash (0731)"},
     {"alias": "ali-auto", "plan": "auto", "label": "Alibaba auto (the plan picks the model)"}
   ],
+  "claude_tiers": {"_": "A claude-gw tier no role names, and its model. The ladder (operator, 2026-12-10): the advisor at the top on glm-5.4 (the fable tier), opus a step below on qwen4-max.", "opus": "ali-qwen4-max"},
   "roles": {
     "_": "Subagent roles, mirroring the operator's Claude Code agents (~/.claude/agents); prompts in agents/<role>.md. alias: the plan model the role runs on. tools: read, grep, glob, bash, edit, write, advisor (may launch the advisor role). claude_tier: the tier claude-gw maps (opus and haiku to the aliases of their roles, sonnet to the model claude-gw starts on). claude_override: claude-gw passes the role as a session agent, so it runs on its tier whatever the operator's own agent file names; claude-gw also maps the fable tier to the opus model.",
-    "advisor": {"alias": "ali-qwen4-max", "claude_tier": "opus", "claude_override": true, "tools": ["read", "grep", "bash"],
+    "advisor": {"alias": "ali-glm-54", "claude_tier": "fable", "claude_override": true, "tools": ["read", "grep", "bash"],
       "description": "Deep-reasoning advisor for hard sub-decisions: architecture choices, tricky bug diagnosis, ambiguous specs, risky trade-offs. Consulted by the planner, implementer and reviewer when they hit something needing deep reasoning. Read-only; returns guidance, does not implement."},
     "planner": {"alias": "ali-glm-54", "claude_tier": "sonnet", "tools": ["advisor", "read", "grep", "glob"],
       "description": "Strategic planner: decompose a task into a concrete ordered plan, surface the critical files, and freeze the contracts/interfaces before implementation. Use before non-trivial multi-step work. Consults the advisor for hard architectural forks. Read-only."},

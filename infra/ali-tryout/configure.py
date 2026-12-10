@@ -35,7 +35,7 @@ for r, v in roles.items():
 
 
 def tier_alias(tier: str) -> str:
-    found = {v["alias"] for v in roles.values() if v["claude_tier"] == tier}
+    found = {v["alias"] for v in roles.values() if v["claude_tier"] == tier} or ({spec["claude_tiers"][tier]} if tier in spec.get("claude_tiers", {}) else set())
     assert len(found) == 1, f"claude-gw maps one model to the {tier} tier, the roles name {sorted(found)}"
     return found.pop()
 
@@ -88,8 +88,8 @@ def frontmatter(fields: list[str], body: str) -> str:
 
 
 # claude-gw: its env, picker, tier models and session agents
-tiers = {"opus": tier_alias("opus"), "haiku": tier_alias("haiku")}
-(DIR / "env").write_text(f"base_url={BASE}\ndefault={default}\nopus={tiers['opus']}\nhaiku={tiers['haiku']}\n")
+tiers = {t: tier_alias(t) for t in ("opus", "haiku", "fable")}
+(DIR / "env").write_text(f"base_url={BASE}\ndefault={default}\nopus={tiers['opus']}\nhaiku={tiers['haiku']}\nfable={tiers['fable']}\n")
 write_json(DIR / "claude-gw-settings.json", {"modelPicker": {"replaceBuiltInOptions": True, "options": [
     {"model": m["alias"], "label": m["label"], "description": "Alibaba token plan, via the homelab LiteLLM"}
     for m in models]}})
@@ -102,7 +102,7 @@ write_json(DIR / "claude-gw-agents.json", {
 guard = DIR / "restore_model.py"
 guard.unlink(missing_ok=True)
 guard.symlink_to(HERE / "restore_model.py")
-print(f"claude-gw: {len(models)} models in its picker; opus tier {tiers['opus']}, haiku tier {tiers['haiku']}, "
+print(f"claude-gw: {len(models)} models in its picker; opus tier {tiers['opus']}, haiku tier {tiers['haiku']}, fable tier {tiers['fable']}, "
       f"session agents: {', '.join(r for r, v in roles.items() if v.get('claude_override'))}")
 
 # opencode: an `alibaba` provider (Anthropic protocol through LiteLLM, as the existing `homelab` provider) and ali-<role> agents
