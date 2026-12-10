@@ -1,6 +1,6 @@
 # RFC-0016 — The translation engine bake-off
 
-**Status:** Accepted (operator, 2026-12-10; drafted the same day).
+**Status:** Accepted (operator, 2026-12-10; drafted the same day). Stage 2 revised by [RFC-0017](RFC-0017-translation-bakeoff-stage2.md).
 **Relates to:** [RFC-0013](RFC-0013-chat-model-bakeoff.md) and [RFC-0015](RFC-0015-vision-model-bakeoff.md) (the
 chat and vision bake-offs; this RFC follows their method, for translation),
 [`docs/wip/translation-service-plan.md`](../wip/translation-service-plan.md) (the 2026-11-04 proposal: translation as a

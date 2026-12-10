@@ -7,6 +7,11 @@
   ],
   "max_bytes": 30000,
   "purposes": {
+    "infra/glitchtip/projects.json": "the GlitchTip projects of other repos (Close Listening, Orrery, websites, eval-harness)",
+    "docs/rfc/RFC-0017-translation-bakeoff-stage2.md": "Accepted. Stage 1 record and the revised design",
+    "docs/adr/ADR-0013-x3-staging-docker-engine.md": "Accepted. robotics-lab's staging engine on the X3: its own socket, sudo-only deploy",
+    "docs/adr/ADR-0006-mac-mini-observability-provisioning.md": "Accepted. The mini as observability host: fresh start, sops provisioning",
+    "docs/adr/ADR-0014-homelab-backups-storage-box.md": "Accepted. Backups to the Hetzner Storage Box with restic, a sub-account per host",
     "workstation/storage/README.md": "the Btrfs subvolume layout of the Linux workstation (/work, docker, containerd outside the OS rollback); why: ADR-0011",
     "workstation/tmux/README.md": "tmux sessions that survive a crash or reboot of the Linux workstation; why: ADR-0012",
     "infra/langfuse/views/README.md": "Langfuse dashboards and saved views, created as code by build.py",

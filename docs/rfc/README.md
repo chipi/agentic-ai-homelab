@@ -50,3 +50,4 @@ landed on an answer.
 - [RFC-0014 — Tuning the chat baseline before the bake-off](RFC-0014-chat-baseline-tuning.md) — *In progress*
 - [RFC-0015 — The vision model bake-off: how we evaluate the image reader](RFC-0015-vision-model-bakeoff.md) — *Accepted*
 - [RFC-0016 — The translation engine bake-off](RFC-0016-translation-engine-bakeoff.md) — *Accepted*
+- [RFC-0017 — The translation bake-off, stage 2](RFC-0017-translation-bakeoff-stage2.md) — *Accepted*
