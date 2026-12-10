@@ -63,7 +63,7 @@ Episode text is the shows' content: the repo stays private, and no transcript is
 
 | Set | What | Role |
 |---|---|---|
-| `tr_episodes_v1` | ~60 real units per language (300), drawn by seed from the pipeline's own non-English reference shows, in the unit format the pipeline sends (numbered sentences, one turn) | deciding |
+| `tr_episodes_v1` | ~60 real units per language (300), a fresh draw by seed from non-English episodes the pipeline has transcribed, none from the 2026-10 reference shows, in the unit format the pipeline sends (numbered sentences, one turn) | deciding |
 | `tr_hard_v1` | the failure modes as items: content-free units, units near the 2,048-token cap, names and numbers, titles, units the baseline refused or truncated in past runs | guard |
 | `tr_flores_v1` | FLORES-200 devtest, 100 sentences per language into English, with human references | context: comparable with published numbers, and a check that the reference-free scores agree with reference-based ones |
 
@@ -86,7 +86,9 @@ There is no human reference for the episodes, so the deciding set is scored thre
   reused, not rewritten.
   - The judges are validated before they decide anything, as in RFC-0014: a calibration judge (Claude), two plan
     judges, and agreement thresholds written first.
-  - A sample is checked by the operator where they read the language.
+  - No human anchor: the operator reads none of the five languages (2026-12-10). The judges are anchored on FLORES
+    instead: on its 500 sentences with human references, a judge's scores must rank arms as chrF and COMET do
+    before it scores the episodes.
   - Judges get an explicit `max_tokens` (16k or more for reasoning models; eval-harness's default of 1,500 cuts them
     off).
 - **Reference-free metrics, the deciding set:** MetricX-24 QE, if its licence allows (to check; CometKiwi is
@@ -112,15 +114,15 @@ There is no human reference for the episodes, so the deciding set is scored thre
 | MiLMMT-46-12B | ADR-157's eligible fallback |
 | LMT-60-8B | ADR-157's eligible fallback; apache-2.0, which would end the Gemma-terms question |
 | Qwen3-30B-A3B (prod-vllm, already loaded) | zero extra memory. ADR-157 rejected it as a general model translating its own input; here that is a hypothesis to measure, not a given |
-| Hosted references: qwen4-max and deepseek-v4.1-flash on the Alibaba plan ($0) | a ceiling and a sanity check, as in RFC-0015. Content leaves the infra, so they are references, never candidates |
+| Hosted references: qwen4-max and deepseek-v4.1-flash on the Alibaba plan ($0), DeepL (paid, operator 2026-12-10) | a ceiling and a sanity check, as in RFC-0015. Content leaves the infra, so they are references, never candidates. DeepL is a dedicated MT engine: a ceiling from outside the LLM family |
 
 - **Prompt:** each arm gets its own template, with the same unit format, because following the format is part of
   the job.
 - **Not run:**
   - NLLB-200 (licence cc-by-nc);
   - Hunyuan-MT (its licence excludes the EU);
-  - DeepL and Google Translate as candidates (data leaves the infra, unpinnable versions). DeepL as a paid reference
-    is an open question.
+  - DeepL and Google Translate as candidates (data leaves the infra, unpinnable versions). DeepL runs as a
+    reference only.
 
 ### 6. The decision rule (written before any candidate runs)
 
@@ -149,16 +151,14 @@ There is no human reference for the episodes, so the deciding set is scored thre
 4. **Decide:** the result goes to podcast_scraper (#2251, an ADR-157 amendment); infra deploys.
 5. **Monitor:** the pipeline's own judge on a sample of nightly units, against the bake-off's numbers.
 
-## Open questions
+## Open questions (answered by the operator, 2026-12-10)
 
-1. **DeepL as a paid reference?** About $25 per million characters. The deciding set is ~300 units, a few dollars,
-   but the episode text leaves the infra.
-2. **Who reads what:** which of the five languages can the operator check by eye? It decides where the judge
-   validation has a human anchor.
-3. **Episodes:** reuse the reference shows already judged in 2026-10 (comparable with those numbers), or a fresh
-   draw (no overlap with any prompt tuning)?
-4. **Phase 2 timing:** start en→X for Orrery right after the decision, or only when the shared translation service
-   is built?
+1. **DeepL as a paid reference:** yes. About $25 per million characters, a few dollars for the ~300 units; the
+   episode text leaves the infra for it.
+2. **Who reads what:** none of the five languages. The judges are anchored on FLORES (§3).
+3. **Episodes:** a fresh draw, with no overlap with the 2026-10 reference shows or any prompt tuning.
+4. **Phase 2:** distant future. The goal of this RFC is the five languages, and the podcast pipeline running the
+   best choice in prod.
 
 ## Alternatives considered
 
@@ -175,3 +175,9 @@ There is no human reference for the episodes, so the deciding set is scored thre
   - Scope: the pipeline's five languages first; a homelab RFC and its own repo (operator).
   - Facts gathered from podcast_scraper (ADR-157, MULTILINGUAL_ARC, the non-English reference-show notes), chipi/infra
     and this repo's translation-service plan.
+- 2026-12-10 — The operator's answers to the open questions (recorded above):
+  - DeepL is a paid reference.
+  - The operator reads none of the five languages, so the judges are anchored on FLORES.
+  - The episodes are a fresh draw.
+  - en→X is distant future.
+  - The aim, in the operator's words: the five languages, and the podcast pipeline running the best choice in prod.
