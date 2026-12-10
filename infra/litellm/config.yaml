@@ -830,6 +830,43 @@ model_list:
       input_cost_per_token: 0.000008
       output_cost_per_token: 0.00004
 
+  # ── the translation bake-off (chipi/translation-bakeoff, RFC-0016), 2026-12-10 ───────
+  #
+  # The chat arms and references, each through its own alias. The key `translation-bakeoff` holds these aliases
+  # only, $1 cap as a guard (all are $0; operator, 2026-12-10). TranslateGemma is not here: the adapter reaches it as
+  # production does, through the /v1/translate/v1/* pass-through. Added at runtime (/model/new) too.
+  - model_name: transbake-qwen3-30b-dgx
+    litellm_params:
+      model: hosted_vllm/NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4
+      api_base: http://100.69.49.126:8003/v1
+      api_key: EMPTY
+      timeout: 900
+      num_retries: 0
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: transbake-qwen4-max
+    litellm_params:
+      model: anthropic/qwen4-max
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 300
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  - model_name: transbake-dsv41flash
+    litellm_params:
+      model: anthropic/deepseek-v4.1-flash
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 300
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+
 litellm_settings:
   # full-package observability from day one (operator requirement):
   # Langfuse traces on success+failure, GlitchTip (sentry-compatible) on failure
