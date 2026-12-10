@@ -54,7 +54,7 @@ so the prompt tells them to name the fork in their return instead.
 `haiku` = the tester's and docs-writer's model (they must agree; `configure.py` checks), `sonnet` = the model you start
 `claude-gw` on, so the planner, implementer, reviewer and Explore run on the start model, not on their table model.
 `CLAUDE_CODE_SUBAGENT_MODEL` (one model for every subagent) is unset. The operator's `advisor` agent says
-`model: fable`, which has no tier variable, so `claude-gw` passes the advisor as a session agent (`--agents`, from
+`model: fable`. `claude-gw` maps the fable tier (`ANTHROPIC_DEFAULT_FABLE_MODEL`) to the opus tier's model, and passes the advisor as a session agent (`--agents`, from
 `~/.config/ali-tryout/claude-gw-agents.json`, written by `configure.py`) with `model: opus`; a session agent takes
 precedence over the user's agent of the same name. Change the table, run `install.sh` again.
 

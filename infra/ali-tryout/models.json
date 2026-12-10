@@ -19,7 +19,7 @@
     {"alias": "ali-auto", "plan": "auto", "label": "Alibaba auto (the plan picks the model)"}
   ],
   "roles": {
-    "_": "Subagent roles, mirroring the operator's Claude Code agents (~/.claude/agents); prompts in agents/<role>.md. alias: the plan model the role runs on. tools: read, grep, glob, bash, edit, write, advisor (may launch the advisor role). claude_tier: the tier claude-gw maps (opus and haiku to the aliases of their roles, sonnet to the model claude-gw starts on). claude_override: claude-gw passes the role as a session agent, because the operator's own agent file names a model (fable) that has no tier variable.",
+    "_": "Subagent roles, mirroring the operator's Claude Code agents (~/.claude/agents); prompts in agents/<role>.md. alias: the plan model the role runs on. tools: read, grep, glob, bash, edit, write, advisor (may launch the advisor role). claude_tier: the tier claude-gw maps (opus and haiku to the aliases of their roles, sonnet to the model claude-gw starts on). claude_override: claude-gw passes the role as a session agent, so it runs on its tier whatever the operator's own agent file names; claude-gw also maps the fable tier to the opus model.",
     "advisor": {"alias": "ali-qwen4-max", "claude_tier": "opus", "claude_override": true, "tools": ["read", "grep", "bash"],
       "description": "Deep-reasoning advisor for hard sub-decisions: architecture choices, tricky bug diagnosis, ambiguous specs, risky trade-offs. Consulted by the planner, implementer and reviewer when they hit something needing deep reasoning. Read-only; returns guidance, does not implement."},
     "planner": {"alias": "ali-glm-54", "claude_tier": "sonnet", "tools": ["advisor", "read", "grep", "glob"],
