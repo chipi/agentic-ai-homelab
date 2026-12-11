@@ -52,6 +52,14 @@ https://searxng.tail6d0ed4.ts.net {
 	reverse_proxy searxng:8080
 }
 
+# The translation service (chipi/translation-service, RFC-0018): MCP at /mcp for the harnesses, OpenAPI and HTTP for
+# Open WebUI and plain callers. No login of its own, like searxng: tailnet-only is the control, and its gateway key
+# reaches only translate and translate-cloud. On translation_ui, created by its compose: deploy it first.
+https://translate.tail6d0ed4.ts.net {
+	bind tailscale/translate
+	reverse_proxy translation-service:8000
+}
+
 # The second brain's three read-only MCP servers, for the chat UIs on the X3 (Open WebUI tool servers).
 # Each checks its own bearer token. Only these three paths pass; everything else on n8n's port stays
 # unreachable. The library is on library_ui (infra/second-brain); docs and tasks are n8n MCP flows over
