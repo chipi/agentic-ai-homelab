@@ -1,0 +1,81 @@
+# Translation engine: the working plan
+
+**Status:** live checklist, opened 2026-12-11 so no step is dropped. The design and every decision are in
+[RFC-0017](../rfc/RFC-0017-translation-bakeoff-stage2.md) (the bake-off, D1-D39) and
+[RFC-0018](../rfc/RFC-0018-translation-service.md) (the service); this note only tracks what is done, running and
+next. Work: [chipi/translation-bakeoff](https://github.com/chipi/translation-bakeoff) (private). Strike items when
+done (`- [x] ~~text~~ — note (date)`); close the note when the engine has run in prod and RFC-0018's service ships
+(`wip/README.md`, "Closing a note").
+
+The engine is the operator's **universal translation engine** (D38): the podcasts are its first use case, the service
+for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
+
+## Open decisions (the operator)
+
+- [ ] The CometKiwi margin: 0.0027 proposed (D28), noise floor 0.0013.
+- [ ] DeepL's quota: raise it for the 19 missing Portuguese units of `tr_episodes_v3`, or leave DeepL on the older
+  sets (D25).
+- [ ] The candidates' weights on the DGX (MiLMMT 23 GB, LMT-60 16 GB in `/opt/llm-models/huggingface`): keep until
+  the decision, then remove (infra cannot write there; the operator's login can).
+- [ ] Which cloud model serves `translate-cloud`, with its cost (RFC-0018 §7).
+
+## 1. Finish the measurements (stage 2)
+
+- [x] ~~`tr_episodes_v3`, 292 units, on TranslateGemma, LMT-60, MiLMMT, qwen4-max, deepseek; DeepL 273~~ — 2026-12-10
+- [x] ~~CometKiwi, MetricX QE, paired non-inferiority, the noise floor~~ — 2026-12-11
+- [x] ~~`tr_hard_v1`, 133 units, on all six arms~~ — 2026-12-11
+- [x] ~~The advisor's review, both RFCs updated (§14, D27-D39)~~ — 2026-12-11
+- [ ] **TranslateGemma FP8** (D27) on v3 and the hard set, in infra's window — running 2026-12-11; then tell infra
+  "TG FP8 done" (llama-vision back after it, the operator's priority)
+- [ ] **TranslateGemma on the packed FLORES and Europarl sets**, then paired reference-based chrF and COMET against
+  LMT-60's runs on the same items — running 2026-12-11
+- [ ] CometKiwi and MetricX on the hard set (all arms) and on TranslateGemma FP8; paired tests with the margin
+- [ ] Read deepseek's line-count failures unit by unit (RFC-0017 "Not covered")
+- [ ] The rules still missing from the adapter: `finish_reason` (a truncated unit fails), names and numbers carried
+  over, and the reproduction check against production's `prod_english` (RFC-0017 §1)
+- [ ] MiLMMT on the packed sets, only if it stays a contender
+
+## 2. The data inside the harness
+
+- [ ] CometKiwi, MetricX and COMET into the harness's records: `score()` looks them up by item text and output, then
+  `evh rescore` over every run ($0), so the leaderboard and paired tests read them directly
+- [ ] The reading view: `evh sheet-show` / `comparison-items` for the operator's side-by-side reading
+- [ ] Catalog screenshots of the baseline for the operator (asked 2026-12-10, not yet done)
+
+## 3. The whole document (goal 2)
+
+- [ ] Goal 2's podcast set: the nine whole episodes in the inboxes, production's own TranslateGemma translation as the
+  baseline arm (D34)
+- [ ] Document-context CometKiwi (`enable_context`) and the term-consistency ratio over them (D32), $0 for the baseline
+- [ ] The candidates on the whole episodes (one DGX window, about 600 units)
+- [ ] The judge (GEMBA-MQM plus the document categories), validated (D33): synthetic Frankensteins, then the ~30
+  CometKiwi/MetricX disagreement items, then the operator's span reading of two whole episodes
+- [ ] The judge on the disagreement set; the per-language gate (D29)
+
+## 4. Decide and ship (first use case: the podcasts)
+
+- [ ] The decision on goal 1, the hard set, the judge and TranslateGemma FP8 (D35); recorded in RFC-0017
+- [ ] If LMT-60: the pipeline's adapter splits per sentence, or wait for the service (D36)
+- [ ] Canary: a few nightly episodes on the new alias, RFC-0016 §7 step 5's monitor sample, rollback by alias (D35)
+- [ ] Swap in prod and let it run (D39), with the infra and podcast sessions
+
+## 5. Orrery (alongside, out of English)
+
+- [ ] Check Orrery's licence and provenance rules (ADR-047) for its text in the private bake-off repo
+- [ ] Build one set per kind: `tr_orrery_essays_v1`, `tr_orrery_encyclopedia_v1`, `tr_orrery_missions_v1`,
+  `tr_orrery_terms_v1` (§9)
+- [ ] Check which of the 13 locales each engine supports
+- [ ] Judge end to end against Orrery's Claude translations, blind, both orders, a judge from another family (D31);
+  validate it on WMT's human MQM annotations
+
+## 6. The service (second use case, RFC-0018; after the swap has run in prod, D39)
+
+- [ ] The `/tokenize` check, then the `translate` model alias (hosted vLLM) and `translate-podcast` without fallback
+- [ ] The service: segmentation, units with context, assembly; then the glossary and repairs via an editor alias
+- [ ] MCP and OpenAPI faces; Claude Code and Open WebUI wired
+- [ ] Evaluated as goal 3; the podcast pipeline moves to it last
+
+## Deferred, not dropped
+
+- TranslateGemma 27B and Qwen3-30B-A3B as arms (D37): only if D27 leaves the question open.
+- The wider podcast draw (more feeds and topics, §10): for goal 2's per-language reading once the judge is validated.

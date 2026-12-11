@@ -14,7 +14,8 @@ here is tracked in git, so it's findable and diffable.
 - `x3-assistant-v1-plan.md` — the local assistant on the X3 (RFC-0008): step 1 (the assistant, phases 0–7), step 2 (the model in Grafana, Langfuse, Home Assistant), step 3 (use cases around them).
 - `x3-assistant-evals.md` — what to evaluate across the RFC-0008 work with the eval harness: goals G1–G8, dataset, labels and scoring per goal, what exists, open questions (to do with the operator).
 - `eval-harness-feedback-fleet.md` — the fleet session's running log of eval-harness friction, gaps and what helped (2026-11-04 onwards), each with its status.
-- `translation-service-plan.md` — proposal (2026-11-04): the translation model as a tool (one service; MCP, OpenAPI and HTTP faces for Claude Code, the X3 assistant and the podcast pipeline) and a model bakeoff in eval-harness; open questions for the operator.
+- `translation-bakeoff-plan.md` — the translation engine's live checklist (2026-12-11): what is done, running and next for RFC-0017 and RFC-0018.
+- `translation-service-plan.md` — superseded by RFC-0018 (2026-12-11); proposal (2026-11-04): the translation model as a tool (one service; MCP, OpenAPI and HTTP faces for Claude Code, the X3 assistant and the podcast pipeline) and a model bakeoff in eval-harness; open questions for the operator.
 
 ## Closing a note
 
