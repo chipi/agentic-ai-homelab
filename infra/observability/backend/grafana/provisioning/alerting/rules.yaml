@@ -4128,7 +4128,7 @@ groups:
               expression: reduced
               conditions: [{ evaluator: { type: lt, params: [1] } }]
 
-      # Corpus snapshot (backup-corpus-prod, 05:37Z; operator, 2026-11-07), same shape. 30-day replay
+      # Corpus snapshot (backup-corpus-prod; 05:37Z from 2026-11-07, 08:00Z from 2026-12-02, 17:00Z with chipi/infra 4b3f7fb), same shape. 30-day replay
       # (10-08..11-07): 2 firings, both real gaps: 47.8 h (10-16 10:13 .. 10-18 10:01, a day with no
       # backup) and 27.5 h (10-10 11:50 .. 10-11 15:19). Same thin margin on normal days as the
       # app-data rules (GitHub starts it 335-492 min late).
@@ -4139,7 +4139,7 @@ groups:
         noDataState: Alerting
         labels: { severity: warning, kind: infra, instance: prod-podcast, service: podcast-backups, environment: prod }
         annotations:
-          summary: "No successful corpus snapshot backup for over 26 hours (VictoriaLogs ops events: event_type:backup surface:corpus status:success). The nightly 05:37Z backup-corpus-prod failed or did not start: chipi/infra Actions → backup-corpus-prod. GitHub runs it 5.5-8 h late on a normal day. Until it runs, a lost volume loses every episode processed since the last snapshot."
+          summary: "No successful corpus snapshot backup for over 26 hours (VictoriaLogs ops events: event_type:backup surface:corpus status:success). backup-corpus-prod is scheduled at 08:00Z (17:00Z once chipi/infra 4b3f7fb deploys), but GitHub starts it 8.5-22.8 h late (measured 2026-12-02..11); a start inside the nightly can exhaust its 330-min quiet wait and skip that day. Check chipi/infra Actions → backup-corpus-prod: a failed `quiet` job means the nightly overlapped. Until a run succeeds, a lost volume loses every episode processed since the last snapshot."
         data:
           - refId: q
             relativeTimeRange: { from: 93600, to: 0 }
