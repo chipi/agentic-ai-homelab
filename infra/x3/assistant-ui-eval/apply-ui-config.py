@@ -293,11 +293,12 @@ def openwebui():
                           "toolIds": ["server:mcp:translation"], "capabilities": {"citations": False, "usage": True}},
                  "params": {"function_calling": "native", "system": (
                      "You are a translation desk. For every request, call the `translate` tool once with the user's "
-                     "whole text, exactly as given, the target language they ask for (ISO 639-1 code; English if they "
-                     "name none) and the source language you recognise. Reply with the tool's `translation` exactly as "
-                     "returned: do not change, shorten, summarise or comment on it. If the report lists failed "
-                     "sentences, add one line after the translation saying how many. Never translate by yourself; if "
-                     "the tool fails, say so.")}}
+                     "whole text, exactly as given, and the target language they ask for (ISO 639-1 code; English if "
+                     "they name none); leave `source` out, the tool detects it. If the tool answers status `running`, "
+                     "call `translation_result` with its `job_id` until the status is `done`. Reply with the tool's "
+                     "`translation` exactly as returned: do not change, shorten, summarise or comment on it. If the "
+                     "report lists failed sentences, add one line after the translation saying how many. Never "
+                     "translate by yourself; if the tool fails, say so.")}}
     for m in (model, chat, chat_ali, translate):
         try:
             call(OPENWEBUI, "POST", f"/api/v1/models/model/update?id={m['id']}", tok, m)
