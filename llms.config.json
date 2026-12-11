@@ -9,7 +9,7 @@
   "purposes": {
     "infra/glitchtip/projects.json": "the GlitchTip projects of other repos (Close Listening, Orrery, websites, eval-harness)",
     "docs/rfc/RFC-0017-translation-bakeoff-stage2.md": "Accepted. Stage 1 record and the revised design",
-    "docs/rfc/RFC-0018-translation-service.md": "Proposed. The translation service, any engine",
+    "docs/rfc/RFC-0018-translation-service.md": "Proposed. The translation service",
     "docs/adr/ADR-0013-x3-staging-docker-engine.md": "Accepted. robotics-lab's staging Docker engine on the X3",
     "docs/adr/ADR-0006-mac-mini-observability-provisioning.md": "Accepted. The mini as observability host: fresh start, sops provisioning",
     "docs/adr/ADR-0014-homelab-backups-storage-box.md": "Accepted. Backups to the Hetzner Storage Box with restic",
@@ -17,10 +17,11 @@
     "workstation/tmux/README.md": "tmux sessions that survive a crash or reboot of the Linux workstation; why: ADR-0012",
     "infra/langfuse/views/README.md": "Langfuse dashboards and saved views, created as code by build.py",
     "docs/recipes/x3-storage-safety-copy-retirement.md": "removing the pre-subvolume safety copies on the X3 after the storage separation",
-    "docs/wip/eval-harness-feedback-fleet.md": "the fleet session's running log of eval-harness friction and asks, each marked fixed, recorded or open",
+    "docs/wip/eval-harness-feedback-fleet.md": "the fleet session's log of eval-harness friction",
     "docs/rfc/RFC-0013-chat-model-bakeoff.md": "Accepted. How chat models are evaluated",
     "docs/rfc/RFC-0014-chat-baseline-tuning.md": "In progress. Tuning the chat baseline before the bake-off",
-    "docs/wip/translation-service-plan.md": "proposal: translation as a shared tool, en into 13 languages; RFC-0016 phase 2",
+    "docs/wip/translation-service-plan.md": "superseded by RFC-0018",
+    "docs/wip/translation-bakeoff-plan.md": "live checklist for RFC-0017 and RFC-0018",
     "docs/wip/DGX-SPARK-KNOWN-HARDWARE-ISSUE.md": "mitigated; the hypothesis log is closed (docs/history/0007)"
   },
   "sections": [
