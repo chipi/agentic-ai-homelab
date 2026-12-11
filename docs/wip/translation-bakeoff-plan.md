@@ -1,7 +1,7 @@
 # Translation engine: the working plan
 
 **Status:** live checklist, opened 2026-12-11 so no step is dropped. The design and every decision are in
-[RFC-0017](../rfc/RFC-0017-translation-bakeoff-stage2.md) (the bake-off, D1-D39) and
+[RFC-0017](../rfc/RFC-0017-translation-bakeoff-stage2.md) (the bake-off, D1-D44) and
 [RFC-0018](../rfc/RFC-0018-translation-service.md) (the service); this note only tracks what is done, running and
 next. Work: [chipi/translation-bakeoff](https://github.com/chipi/translation-bakeoff) (private). Strike items when
 done (`- [x] ~~text~~ — note (date)`); close the note when the engine has run in prod and RFC-0018's service ships
@@ -12,12 +12,16 @@ for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
 
 ## Open decisions (the operator)
 
-- [ ] The CometKiwi margin: 0.0027 proposed (D28), noise floor 0.0013.
-- [ ] DeepL's quota: raise it for the 19 missing Portuguese units of `tr_episodes_v3`, or leave DeepL on the older
-  sets (D25).
+- [x] ~~The CometKiwi margin~~ — 0.0027 (D40, 2026-12-11)
+- [x] ~~DeepL's quota~~ — no paid quota; DeepL stays a reference point (D43, 2026-12-11)
+- [x] ~~The document-context measure~~ — MetricX over 2-3-unit windows, descriptive; term consistency and the
+  validated judge decide (D41, 2026-12-11)
+- [x] ~~A DGX window for the whole episodes~~ — one window, FP8 + LMT-60 + MiLMMT, FP8's memory measured (D42);
+  requested from infra 2026-12-11, the operator's priority one
 - [ ] The candidates' weights on the DGX (MiLMMT 23 GB, LMT-60 16 GB in `/opt/llm-models/huggingface`): keep until
   the decision, then remove (infra cannot write there; the operator's login can).
-- [ ] Which cloud model serves `translate-cloud`, with its cost (RFC-0018 §7).
+- [ ] Which cloud model serves `translate-cloud`, with its cost (RFC-0018 §7) — decided when the service is built
+  (D44).
 
 ## 1. Finish the measurements (stage 2)
 
@@ -25,11 +29,14 @@ for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
 - [x] ~~CometKiwi, MetricX QE, paired non-inferiority, the noise floor~~ — 2026-12-11
 - [x] ~~`tr_hard_v1`, 133 units, on all six arms~~ — 2026-12-11
 - [x] ~~The advisor's review, both RFCs updated (§14, D27-D39)~~ — 2026-12-11
-- [ ] **TranslateGemma FP8** (D27) on v3 and the hard set, in infra's window — running 2026-12-11; then tell infra
-  "TG FP8 done" (llama-vision back after it, the operator's priority)
-- [ ] **TranslateGemma on the packed FLORES and Europarl sets**, then paired reference-based chrF and COMET against
-  LMT-60's runs on the same items — running 2026-12-11
-- [ ] CometKiwi and MetricX on the hard set (all arms) and on TranslateGemma FP8; paired tests with the margin
+- [x] ~~**TranslateGemma FP8** (D27) on v3 and the hard set~~ — 2026-12-11: rules .9966 / .9925 (one Italian unit,
+  twice), Kiwi .8236 vs .8247, MetricX 4.11 vs 4.12, paired lower95 -0.0027: on the line (D40)
+- [x] ~~**TranslateGemma on the packed FLORES and Europarl sets**, paired against LMT-60~~ — 2026-12-11: FLORES COMET
+  -0.0009 for LMT-60 (148/150), Europarl -0.0033 (125/175); TG merged lines in 26 of 300 Europarl units
+- [x] ~~CometKiwi on the hard set (all arms) and TranslateGemma FP8; paired tests~~ — 2026-12-11
+- [ ] **The D42 window:** TranslateGemma FP8, LMT-60, MiLMMT on `tr_episodes_whole_v1`, FP8's memory measured;
+  paired Kiwi against production's ledger, term consistency per arm
+- [ ] MetricX on the hard set (all arms)
 - [ ] Read deepseek's line-count failures unit by unit (RFC-0017 "Not covered")
 - [ ] The rules still missing from the adapter: `finish_reason` (a truncated unit fails), names and numbers carried
   over, and the reproduction check against production's `prod_english` (RFC-0017 §1)
