@@ -1,6 +1,6 @@
 # RFC-0018 — The translation service
 
-**Status:** Proposed (drafted 2026-12-11 for the operator and the advisor's review).
+**Status:** Proposed (drafted 2026-12-11 for the operator and the advisor's review; §7's fallback decided by the operator the same day).
 **Relates to:** [RFC-0017](RFC-0017-translation-bakeoff-stage2.md) (the bake-off that chooses the engine; this RFC is
 the service that engine runs behind, and the same whichever engine wins), [RFC-0016](RFC-0016-translation-engine-bakeoff.md),
 and [`docs/wip/translation-service-plan.md`](../wip/translation-service-plan.md) (the 2026-11-04 proposal, which this
@@ -98,8 +98,22 @@ The DGX's translation model runs only in GPU modes `prod` and `ollama`. Options:
 | B. A paid hosted model as fallback (the bake-off's references are candidates: qwen4-max on the Alibaba plan, flat; DeepL, quota) | per use | always answers; the report names the fallback engine |
 | C. A queue: accept the job, translate when the engine is back | $0 | for Orrery's batch work, not the chat |
 
-Recommended: A for the chat, C for batch callers, B only if the operator wants translation in the chat at any hour.
-The operator decides.
+**Decided (operator, 2026-12-11): B, through LiteLLM, local first and then the cloud, the same pattern as vision and
+chat.** LiteLLM is the proxy: the service calls one alias, `translate`, served by the DGX engine, and LiteLLM's
+`fallbacks` send the call to `translate-cloud` when the local engine fails or is down, as `vision` falls back to
+`vision-cloud` and `assistant` to `assistant-cloud` today (`infra/litellm/config.yaml`, the `fallbacks` line). The
+report names the engine that answered (the response's `model`). Which cloud model serves `translate-cloud`, and on
+which plan, is to be proposed with its cost: the bake-off's references are the candidates (qwen4-max led CometKiwi
+on every language; the vision and chat fallbacks use the Alibaba token plan).
+
+One technical point to settle when it is built: LiteLLM's fallback re-sends the same request body, so both engines
+must accept the same request. Vision works because both sides speak chat completions with an image. TranslateGemma
+today is called through raw completions with its own template, which a cloud chat model does not expect. Two ways:
+(1) serve the local engine through chat completions with a prompt both sides accept (to be checked: TranslateGemma's
+chat template wants structured language codes, not free text); or (2) keep the per-engine adapter in the service
+and let LiteLLM fall back between two aliases that each take their own format, the service reading which one answered
+and rendering for it. (1) keeps LiteLLM the only router, as the operator wants; (2) is the fallback if (1) costs
+quality. A queue (C) stays an option for batch callers that would rather wait than pay.
 
 ## How it is evaluated
 
@@ -143,5 +157,7 @@ encyclopedia, whole podcast episodes).
 ## Discussion
 
 - 2026-11-04 — The operator's idea: translation as a tool for other AIs and harnesses (`docs/wip/translation-service-plan.md`).
+- 2026-12-11 — The operator: when the DGX engine is down, LiteLLM falls back to a cloud model, local first, as for
+  vision and chat (§7, decided).
 - 2026-12-11 — The operator: the service is a separate problem from the bake-off and comes next; the chat should
   send "translate" to it and get the whole translation back. Drafted from the 2026-11-04 plan and RFC-0017 §7 and §11.
