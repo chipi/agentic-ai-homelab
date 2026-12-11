@@ -17,7 +17,7 @@ Translation is used in three places, and each would otherwise solve the same pro
   the whole translation back, without the agent splitting text, stitching it, or knowing any engine's format.
 
 The operator, 2026-12-11: the engine is a universal translation engine, the podcasts its first use case (RFC-0017
-D38); the service is a separate problem from choosing the engine, and works the same way whatever
+D38), and this service is its second use case (D39); the service is a separate problem from choosing the engine, and works the same way whatever
 wins. A document is not a list of paragraphs: translated piece by piece it can read like a Frankenstein (RFC-0017 §6),
 so the service, not the caller, is where a document is made whole.
 
@@ -151,12 +151,13 @@ encyclopedia, whole podcast episodes).
 ## Order
 
 1. The advisor reviewed it with RFC-0017's stage 3 (2026-12-11; changes made in §2 and §7).
-2. The `/tokenize` check (§7) and the `translate` model alias, before any code.
-3. Build the service on TranslateGemma (prod's engine today) with segmentation, units with context and assembly;
+2. **Not before** the bake-off's engine is swapped into prod and has run there (RFC-0017 D39, operator 2026-12-11).
+3. The `/tokenize` check (§7) and the `translate` model alias, before any code.
+4. Build the service on the engine prod runs then, with segmentation, units with context and assembly;
    then the glossary and the checks.
-4. The MCP and OpenAPI faces; wire Claude Code and Open WebUI.
-5. Evaluate it as goal 3; swap the engine when RFC-0017 picks one.
-6. The podcast pipeline moves to it (the podcast session), on its no-fallback alias.
+5. The MCP and OpenAPI faces, so other agents use it from their harnesses; wire Claude Code and Open WebUI.
+6. Evaluate it as goal 3; later engine changes are a swap of alias and adapter.
+7. The podcast pipeline moves to it (the podcast session), on its no-fallback alias.
 
 ## Non-goals
 

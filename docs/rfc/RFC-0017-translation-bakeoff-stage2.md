@@ -364,6 +364,7 @@ FLORES figures, the rules_pass and speed caveats, the whole-episode set).
 | D36 | **LMT-60 cannot enter today's pipeline** without per-sentence splitting (D20): putting it in prod means the service (RFC-0018) first, or a change in the pipeline's adapter. Option B (source context, §7) is not available to it, since it merges lines | recorded so the choice is not made without it | advisor |
 | D37 | Arms named and never run: TranslateGemma 27B and Qwen3-30B-A3B (prod-vllm, the `transbake-qwen3-30b-dgx` alias) **are deferred**, not dropped; D27 runs first, and they run only if it leaves the question open | they were in RFC-0016 §5 and §3 above without a record of why they did not run | agent, recorded |
 | D38 | **The engine is the operator's universal translation engine, not a podcast engine.** The podcasts are its first use case; Orrery and the chat follow, through the service (RFC-0018). The harness goal `podcast_translation` is that first use case's goal, and each later use case gets its own goal over the shared datasets (§13) | the operator, 2026-12-11 | operator |
+| D39 | **The order: decide, swap in prod, let it run, then the service.** The chosen engine replaces TranslateGemma in prod (canary first, D35) and runs there; only after that is the service (RFC-0018) built, exposing the engine to other agents in their harnesses: **the engine's second use case** | one change at a time in prod; the service is built on an engine already proven there | operator, 2026-12-11 |
 
 **The revised order, cheapest first:**
 
@@ -376,7 +377,9 @@ FLORES figures, the rules_pass and speed caveats, the whole-episode set).
 4. D27 (TranslateGemma FP8) on v3 and the hard set, in the window open now if infra and the operator agree; the hard
    set finished for TranslateGemma and MiLMMT.
 5. The judge, validated as D33, then the disagreement set.
-6. The engine decided for the podcasts, its first use case (D35), shipped there by canary; the Orrery sets and the service (RFC-0018) in parallel.
+6. The engine decided for the podcasts, its first use case (D35), shipped there by canary, then swapped in prod and
+   left to run (D39); the Orrery sets meanwhile.
+7. Then the service (RFC-0018), the second use case: other agents use the engine from their own harnesses.
 
 ## Not covered
 
