@@ -175,6 +175,162 @@ LMT-60 on the reference sets: packed FLORES chrF 66.9, COMET .892; packed Europa
 needs about 9 GiB of weights at FP8 against the baseline's 23 GiB at bf16. Its per-sentence mode is the open risk. Not
 yet in: MetricX QE on v3 (descriptive), the candidates and references on `tr_hard_v1`, and any human reading.
 
+MetricX-24 QE on `tr_episodes_v3` (descriptive only, lower is better; it was TranslateGemma's RL reward, so it
+favours the baseline by construction): TranslateGemma 4.12, DeepL 4.13 (273 units), MiLMMT 4.24, qwen4-max 4.41,
+LMT-60 4.77, deepseek 5.14. LMT-60 is behind qwen4-max and DeepL as well, which the reward bias does not explain.
+A likely reason, not yet checked: CometKiwi scores each line alone, MetricX the whole unit; LMT-60 translates each
+sentence without its neighbours (D20), which a per-line metric cannot see. **So CometKiwi's paired win for LMT-60 may
+overstate it,** and per-line metrics cannot settle a per-sentence arm.
+
+## Stage 3: from units to documents (proposed 2026-12-11, for the advisor's review)
+
+The operator, 2026-12-11: no shadow mode (prod cannot run two translators, and the operator does not want to); the
+engine is to be a translation service for the operator's other projects, not only the podcasts (Orrery, the chat in
+Open WebUI); more feeds and topics; and the question below.
+
+### 6. The problem: good paragraphs, a Frankenstein document
+
+Every measure so far scores a piece of a document: CometKiwi one line, MetricX and the rules one unit (a speaker turn
+of a few sentences), chrF and COMET a sentence or a packed run of 2-6. Production translates a document the same way:
+the pipeline splits an episode into turn-bounded units and sends each alone (`translation_context_sentences` 0), and
+LMT-60 goes further, one sentence at a time. A document can then fail in ways no unit score sees:
+
+- **consistency:** a person, place, organisation or technical term rendered differently from one unit to the next
+  ("delta-v" as a term in one paragraph, a paraphrase in the next; a show's name translated once and kept once);
+- **reference across units:** a pronoun, an ellipsis or "the latter" whose antecedent sits in the previous unit,
+  resolved wrongly or into the wrong gender;
+- **register and voice:** formal and informal address, tense or narrator voice switching between units;
+- **boundaries:** words dropped or doubled where units meet; a sentence split across two turns translated as two
+  fragments;
+- **structure:** in written documents, headings, lists, links, numbers with units and Markdown lost or reordered;
+- **flow:** connectives ("however", "so") that no longer connect, repeated openings, a summary that reads as a list.
+
+100 well-scored units can still read as stitched. Nothing in stages 1-2 measures it, and the MetricX gap above is
+probably the first sign of it.
+
+### 7. How a document is translated (the technique)
+
+| Option | How | For | Against |
+|---|---|---|---|
+| A. Units, no context | today: split at turns (speech) or paragraphs (text), each unit alone | simple; parallel; a failed unit fails alone | every problem in §6 |
+| B. Units with context | each unit carries the previous N source sentences (and optionally the previous unit's translation) as context lines, not to be translated; the pipeline already has the knob and the rules already parse context lines | small change; keeps parallelism if only source context is used | context costs tokens (the candidates serve 4,096); sentence-level models (LMT-60) may translate the context too |
+| C. Whole document in one call | the whole text to one long-context model | the model sees everything | 4,096-token serving limit on the DGX models; MT models are trained on sentences and short paragraphs; one failure loses the document; no parallelism |
+| D. Glossary first, then units, then a check | pass 1 extracts names and terms with one translation each (from a glossary when the project has one, as Orrery does); pass 2 translates units with the glossary entries that occur in them, plus source context (B); pass 3, assembly, checks consistency and structure and re-sends only the units that break them | fixes consistency, the commonest failure, at its cause; keeps units, parallelism and the 4,096 limit; works with any engine behind the alias | three steps to build and test; the glossary pass needs a capable model |
+
+**Recommended: D,** built in steps: B first (the cheapest, already supported), then the glossary, then the check.
+The engine stays a unit translator behind the gateway's `translate` alias; the document logic lives in one service,
+so every engine is compared inside the same pipeline.
+
+### 8. How a document is evaluated
+
+| Option | Measures | Cost | Limits |
+|---|---|---|---|
+| 1. Consistency and structure checks, automatic | per document: the share of repeated source names and terms rendered the same way each time; numbers and units carried over; Markdown elements (headings, lists, links) kept; length ratio | $0, every run | finds inconsistency, not wrongness; needs term extraction (the glossary, or capitalised spans) |
+| 2. Context-window metrics | CometKiwi and MetricX over sliding windows of 2-3 consecutive units instead of single lines | $0 (X3 CPU) | still local; windows are not the whole story |
+| 3. A whole-document judge | a Claude model (not an arm's family, as §4) reads source and assembled translation and marks document-level errors: inconsistency, wrong reference, register break, omission, structure loss, with spans; pairwise with positions swapped | paid per document | must be validated (agreement with option 5 on a small set) before it decides anything |
+| 4. Round trip (out of English) | translate to the target and back, compare with the original | $0 | weak: two errors can cancel, a paraphrase scores as an error |
+| 5. The operator reading | blind pairwise reading of whole documents (A/B hidden), a verdict and the reason | the operator's time | few documents; the ground truth the others are checked against |
+
+**Recommended: 1 and 2 on every run as gates, 3 as the decider once validated against 5 on about 6 documents.**
+Option 4 only as a smoke test for languages with no reader.
+
+### 9. The reality test: Orrery
+
+Orrery holds English source written for readers, in the languages the bake-off covers and more (14 locales: en-US,
+es, fr, de, pt-BR, it, nl, sr-Cyrl, zh-CN, ja, ko, hi, ar, ru). Counted in `static/data/i18n/en-US.*.json`
+(2026-12-11):
+
+| Kind | Entries | English words | What it tests |
+|---|---|---|---|
+| essays | 13 | 38,598 (about 3,000 each) | long-form argument and voice: the best whole-document test |
+| science encyclopedia | 186 pages | 84,500 (about 450 each) | dense technical terms, numbers and units, cross-references |
+| programs | 42 | 51,710 | history and names |
+| missions | 126 | 31,302 | names, dates, figures |
+| fleet | 290 | 31,972 | short descriptive entries |
+| core and glossary | 487 | 45,339 | UI strings and a term list |
+
+Orrery's own translations were made by an LLM first pass (Orrery ADR-033), so they are silver at most: usable to
+see where engines disagree, not as answers. The glossary gives the term list for option 8.1 and the glossary pass (D).
+
+**Proposed sets, one per kind of text** (each kind fails differently, so they are never mixed in one set), English
+into es, fr, de, it and pt-BR (the bake-off's languages, the opposite direction to the podcasts), whole documents with
+their Markdown:
+
+| Set | From | What it is for |
+|---|---|---|
+| `tr_orrery_essays_v1` | 4-6 of the 13 essays, whole | long-form voice and argument across about 3,000 words: the document measures (§8) |
+| `tr_orrery_encyclopedia_v1` | 12-20 science pages across its topics (cosmology, exoplanets, history, life in space, ...) | terminology, numbers and units, cross-references between pages |
+| `tr_orrery_missions_v1` | 6-10 mission and program pages | names, dates, figures |
+| `tr_orrery_terms_v1` | the glossary terms in the sentences that use them | term consistency (§8.1), and the glossary pass (D) |
+
+Later, the other eight locales for the engines that support them (not yet checked per engine).
+
+Not covered: whether Orrery's licence and provenance rules (ADR-047) allow its text in a private bake-off repo (it is
+the operator's own text, so likely, but not checked).
+
+### 10. More podcast material
+
+The wider draw (ingestion's show list, 2026-12-10) widens the podcast side: more feeds and topics (news, science,
+culture, sport, interviews), whole episodes kept together so §8 can score them as documents. It is the podcast half
+of the document-level test; one episode per show is enough for the document measures.
+
+### 11. The end-to-end use: a translation service
+
+The target: in the chat (Open WebUI), "translate this" sends a text to a translation tool, which returns the whole
+translation; other projects (Orrery, the podcasts) call the same service. Technically:
+
+1. **One service**, behind the gateway: input a document (plain text, Markdown, or a transcript with turns) and the
+   target language; output the assembled translation plus a report (units, failures, consistency).
+2. **Inside it,** option D: segment by structure (headings, paragraphs, turns), glossary pass, units with context
+   through the `translate` alias, assembly with the structure and consistency checks, re-send of broken units.
+3. **In the chat,** an Open WebUI tool that calls the service, so the main agent does not split or stitch anything.
+4. **The engine is a setting,** so the bake-off's winner is a change of alias, and the service is evaluated
+   end to end: a document in, a document out, scored by §8, plus latency for a 3,000-word document and behaviour on
+   failure (a unit that will not translate is marked, not dropped silently).
+
+### 12. How the winner is chosen without shadow mode
+
+Shadow mode is out. The choice is made on three use cases, each with its own sets, at the document level:
+
+| Use case | Direction | Sets | Decides |
+|---|---|---|---|
+| Podcasts | into English | episodes v3 (units), hard v1, whole episodes from the wider draw | yes |
+| Orrery | out of English | `tr_orrery_essays_v1`, `tr_orrery_encyclopedia_v1`, `tr_orrery_missions_v1`, `tr_orrery_terms_v1` | yes |
+| Chat | both | a handful of the operator's own texts | read, not scored |
+
+A candidate replaces the baseline when, through the same service (D): it passes 8.1 and 8.2 on every set, it is not
+worse on the validated judge (8.3) in any use case, and it is not worse on the unit metrics; then memory and speed
+decide between candidates that pass. The weights between use cases are the operator's call.
+
+**Recommended next steps, in order:** (1) the advisor reviews §6-§12; (2) option B in the adapter and a rerun of
+the candidates with source context (one DGX window); (3) the automatic document checks (8.1, 8.2) over the existing
+runs; (4) the Orrery sets, essays and encyclopedia first; (5) six documents read by the operator to validate the
+judge; (6) the service.
+
+### 13. In the harness's terms: goals, datasets, arms, judges
+
+The work so far already follows the harness's ladder; stage 3 continues it instead of starting a new structure.
+
+1. **Arms:** an engine with its prompt and serving (TranslateGemma, LMT-60 per sentence, MiLMMT, the references).
+   Later, the same engine with option B or D is a new arm, so the document technique is compared like an engine.
+2. **Judges calibrated first:** a document judge (§8.3) is a harness scorer (`scorer-new`), validated against the
+   operator's ratings (`judge-validate`) before any goal uses it. Its ratings set is the six documents of step 5.
+3. **Goal 1, `podcast_translation`** (exists): what a good translation is at the unit level, sentences and
+   paragraphs: the rules, CometKiwi, chrF and COMET.
+4. **Goal 2, `translation_document`** (new): the same arms, judged at the document level: the consistency and
+   structure checks (8.1), the window metrics (8.2) and the validated judge (8.3) as its axes.
+5. **Goal 3, `translation_service`** (later): the service end to end (§11): document in, document out, plus latency
+   and failure behaviour.
+
+**Datasets are shared, not owned by a goal.** Each set is built once with fields that say what it is (`kind`:
+episode, essay, encyclopedia, missions, terms; `direction`; `lang`; and a hardness tier where it applies, so
+`tr_hard_v1`'s cases become a field other sets can carry too). A goal names the sets it uses and gives each a role
+(deciding, guard, context) and its own metrics: `tr_episodes_v3` is deciding for goal 1 and, assembled into whole
+episodes, also a set for goal 2; an essay set is a guard in goal 1 (unit metrics) and deciding in goal 2.
+
+**The service is different code.** The bake-off repo evaluates; the translation service (§11) is its own project,
+and the harness evaluates it as one more arm.
+
 ## Not covered
 
 - Whether production's own concurrency changes the baseline's output (batching can break determinism): the
@@ -187,6 +343,8 @@ yet in: MetricX QE on v3 (descriptive), the candidates and references on `tr_har
   only 1-3 in es, it and pt.
 - The candidates were served at FP8, not as published; a bf16 reading was not possible beside prod.
 - No person has read the outputs side by side; every number here is a metric.
+- Anything at the document level (§6-§8): no measure of consistency, reference or flow across units exists yet.
+- Out-of-English translation (Orrery) and the candidates' support for Orrery's other eight locales.
 
 ## Alternatives considered
 
@@ -205,3 +363,7 @@ yet in: MetricX QE on v3 (descriptive), the candidates and references on `tr_har
 - 2026-12-11 — The paired test (D21, D22) and `tr_hard_v1` (D23); a second window for the hard set (D24). The operator:
   same quality for less memory is already a win, and 3 times faster as well; next, practical challenges from our own
   work, read as whole translations.
+- 2026-12-11 — MetricX QE on v3 puts LMT-60 behind the references too, unlike CometKiwi (see the results). The
+  operator: no shadow mode; the engine is to serve other projects (Orrery, the chat); add Orrery's pages and more
+  feeds and topics; and how is the whole document judged, not only its paragraphs. Stage 3 (§6-§12) drafted for the
+  advisor's review.
