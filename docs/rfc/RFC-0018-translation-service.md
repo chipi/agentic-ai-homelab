@@ -16,7 +16,8 @@ Translation is used in three places, and each would otherwise solve the same pro
 - **the chat** (Open WebUI, LibreChat) and **Claude Code sessions** should be able to say "translate this" and get
   the whole translation back, without the agent splitting text, stitching it, or knowing any engine's format.
 
-The operator, 2026-12-11: the service is a separate problem from choosing the engine, and works the same way whatever
+The operator, 2026-12-11: the engine is a universal translation engine, the podcasts its first use case (RFC-0017
+D38); the service is a separate problem from choosing the engine, and works the same way whatever
 wins. A document is not a list of paragraphs: translated piece by piece it can read like a Frankenstein (RFC-0017 §6),
 so the service, not the caller, is where a document is made whole.
 
