@@ -64,10 +64,10 @@ for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
 ## 4. Decide and ship (first use case: the podcasts)
 
 - [x] ~~The canary's engine~~ — TranslateGemma FP8 (D42b, operator 2026-12-11); the judge confirms in parallel
-- [ ] Canary infra: FP8 served beside bf16 on the DGX (infra), the gateway's `/v1/translate-fp8/v1/*` pass-through
-  (this repo's `infra/litellm/config.yaml`, no fallback) — asked 2026-12-11
-- [ ] Canary: a few nightly episodes on `/translate-fp8/v1` (Ingestion), RFC-0016 §7 step 5's monitor sample,
-  rollback by the base (D35)
+- [ ] **The full switch (D42b):** FP8 as `vllm-translate` on :8005, served as `google/translategemma-12b-it`, bf16
+  on standby (infra, asked 2026-12-11); no gateway or pipeline change. Then one translation end to end through the
+  gateway, and the first nightly run's units checked (rules, CometKiwi against the bake-off's figures)
+- [ ] Reprocessing earlier episodes with FP8: decided once international feeds are in (operator)
 - [ ] MiLMMT stays the next candidate (the quality leader, D42a); LMT-60 waits for the service (D36)
 - [ ] Swap in prod and let it run (D39), with the infra and podcast sessions
 
