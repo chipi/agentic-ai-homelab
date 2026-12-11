@@ -174,6 +174,13 @@ model_list:
       mode: chat
       input_cost_per_token: 0
       output_cost_per_token: 0
+  # translate-editor: the translation service's instruction-following model (RFC-0018 §2): one call per document to
+  # fix names and terms, and repairs of sentences that miss them. Qwen3-30B on the DGX, then translate-cloud's Qwen4-Max
+  # (operator, 2026-12-12).
+  - model_name: translate-editor
+    litellm_params:
+      <<: *chat-dgx
+      timeout: 120
   # translate-cloud: Qwen4-Max on the Alibaba token plan (RFC-0017 D44): it led CometKiwi on every language in the
   # bake-off; the plan is flat, so the per-token price is 0 here as for the bake-off's transbake-qwen4-max.
   - model_name: translate-cloud
@@ -897,7 +904,7 @@ litellm_settings:
   request_timeout: 120
   # The chat route's last step: the same model on OpenRouter, after the local backends (RFC-0008
   # phase 5; the chat route above). Only these aliases: every other model keeps failing loudly.
-  fallbacks: [{"assistant": ["assistant-cloud"]}, {"second-brain": ["assistant-cloud"]}, {"vision": ["vision-cloud"]}, {"translate": ["translate-cloud"]}]
+  fallbacks: [{"assistant": ["assistant-cloud"]}, {"second-brain": ["assistant-cloud"]}, {"vision": ["vision-cloud"]}, {"translate": ["translate-cloud"]}, {"translate-editor": ["translate-cloud"]}]
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
