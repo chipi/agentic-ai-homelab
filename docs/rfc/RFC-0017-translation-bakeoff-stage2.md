@@ -122,13 +122,71 @@ RFC-0016 §6 set the margin from the baseline's repeat spread. The baseline has 
 margin is instead the hosted references' run-to-run spread on the same metric (qwen4-max: 0.2 chrF, 0.002 COMET over
 three FLORES runs), or a minimum effect fixed before the candidates run, whichever is larger.
 
+## Stage 2: decisions (2026-12-10 and 11)
+
+| # | Decision | Why | Who |
+|---|---|---|---|
+| D16 | `tr_episodes_v3` replaces v2 as the deciding set: v2 plus ingestion's top-up (Il Mondo it, L'Heure du Monde fr, 2026-12-09/10, translation stage included), 60 per language by the same seed; de/es/pt items unchanged, it 31 to 60, fr 19 to 60 (292 units) | v2's Italian and French were too thin to read per language | operator ("run all four", "add translation", in ingestion's chat); agent built the set |
+| D17 | The candidate window ran on 2026-12-10, 19:04-22:13Z (moved from 12-11 09:00Z), llama-vision paused, vllm-translate and prod-vllm untouched | the operator's choice, in infra's chat | operator; infra ran the DGX side |
+| D18 | Both candidates served with online FP8 weights, not their published bf16, with a pinned 2 GiB KV cache, on 127.0.0.1:8007 behind an API key, reached by an ssh tunnel | bf16 does not fit beside prod with only llama-vision paused (about 20 GiB free); 8007 is outside the tailnet grant | infra's review of chipi/translation-bakeoff `infra/` (ee5e255) |
+| D19 | Each candidate uses its model card's prompt, greedy at temperature 0 | the fairest reading of a translation model is its own documented use | agent |
+| D20 | LMT-60 runs one sentence per request, the numbered lines rebuilt by the adapter (`tr_lmt60_8b_dgx_sent`) | with whole units it returned one paragraph on 5/5 smoke units, with or without the pipeline's line instruction; a sentence-level model needs this to fit the pipeline. Cost: each sentence is translated without its neighbours | agent; the hard set's `context` case tests the cost |
+| D21 | The margin for CometKiwi is 0.0013: the largest system-score spread between any two of qwen4-max's four episode runs (three v2 repeats and v3, on shared items) | §5: the references' run-to-run spread on the same metric. No minimum effect was fixed before the candidates ran, so the spread is the margin | agent, by §5's rule |
+| D22 | Paired non-inferiority: per item candidate minus baseline, bootstrap over items (10,000, seed 20261211), one-sided 95% lower bound above minus the margin; overall and per language (`scripts/paired_test.py`) | §3 step 2 | agent |
+| D23 | `tr_hard_v1` (133 units) from the same ledgers: long (200+ words), short (3 words or fewer), numbers, names (not German), and `context` (4+ sentences, one of 5 words or fewer), up to 8 per case per language. Production failed no unit (608 "ok"), so no failed-unit case | RFC-0016 §2's failure modes, plus the case D20 puts at risk | agent; the operator asked for it 2026-12-11 |
+| D24 | A second window, 2026-12-11 from 07:51Z, for the candidates on `tr_hard_v1` | the operator's go, in infra's chat | operator |
+| D25 | DeepL is out for `tr_episodes_v3`: its monthly quota ran out (1,000,000 characters) at 273 of 292 units | raising the limit costs money: the operator's call, not taken | open |
+| D26 | Stopped runs are kept in `data/stopped_runs/`, outside the harness's run tree, with a README | RFC-0013's rule (kept, not deleted); `evh run --resume` with `--items` writes a new run rather than finishing the old one | agent |
+
+## Stage 2: results so far
+
+`tr_episodes_v3`, 292 units (rules on every arm; CometKiwi per line, reference-free):
+
+| Arm | rules_pass | CometKiwi | de | es | fr | it | pt | Throughput, 4 in flight |
+|---|---|---|---|---|---|---|---|---|
+| TranslateGemma 12B (baseline) | 1.000 | 0.825 | .803 | .831 | .820 | .843 | .828 | 18.1 units/min (stage 1) |
+| LMT-60-8B FP8, per sentence | 1.000 | 0.828 | .806 | .832 | .824 | .847 | .832 | 53.4 units/min |
+| MiLMMT-46-12B FP8 | 0.993 | 0.828 | .809 | .834 | .826 | .841 | .832 | 14.4 units/min* |
+| qwen4-max (reference) | 1.000 | 0.830 | .809 | .837 | .825 | .847 | .833 | - |
+| deepseek-v4.1-flash (reference) | 0.949 | 0.814** | .809 | .791 | .807 | .829 | .832 | - |
+| DeepL (273 units, quota) | - | 0.829 | .811 | .837 | .822 | .852 | .825 | - |
+
+\* MiLMMT's 2 GiB KV cache (6,870 tokens) holds about 3 requests, so 4 in flight queued; TranslateGemma's v3 run shared
+the DGX at the time. \*\* Over the lines whose count matched.
+
+MiLMMT's two rule failures: a unit with a 2,271-character first line, all ten lines merged into one; and "1. episodio
+…" rendered as "Episode 1: …", breaking the numbering.
+
+Paired non-inferiority against the baseline (D21, D22; margin 0.0013):
+
+| Candidate | Mean gain | Lower 95% | Overall | Per language, shown not worse |
+|---|---|---|---|---|
+| LMT-60 | +0.0034 | +0.0012 | not worse (and above zero) | it, pt; de, es, fr not shown (lower bounds -0.002 to -0.004) |
+| MiLMMT | +0.0038 | +0.0002 | not worse | de, fr; es, pt not shown; it mean -0.0014, lower -0.014 |
+| qwen4-max | +0.0053 | +0.0032 | not worse | all five |
+
+"Not shown" per language means about 60 units cannot bound the gap within a margin of 0.0013, not that the candidate is
+worse. RFC-0016's "no worse in any language" is therefore not yet met for either candidate.
+
+LMT-60 on the reference sets: packed FLORES chrF 66.9, COMET .892; packed Europarl chrF 58.6, COMET .826 (DeepL 67.9 and
+58.8 chrF).
+
+**Reading so far:** LMT-60 is at least as good as the baseline overall on CometKiwi, runs about 3 times faster and
+needs about 9 GiB of weights at FP8 against the baseline's 23 GiB at bf16. Its per-sentence mode is the open risk. Not
+yet in: MetricX QE on v3 (descriptive), the candidates and references on `tr_hard_v1`, and any human reading.
+
 ## Not covered
 
 - Whether production's own concurrency changes the baseline's output (batching can break determinism): the
   reproduction check covers the episodes at concurrency 1 only.
 - deepseek-v4.1-flash's line-count failures are not yet read unit by unit.
+- DeepL on the 19 Portuguese units of `tr_episodes_v3` (quota, D25).
 - The wider draw's show list (ingestion, 2026-12-10) is kept, not approved.
-- The DGX windows for the non-served candidates are requested, not agreed.
+- Per-language non-inferiority for both candidates: about 60 units per language cannot meet a 0.0013 margin.
+- Whether LMT-60's per-sentence mode loses meaning across sentences: `tr_hard_v1`'s `context` case has 23 units, and
+  only 1-3 in es, it and pt.
+- The candidates were served at FP8, not as published; a bf16 reading was not possible beside prod.
+- No person has read the outputs side by side; every number here is a metric.
 
 ## Alternatives considered
 
@@ -142,3 +200,8 @@ three FLORES runs), or a minimum effect fixed before the candidates run, whichev
 - 2026-12-10 — Stage 1 ran; the advisor reviewed the design (its claims checked: the MetricX reward is in the
   TranslateGemma report; the failed-unit exclusion is real in the code but empty in item 10's data).
 - 2026-12-10 — The operator: "Go" on the revised order; each bake-off gets RFCs that record every decision.
+- 2026-12-10 — The candidate window ran (D17-D20): MiLMMT 19:04-20:46Z, LMT-60 20:51-22:13Z, both cleanly closed by
+  infra. The operator's "stop" at 20:53Z paused it for about 7 minutes.
+- 2026-12-11 — The paired test (D21, D22) and `tr_hard_v1` (D23); a second window for the hard set (D24). The operator:
+  same quality for less memory is already a win, and 3 times faster as well; next, practical challenges from our own
+  work, read as whole translations.
