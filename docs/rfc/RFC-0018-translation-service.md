@@ -1,0 +1,147 @@
+# RFC-0018 — The translation service
+
+**Status:** Proposed (drafted 2026-12-11 for the operator and the advisor's review).
+**Relates to:** [RFC-0017](RFC-0017-translation-bakeoff-stage2.md) (the bake-off that chooses the engine; this RFC is
+the service that engine runs behind, and the same whichever engine wins), [RFC-0016](RFC-0016-translation-engine-bakeoff.md),
+and [`docs/wip/translation-service-plan.md`](../wip/translation-service-plan.md) (the 2026-11-04 proposal, which this
+RFC supersedes and keeps the decisions of).
+
+## Motivation
+
+Translation is used in three places, and each would otherwise solve the same problems on its own:
+
+- **the podcast pipeline** translates episodes into English, unit by unit, through raw pass-through routes to the
+  DGX's `:8005`, so it has to know TranslateGemma's prompt format;
+- **Orrery** needs English translated into 13 languages, today by an LLM first pass (Orrery ADR-033);
+- **the chat** (Open WebUI, LibreChat) and **Claude Code sessions** should be able to say "translate this" and get
+  the whole translation back, without the agent splitting text, stitching it, or knowing any engine's format.
+
+The operator, 2026-12-11: the service is a separate problem from choosing the engine, and works the same way whatever
+wins. A document is not a list of paragraphs: translated piece by piece it can read like a Frankenstein (RFC-0017 §6),
+so the service, not the caller, is where a document is made whole.
+
+## Decisions carried over (operator, 2026-11-04)
+
+1. **Languages:** into English (the podcasts' es, it, pt, de, fr) and English into every language Orrery uses (es,
+   fr, de, pt-BR, it, nl, sr-Cyrl, zh-CN, ja, ko, hi, ar, ru).
+2. **Where the code lives:** by default a folder in this repo (`translate/`, next to the hub), running on the mini;
+   a separate repo only with a reason.
+3. **The fallback when the DGX's translation model is down** is worked out here (§7), with its cost.
+
+Settled since: Orrery's translations were made by an LLM first pass (Orrery ADR-033), so they are not references.
+
+## Design
+
+### 1. One service, one operation
+
+A small HTTP service on the mini, next to LiteLLM (always on; neither the DGX nor the X3 is the place for something
+prod depends on).
+
+- `translate(document, target, source?, glossary?, format?)`: returns the assembled translation and a report
+  (units sent, units failed, glossary terms applied, consistency findings, engine and version, time).
+- `detect_language(text)` and `languages()` (per engine; not every engine covers all 13 Orrery locales).
+- `format`: `text`, `markdown` or `transcript` (turns with speakers, as the pipeline has them).
+
+### 2. How a document is translated
+
+Code does what models get wrong; the engine only translates units (the lesson of the X3 assistant work: selection
+and formatting in code). This is RFC-0017 §7's option D, built in steps:
+
+1. **Segment by structure:** Markdown blocks (headings, paragraphs, list items, tables, code left as is), transcript
+   turns, sentences inside a block when one is longer than the engine's limit (4,096 tokens on the DGX models,
+   2,048 in). Links, numbers with units, inline code and placeholders are protected and put back.
+2. **Glossary:** the caller's glossary (Orrery has one per locale) plus names and terms found in the document, each
+   with one translation, decided once per document (by the engine, or a capable model when the engine cannot).
+3. **Units with context:** each unit goes with the glossary entries it contains and the previous N source sentences
+   as context, marked not to be translated (RFC-0017 §7 option B; the pipeline already has the knob and the rules
+   already parse context lines). N is per engine: a sentence-level engine (LMT-60) gets sentences one by one.
+4. **Assembly and checks:** the units go back into the structure; the checks of RFC-0017 §8.1 run (names and terms
+   rendered the same way, numbers and Markdown kept, line counts, the pipeline's rules); a unit that breaks them is
+   re-sent once with the finding; a unit that still fails is marked in the output and the report, never dropped.
+
+Units are sent in parallel up to the engine's concurrency (4 on the DGX, as the pipeline does).
+
+### 3. The engine is a setting
+
+Each engine has an adapter: its prompt format (TranslateGemma's template, a model card's prompt, a chat prompt), its
+unit size (unit or sentence), its limits and its languages. The bake-off's adapters (chipi/translation-bakeoff
+`adapter.py`) are the starting point. Calls go **through the gateway** (a key, a budget, Langfuse traces), to an
+alias (`translate`), so the bake-off's winner is a change of alias and adapter, and no caller changes.
+
+### 4. Three faces
+
+| Caller | Face |
+|---|---|
+| Claude Code sessions | an MCP server (streamable HTTP over the tailnet), a typed `translate` tool |
+| Open WebUI and LibreChat | OpenAPI for Open WebUI, MCP for LibreChat, applied like the hub's tools |
+| The podcast pipeline | plain HTTP, replacing the three raw routes (last, as the podcast session's change) |
+
+In the chat, "translate this" calls the tool with the whole text; the agent splits and stitches nothing.
+
+### 5. Long documents
+
+A 3,000-word essay is about 30-60 units. The service answers within the chat's tool timeout or returns a job id and
+the translation when done (to be measured: the first build reports the time per 1,000 words per engine).
+
+### 6. Observability
+
+Every call is traced (Langfuse through the gateway) with the document's id, units, failures and timings; failures and
+fallbacks are logged as ops events, like the pipeline's.
+
+### 7. When the engine is down (open)
+
+The DGX's translation model runs only in GPU modes `prod` and `ollama`. Options:
+
+| Option | Cost | Behaviour |
+|---|---|---|
+| A. Unavailable, said at once | $0 | the service checks the alias first and answers "translation engine down" in under a second, never waits for a timeout |
+| B. A paid hosted model as fallback (the bake-off's references are candidates: qwen4-max on the Alibaba plan, flat; DeepL, quota) | per use | always answers; the report names the fallback engine |
+| C. A queue: accept the job, translate when the engine is back | $0 | for Orrery's batch work, not the chat |
+
+Recommended: A for the chat, C for batch callers, B only if the operator wants translation in the chat at any hour.
+The operator decides.
+
+## How it is evaluated
+
+Through the harness as RFC-0017 §13's goal 3 (`translation_service`): a document in, a document out, scored by
+RFC-0017 §8 (consistency and structure checks, window metrics, the validated document judge), plus the time for a
+3,000-word document and the behaviour on failure. The service with engine X is one arm; the same service with
+engine Y another, so the engine comparison and the service test share one set of documents (Orrery's essays and
+encyclopedia, whole podcast episodes).
+
+## Order
+
+1. The operator and the advisor review this RFC with RFC-0017's stage 3.
+2. Build the service on TranslateGemma (prod's engine today) with segmentation, units with context and assembly;
+   then the glossary and the checks.
+3. The MCP and OpenAPI faces; wire Claude Code and Open WebUI.
+4. Evaluate it as goal 3; swap the engine when RFC-0017 picks one.
+5. The podcast pipeline moves to it (the podcast session).
+
+## Non-goals
+
+- Choosing the engine (RFC-0017).
+- Translating audio: the service takes text; speech goes through transcription first, as the pipeline does.
+- Replacing Orrery's i18n tooling: Orrery may call the service; how it stores translations stays Orrery's.
+
+## Not covered
+
+- Whether one glossary-and-context design suits both directions (into English, out of English) equally; measured
+  per direction by RFC-0017's sets.
+- The chat's tool timeout in Open WebUI and LibreChat, and so whether long documents need jobs (§5).
+- Keys, ports and the service's own budget: minted and recorded when it is built (`mint-credential`,
+  `docs/recipes/agent-access.md`); a new port on the mini needs the operator's go.
+
+## Alternatives considered
+
+- **Each caller does its own splitting** (today's pipeline): three copies of the same logic, and the chat's agent
+  stitching documents badly.
+- **Whole documents in one call:** the DGX models serve 4,096 tokens and are trained on short text; one failure loses
+  the document (RFC-0017 §7 option C).
+- **A model alias only, no service:** callers would still need to know the engine's format and do the document work.
+
+## Discussion
+
+- 2026-11-04 — The operator's idea: translation as a tool for other AIs and harnesses (`docs/wip/translation-service-plan.md`).
+- 2026-12-11 — The operator: the service is a separate problem from the bake-off and comes next; the chat should
+  send "translate" to it and get the whole translation back. Drafted from the 2026-11-04 plan and RFC-0017 §7 and §11.

@@ -276,17 +276,8 @@ of the document-level test; one episode per show is enough for the document meas
 
 ### 11. The end-to-end use: a translation service
 
-The target: in the chat (Open WebUI), "translate this" sends a text to a translation tool, which returns the whole
-translation; other projects (Orrery, the podcasts) call the same service. Technically:
-
-1. **One service**, behind the gateway: input a document (plain text, Markdown, or a transcript with turns) and the
-   target language; output the assembled translation plus a report (units, failures, consistency).
-2. **Inside it,** option D: segment by structure (headings, paragraphs, turns), glossary pass, units with context
-   through the `translate` alias, assembly with the structure and consistency checks, re-send of broken units.
-3. **In the chat,** an Open WebUI tool that calls the service, so the main agent does not split or stitch anything.
-4. **The engine is a setting,** so the bake-off's winner is a change of alias, and the service is evaluated
-   end to end: a document in, a document out, scored by §8, plus latency for a 3,000-word document and behaviour on
-   failure (a unit that will not translate is marked, not dropped silently).
+Moved to its own RFC: [RFC-0018](RFC-0018-translation-service.md), the translation service (operator, 2026-12-11:
+a separate problem, the same whichever engine wins). The bake-off evaluates the service as goal 3 (§13).
 
 ### 12. How the winner is chosen without shadow mode
 
@@ -298,14 +289,14 @@ Shadow mode is out. The choice is made on three use cases, each with its own set
 | Orrery | out of English | `tr_orrery_essays_v1`, `tr_orrery_encyclopedia_v1`, `tr_orrery_missions_v1`, `tr_orrery_terms_v1` | yes |
 | Chat | both | a handful of the operator's own texts | read, not scored |
 
-A candidate replaces the baseline when, through the same service (D): it passes 8.1 and 8.2 on every set, it is not
+A candidate replaces the baseline when, through the same service (D, [RFC-0018](RFC-0018-translation-service.md)): it passes 8.1 and 8.2 on every set, it is not
 worse on the validated judge (8.3) in any use case, and it is not worse on the unit metrics; then memory and speed
 decide between candidates that pass. The weights between use cases are the operator's call.
 
 **Recommended next steps, in order:** (1) the advisor reviews §6-§12; (2) option B in the adapter and a rerun of
 the candidates with source context (one DGX window); (3) the automatic document checks (8.1, 8.2) over the existing
 runs; (4) the Orrery sets, essays and encyclopedia first; (5) six documents read by the operator to validate the
-judge; (6) the service.
+judge; (6) the service, [RFC-0018](RFC-0018-translation-service.md).
 
 ### 13. In the harness's terms: goals, datasets, arms, judges
 
@@ -319,7 +310,7 @@ The work so far already follows the harness's ladder; stage 3 continues it inste
    paragraphs: the rules, CometKiwi, chrF and COMET.
 4. **Goal 2, `translation_document`** (new): the same arms, judged at the document level: the consistency and
    structure checks (8.1), the window metrics (8.2) and the validated judge (8.3) as its axes.
-5. **Goal 3, `translation_service`** (later): the service end to end (§11): document in, document out, plus latency
+5. **Goal 3, `translation_service`** (later): the service end to end ([RFC-0018](RFC-0018-translation-service.md)): document in, document out, plus latency
    and failure behaviour.
 
 **Datasets are shared, not owned by a goal.** Each set is built once with fields that say what it is (`kind`:
@@ -328,7 +319,7 @@ episode, essay, encyclopedia, missions, terms; `direction`; `lang`; and a hardne
 (deciding, guard, context) and its own metrics: `tr_episodes_v3` is deciding for goal 1 and, assembled into whole
 episodes, also a set for goal 2; an essay set is a guard in goal 1 (unit metrics) and deciding in goal 2.
 
-**The service is different code.** The bake-off repo evaluates; the translation service (§11) is its own project,
+**The service is different code.** The bake-off repo evaluates; the translation service ([RFC-0018](RFC-0018-translation-service.md)) is its own project,
 and the harness evaluates it as one more arm.
 
 ## Not covered

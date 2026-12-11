@@ -1,6 +1,6 @@
 # Translation as a tool: service, MCP, and a model bakeoff
 
-**Status:** proposal, 2026-11-04, from the operator's idea in the homelab session. For an agent to pick up.
+**Status:** superseded by [RFC-0018](../rfc/RFC-0018-translation-service.md) (2026-12-11), which keeps its decisions. Proposal, 2026-11-04, from the operator's idea in the homelab session.
 Nothing is built yet. Write it up as an RFC (next free number, likely RFC-0009) before building, with the
 alternatives and costs below.
 
