@@ -67,6 +67,13 @@ for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
 - [x] ~~**The full switch (D42b):** FP8 as `vllm-translate` on :8005~~ — 2026-12-11 20:03Z: chipi/infra 66cac2f,
   recreated as ops on the DGX (operator's go); 12.46 GiB loaded, 5/5 units end to end through the gateway; bf16 on
   standby (`docker-compose.bf16.yml`)
+- [x] ~~RFC-0018 §7 prerequisites~~ — 2026-12-11: vllm-translate answers plain chat through
+  chipi/translation-service's template (chipi/infra 8655186; 425/425 tokens offline, 20/20 tokens and outputs
+  served); the mini gateway's `translate` alias (DGX, chat) falls back to `translate-cloud` (Qwen4-Max, Alibaba
+  token plan), e27e429, both answer. The engine that answered is in `x-litellm-model-api-base` and
+  `x-litellm-attempted-fallbacks` (the body's `model` is the alias). The fallback itself is not yet seen firing
+  (the proxy refuses mock fallbacks); it shows the next time the DGX leaves prod mode
+- [ ] The service: chipi/translation-service (public), RFC-0018 order step 4 onward
 - [ ] The first nightly run on FP8 (2026-12-12 00:00Z): its units checked (rules, CometKiwi against D42a's figures)
 - [ ] Reprocessing earlier episodes with FP8: decided once international feeds are in (operator)
 - [ ] MiLMMT stays the next candidate (the quality leader, D42a); LMT-60 waits for the service (D36)
