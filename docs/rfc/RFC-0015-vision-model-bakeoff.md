@@ -329,7 +329,7 @@ Cheaper signals need no labels: the no-answer rate, answer length and seconds pe
     - quantization and precision, null in the deployment fingerprint;
     - the harness's `dirty: true` on the runs (recorded commit de165aea against the pin 84ae3472), not explained.
       The translation bake-off found the same flag came from committing run files while runs were still writing
-      (RFC-0017); whether that is the cause here is not checked.
+      ([RFC-0017](https://github.com/chipi/translation-service/blob/main/docs/rfc/RFC-0017-translation-bakeoff-stage2.md), now in chipi/translation-service); whether that is the cause here is not checked.
 - 2026-12-10 — Later the same day:
   - **The goal points at the v2 sets** (operator: "Repoint goal to v2"); the references' v2 scores come from the v1
     runs re-scored, and their run-to-run spread from repeats (chipi/vision-bakeoff `docs/stage2/references-repeat-v1-v2.txt`).

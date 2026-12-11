@@ -158,7 +158,7 @@ model_list:
       input_cost_per_token: 0.15e-6
       output_cost_per_token: 0.47e-6
 
-  # translate: the translation service's engine (RFC-0018 §7), TranslateGemma 12B FP8 on the DGX's vllm-translate,
+  # translate: the translation service's engine (chipi/translation-service RFC-0018 §7), TranslateGemma 12B FP8 on the DGX's vllm-translate,
   # spoken to through chat with chipi/translation-service's plain-chat template, so translate-cloud takes the same
   # request. Not the podcast pipeline's: it keeps the no-fallback /v1/translate/v1/* pass-through below. A fallback
   # fires on an error or a refused connection (the engine down outside GPU modes prod and ollama), not on a slow unit.
@@ -174,14 +174,14 @@ model_list:
       mode: chat
       input_cost_per_token: 0
       output_cost_per_token: 0
-  # translate-editor: the translation service's instruction-following model (RFC-0018 §2): one call per document to
+  # translate-editor: the translation service's instruction-following model (chipi/translation-service RFC-0018 §2, ADR-0004): one call per document to
   # fix names and terms, and repairs of sentences that miss them. Qwen3-30B on the DGX, then translate-cloud's Qwen4-Max
   # (operator, 2026-12-12).
   - model_name: translate-editor
     litellm_params:
       <<: *chat-dgx
       timeout: 120
-  # translate-cloud: Qwen4-Max on the Alibaba token plan (RFC-0017 D44): it led CometKiwi on every language in the
+  # translate-cloud: Qwen4-Max on the Alibaba token plan (chipi/translation-service RFC-0017 D44): it led CometKiwi on every language in the
   # bake-off; the plan is flat, so the per-token price is 0 here as for the bake-off's transbake-qwen4-max.
   - model_name: translate-cloud
     litellm_params:
@@ -858,7 +858,7 @@ model_list:
       input_cost_per_token: 0.000008
       output_cost_per_token: 0.00004
 
-  # ── the translation bake-off (chipi/translation-bakeoff, RFC-0016), 2026-12-10 ───────
+  # ── the translation bake-off (chipi/translation-service bakeoff/ and RFC-0016), 2026-12-10 ───────
   #
   # The chat arms and references, each through its own alias. The key `translation-bakeoff` holds these aliases
   # only, $1 cap as a guard (all are $0; operator, 2026-12-10). TranslateGemma is not here: the adapter reaches it as
