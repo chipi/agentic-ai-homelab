@@ -73,7 +73,13 @@ for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
   token plan), e27e429, both answer. The engine that answered is in `x-litellm-model-api-base` and
   `x-litellm-attempted-fallbacks` (the body's `model` is the alias). The fallback itself is not yet seen firing
   (the proxy refuses mock fallbacks); it shows the next time the DGX leaves prod mode
-- [ ] The service: chipi/translation-service (public), RFC-0018 order step 4 onward
+- [x] ~~The service, first slice~~ — chipi/translation-service 0.1 (e368137), live 2026-12-11 22:12Z at
+  `https://translate.tail6d0ed4.ts.net` (MCP `/mcp`, OpenAPI, HTTP) on the mini behind Caddy (003f3bf); its key
+  `translation-service` reaches translate and translate-cloud only. Segmentation, units with context across blocks,
+  checks and retries, report; ~60 s per 1,000 words on the DGX
+- [ ] Wire it into the harnesses: Claude Code (MCP), Open WebUI (OpenAPI tool server), LibreChat (MCP)
+- [ ] The service, next: glossary and editor repairs, term consistency, long-document jobs, transcripts, source
+  detection; then goal 3 in the eval harness
 - [ ] The first nightly run on FP8 (2026-12-12 00:00Z): its units checked (rules, CometKiwi against D42a's figures)
 - [ ] Reprocessing earlier episodes with FP8: decided once international feeds are in (operator)
 - [ ] MiLMMT stays the next candidate (the quality leader, D42a); LMT-60 waits for the service (D36)
