@@ -158,6 +158,35 @@ model_list:
       input_cost_per_token: 0.15e-6
       output_cost_per_token: 0.47e-6
 
+  # translate: the translation service's engine (RFC-0018 §7), TranslateGemma 12B FP8 on the DGX's vllm-translate,
+  # spoken to through chat with chipi/translation-service's plain-chat template, so translate-cloud takes the same
+  # request. Not the podcast pipeline's: it keeps the no-fallback /v1/translate/v1/* pass-through below. A fallback
+  # fires on an error or a refused connection (the engine down outside GPU modes prod and ollama), not on a slow unit.
+  - model_name: translate
+    litellm_params:
+      model: openai/google/translategemma-12b-it
+      api_base: http://100.69.49.126:8005/v1
+      api_key: EMPTY
+      timeout: 300
+      num_retries: 0
+      cooldown_time: 60
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+  # translate-cloud: Qwen4-Max on the Alibaba token plan (RFC-0017 D44): it led CometKiwi on every language in the
+  # bake-off; the plan is flat, so the per-token price is 0 here as for the bake-off's transbake-qwen4-max.
+  - model_name: translate-cloud
+    litellm_params:
+      model: anthropic/qwen4-max
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 300
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+
   - model_name: second-brain
     litellm_params:
       <<: *chat-dgx
@@ -876,7 +905,7 @@ litellm_settings:
   request_timeout: 120
   # The chat route's last step: the same model on OpenRouter, after the local backends (RFC-0008
   # phase 5; the chat route above). Only these aliases: every other model keeps failing loudly.
-  fallbacks: [{"assistant": ["assistant-cloud"]}, {"second-brain": ["assistant-cloud"]}, {"vision": ["vision-cloud"]}]
+  fallbacks: [{"assistant": ["assistant-cloud"]}, {"second-brain": ["assistant-cloud"]}, {"vision": ["vision-cloud"]}, {"translate": ["translate-cloud"]}]
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
