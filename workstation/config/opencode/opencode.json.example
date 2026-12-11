@@ -13,6 +13,11 @@
         "LEAN_CTX_DATA_DIR": "${HOME}/.lean-ctx"
       },
       "type": "local"
+    },
+    "translation": {
+      "type": "remote",
+      "url": "https://translate.tail6d0ed4.ts.net/mcp",
+      "enabled": true
     }
   },
 

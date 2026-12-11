@@ -70,6 +70,9 @@ ACTIONS = [
 ]
 HUB = "hub.tail6d0ed4.ts.net"
 SEARXNG = "searxng.tail6d0ed4.ts.net"   # infra/searxng, behind the mini's reverse proxy
+# The translation service (chipi/translation-service, RFC-0018): MCP, no login (tailnet-only, as searxng).
+TRANSLATE = "translate.tail6d0ed4.ts.net"
+TRANSLATE_ADDR = "100.109.165.69"   # its tailnet address: LibreChat's SSRF guard checks the resolved IP
 HUB_ADDR = "100.120.76.68"          # the hub's tailnet address: LibreChat's SSRF guard checks the resolved IP
 MARK = "\n# The same system prompt as Open WebUI's"
 LIBRECHAT, OPENWEBUI = "http://127.0.0.1:3080", "http://127.0.0.1:3081"
@@ -124,7 +127,7 @@ modelSpecs:
       label: "{AGENT_NAME}"
       description: "assistant on the X3 (OpenRouter as failover), Grafana tools, hub status"
       default: true
-      mcpServers: ["grafana"]
+      mcpServers: ["grafana", "translation"]
 {spec}"""
     path = os.path.join(HERE, "librechat.yaml")
     s = open(path).read()
@@ -153,7 +156,8 @@ def librechat():
         tok = token()
     body = {"name": AGENT_NAME, "description": "The homelab assistant: Grafana tools, the hub's status, GlitchTip errors",
             "instructions": PROMPT.replace("{{DATE}}", "{{current_datetime}}"),
-            "provider": "Homelab gateway", "model": "assistant", "tools": ["sys__all__sys_mcp_grafana"]}
+            "provider": "Homelab gateway", "model": "assistant",
+            "tools": ["sys__all__sys_mcp_grafana", "sys__all__sys_mcp_translation"]}
     if agent:
         keep = [t for t in agent.get("tools") or [] if "_action_" in t]   # the action's own tool entry
         body["tools"] = body["tools"] + keep
@@ -205,6 +209,10 @@ def openwebui():
         {"url": f"https://{GT}", "path": f"https://{HUB}/glitchtip-openapi.json", "type": "openapi", "auth_type": "bearer",
          "key": GT_TOKEN, "config": {"enable": True},
          "info": {"id": "glitchtip", "name": "Homelab errors (GlitchTip)", "description": GT_SPEC["info"]["description"]}},
+        {"url": f"https://{TRANSLATE}/mcp", "path": "", "type": "mcp", "auth_type": "none", "key": "",
+         "config": {"enable": True},
+         "info": {"id": "translation", "name": "Translation", "description": "translate whole documents (Markdown or "
+                  "text) between languages on the homelab's TranslateGemma: pass the whole text in one call"}},
     ] + [
         {"url": f"https://{SB}{path}", "path": "", "type": "mcp", "auth_type": "bearer", "key": ENV[var],
          "config": {"enable": True}, "info": {"id": sid, "name": name, "description": desc}}
@@ -250,14 +258,14 @@ def openwebui():
     caps = {"file_upload": True, "web_search": True, "citations": True, "usage": True, "memory": True}
     model = {"id": "assistant", "base_model_id": None, "name": "assistant",
              "meta": {"description": "assistant on the X3 (OpenRouter as failover), Grafana tools, hub status",
-                      "toolIds": ["server:mcp:grafana", "server:hubstatus", "server:glitchtip"],
+                      "toolIds": ["server:mcp:grafana", "server:hubstatus", "server:glitchtip", "server:mcp:translation"],
                       "capabilities": caps},
              "params": {"system": PROMPT.replace("{{DATE}}", "{{CURRENT_DATETIME}}")}}
     # "Chat": the everyday ChatGPT-style model (docs/reference/x3-chat-model.md C1-C4), the same `assistant`
     # route, with web search on by default, the second brain's tools, and no homelab tools.
     chat = {"id": "chat", "base_model_id": "assistant", "name": "Chat",
             "meta": {"description": "everyday chat on the homelab's own model, with web search and the second brain",
-                     "toolIds": [f"server:mcp:{sid}" for sid, *_ in SB_SERVERS]
+                     "toolIds": ["server:mcp:translation"] + [f"server:mcp:{sid}" for sid, *_ in SB_SERVERS]
                                 + [f"server:mcp:{sid}" for sid, _, var, *_ in PRODUCT_SERVERS if ENV.get(var)],
                      "filterIds": ["image_reader"],
                      # vision: the page accepts images; the image reader turns them into text first

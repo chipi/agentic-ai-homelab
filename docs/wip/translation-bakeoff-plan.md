@@ -77,7 +77,10 @@ for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
   `https://translate.tail6d0ed4.ts.net` (MCP `/mcp`, OpenAPI, HTTP) on the mini behind Caddy (003f3bf); its key
   `translation-service` reaches translate and translate-cloud only. Segmentation, units with context across blocks,
   checks and retries, report; ~60 s per 1,000 words on the DGX
-- [ ] Wire it into the harnesses: Claude Code (MCP), Open WebUI (OpenAPI tool server), LibreChat (MCP)
+- [x] ~~Wire it into the harnesses~~ — 2026-12-11: Claude Code on the X3 and the MacBook (`claude mcp add --scope user
+  translation`, both Connected), Open WebUI (MCP tool server on `assistant` and Chat) and LibreChat (MCP on the Homelab
+  assistant agent; connected, tools translate and languages) via `apply-ui-config.py`, opencode (config resolves it;
+  connection not seen)
 - [ ] The service, next: glossary and editor repairs, term consistency, long-document jobs, transcripts, source
   detection; then goal 3 in the eval harness
 - [ ] The first nightly run on FP8 (2026-12-12 00:00Z): its units checked (rules, CometKiwi against D42a's figures)
