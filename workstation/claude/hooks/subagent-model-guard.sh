@@ -4,10 +4,9 @@
 # no subagent runs on Opus (operator, 2026-11-19: sessions launched Opus subagents the rules forbid).
 #
 # Agent / Task calls, in order:
-#   - subagent_type "advisor": allowed, with any model or none (its frontmatter sets fable), while no
-#     other advisor is open in the session (operator, 2026-11-26: one advisor at a time). An advisor
-#     is open from its launch until this hook, registered on SubagentStop too, records its end, or for
-#     30 minutes at most when that end never arrives. A worker or auditor runs on sonnet;
+#   - subagent_type "advisor": allowed, with any model or none (its frontmatter sets fable). No lock on
+#     concurrent advisors (operator, 2026-12-11: remove it; a failed advisor held the next one 30 minutes).
+#     A worker or auditor runs on sonnet;
 #   - subagent_type "fork": denied. A fork always runs on the main conversation's model (Opus
 #     here) and ignores `model`, so it is an Opus subagent by construction;
 #   - no non-empty `model`: denied. The subagent would run on the fallback (CLAUDE_CODE_SUBAGENT_MODEL
@@ -50,7 +49,7 @@ BANNED_RE='(opus|fable)'   # any model id containing them: opus, opusplan, claud
 # SUBAGENT_GUARD_LEDGER_DIR and SUBAGENT_GUARD_NOW (a fake epoch) exist for the tests only. No session_id:
 # one shared bucket, not a free pass (six advisors passed without one, 2026-11-26). An unwritable ledger:
 # allow (fail-open).
-ADVISOR_EXPIRY=1800   # an advisor whose end never arrives (a crash) holds the session this long at most
+LEDGER_KEEP=1800   # ledger lines older than this are dropped
 FANOUT_MAX=4;  FANOUT_WINDOW=600     # agents of any type before the operator is told the count and cost
 ledger_open() {   # $1 = session_id; sets dir, f, now and takes the session's lock; returns 1 when unusable
     local sid="$1"
@@ -66,16 +65,11 @@ ledger_open() {   # $1 = session_id; sets dir, f, now and takes the session's lo
     return 0
 }
 launch_gate() {   # $1 = session_id, $2 = subagent_type; denies, or records the launch and returns
-    local stype="$2" dir f now kept open all kind=other
+    local stype="$2" dir f now kept all kind=other
     ledger_open "$1" || return 0
     [ "$stype" = "advisor" ] && kind=advisor
-    kept="$(awk -v n="$now" -v w="$ADVISOR_EXPIRY" '$1 ~ /^[0-9]+$/ && n - $1 < w' "$f" 2>/dev/null)"
-    # open: the newest advisor launch in the expiry window has no advisor-end at or after it
-    open="$(printf '%s\n' "$kept" | awk '$2 == "advisor" { l = $1 } $2 == "advisor-end" { e = $1 } END { if (l != "" && (e == "" || e + 0 < l + 0)) print n - l }' n="$now")"
+    kept="$(awk -v n="$now" -v w="$LEDGER_KEEP" '$1 ~ /^[0-9]+$/ && n - $1 < w' "$f" 2>/dev/null)"
     all="$(printf '%s\n' "$kept" | awk -v n="$now" -v w="$FANOUT_WINDOW" '$2 != "advisor-end" && n - $1 < w' | grep -c .)"
-    if [ "$kind" = advisor ] && [ -n "$open" ]; then
-        deny "subagent-model-guard: an advisor launched $(( open / 60 )) min ago is still open in this session (one advisor at a time). Wait for its report, then launch the next; with no end recorded it expires $(( (ADVISOR_EXPIRY - open + 59) / 60 )) min from now. A worker or auditor runs on sonnet (model: \"sonnet\", subagent_type general-purpose, reviewer or Explore), not on fable. ${RULE}"
-    fi
     if [ "${all:-0}" -ge "$FANOUT_MAX" ]; then
         deny "subagent-model-guard: this session already launched ${all} agents in the last 10 minutes (limit ${FANOUT_MAX}). Tell the operator the count and the cost of the fan-out (agents x model, tokens) and ask before launching more, or do the rest inline. ${RULE}"
     fi
