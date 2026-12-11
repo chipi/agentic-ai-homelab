@@ -51,13 +51,20 @@ and formatting in code). This is RFC-0017 §7's option D, built in steps:
    turns, sentences inside a block when one is longer than the engine's limit (4,096 tokens on the DGX models,
    2,048 in). Links, numbers with units, inline code and placeholders are protected and put back.
 2. **Glossary:** the caller's glossary (Orrery has one per locale) plus names and terms found in the document, each
-   with one translation, decided once per document (by the engine, or a capable model when the engine cannot).
+   with one translation, decided once per document by an **instruction-following model** (a second alias, the
+   service's editor: prod-vllm's Qwen3-30B or a cloud model). MT engines such as TranslateGemma and LMT-60 do not
+   reliably follow instructions, so they cannot extract a glossary.
 3. **Units with context:** each unit goes with the glossary entries it contains and the previous N source sentences
    as context, marked not to be translated (RFC-0017 §7 option B; the pipeline already has the knob and the rules
-   already parse context lines). N is per engine: a sentence-level engine (LMT-60) gets sentences one by one.
+   already parse context lines). N is per engine. A sentence-level engine (LMT-60) cannot take context, because it
+   merges lines into one paragraph (RFC-0017 D20, D36): for it the document technique is the glossary and the checks.
 4. **Assembly and checks:** the units go back into the structure; the checks of RFC-0017 §8.1 run (names and terms
-   rendered the same way, numbers and Markdown kept, line counts, the pipeline's rules); a unit that breaks them is
-   re-sent once with the finding; a unit that still fails is marked in the output and the report, never dropped.
+   rendered the same way, numbers and Markdown kept, line counts, the pipeline's rules). Re-sending a unit to a
+   deterministic MT engine returns the same text, so **repairs go to the editor alias** with the finding; a unit that
+   still fails is marked in the output and the report, never dropped.
+
+Placeholders protecting links and inline code may themselves be mangled by MT engines: tested on Orrery's
+encyclopedia set first.
 
 Units are sent in parallel up to the engine's concurrency (4 on the DGX, as the pipeline does).
 
@@ -88,7 +95,7 @@ the translation when done (to be measured: the first build reports the time per 
 Every call is traced (Langfuse through the gateway) with the document's id, units, failures and timings; failures and
 fallbacks are logged as ops events, like the pipeline's.
 
-### 7. When the engine is down (open)
+### 7. When the engine is down
 
 The DGX's translation model runs only in GPU modes `prod` and `ollama`. Options:
 
@@ -106,6 +113,17 @@ report names the engine that answered (the response's `model`). Which cloud mode
 which plan, is to be proposed with its cost: the bake-off's references are the candidates (qwen4-max led CometKiwi
 on every language; the vision and chat fallbacks use the Alibaba token plan).
 
+**Per caller (the advisor's review, accepted by the operator 2026-12-11):** the cloud fallback is for the chat and
+Orrery. **The podcast pipeline keeps a no-fallback alias** (`translate-podcast`): `infra/litellm/config.yaml` records
+for the pipeline's $0 DGX aliases that "NO fallback of any kind may ever be added (a fallback would turn a free local
+call into a paid cloud one)", and RFC-0016 §5 keeps publisher transcripts from leaving the infra. Reversing either is
+the operator's explicit decision, not a side effect of this service.
+
+**Prerequisite:** LiteLLM's `fallbacks` act on model aliases only, and `translate` today is three raw pass-through
+routes (`/v1/translate/v1/completions` and its siblings), which no fallback reaches. A `translate` model alias
+(hosted vLLM, the DGX's `:8005`) comes first. Its timeout is set to what the service tolerates: a fallback fires on
+an error or a refused connection (a stopped container, a cold load), not on a slow engine.
+
 One technical point to settle when it is built: LiteLLM's fallback re-sends the same request body, so both engines
 must accept the same request. Vision works because both sides speak chat completions with an image. TranslateGemma
 today is called through raw completions with its own template, which a cloud chat model does not expect. Two ways:
@@ -114,6 +132,12 @@ chat template wants structured language codes, not free text); or (2) keep the p
 and let LiteLLM fall back between two aliases that each take their own format, the service reading which one answered
 and rendering for it. (1) keeps LiteLLM the only router, as the operator wants; (2) is the fallback if (1) costs
 quality. A queue (C) stays an option for batch callers that would rather wait than pay.
+
+**Way (1) first, checked before any code (5 minutes):** send a unit as a plain-string chat message to vLLM's
+`/tokenize` with `messages` (the gateway already passes `/v1/translate/tokenize` through) and compare the token ids
+with `/tokenize` of the pipeline's raw prompt. Identical: (1) costs nothing. Different: run RFC-0017 §1's reproduction
+check on 20 units; if quality drifts, serve vLLM with a custom `--chat-template` that renders string content as the
+raw prompt does. Way (2) only if both fail.
 
 ## How it is evaluated
 
@@ -125,12 +149,13 @@ encyclopedia, whole podcast episodes).
 
 ## Order
 
-1. The operator and the advisor review this RFC with RFC-0017's stage 3.
-2. Build the service on TranslateGemma (prod's engine today) with segmentation, units with context and assembly;
+1. The advisor reviewed it with RFC-0017's stage 3 (2026-12-11; changes made in §2 and §7).
+2. The `/tokenize` check (§7) and the `translate` model alias, before any code.
+3. Build the service on TranslateGemma (prod's engine today) with segmentation, units with context and assembly;
    then the glossary and the checks.
-3. The MCP and OpenAPI faces; wire Claude Code and Open WebUI.
-4. Evaluate it as goal 3; swap the engine when RFC-0017 picks one.
-5. The podcast pipeline moves to it (the podcast session).
+4. The MCP and OpenAPI faces; wire Claude Code and Open WebUI.
+5. Evaluate it as goal 3; swap the engine when RFC-0017 picks one.
+6. The podcast pipeline moves to it (the podcast session), on its no-fallback alias.
 
 ## Non-goals
 
@@ -161,3 +186,6 @@ encyclopedia, whole podcast episodes).
   vision and chat (§7, decided).
 - 2026-12-11 — The operator: the service is a separate problem from the bake-off and comes next; the chat should
   send "translate" to it and get the whole translation back. Drafted from the 2026-11-04 plan and RFC-0017 §7 and §11.
+- 2026-12-11 — The advisor (Fable 5.1) reviewed this RFC; the operator accepted the review: the glossary and repairs
+  go to an instruction-following editor alias; no source context for LMT-60; the cloud fallback per caller, with the
+  podcast pipeline on a no-fallback alias; a `translate` model alias first; the `/tokenize` check before code.

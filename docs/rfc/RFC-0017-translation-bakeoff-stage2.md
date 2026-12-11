@@ -169,18 +169,37 @@ Paired non-inferiority against the baseline (D21, D22; margin 0.0013):
 worse. RFC-0016's "no worse in any language" is therefore not yet met for either candidate.
 
 LMT-60 on the reference sets: packed FLORES chrF 66.9, COMET .892; packed Europarl chrF 58.6, COMET .826 (DeepL 67.9 and
-58.8 chrF).
+58.8 chrF). **Not paired with the baseline:** TranslateGemma has run single-sentence FLORES (500 sentences), not the
+packed sets, so these numbers sit beside different items (corrected after the advisor's review, 2026-12-11).
 
-**Reading so far:** LMT-60 is at least as good as the baseline overall on CometKiwi, runs about 3 times faster and
-needs about 9 GiB of weights at FP8 against the baseline's 23 GiB at bf16. Its per-sentence mode is the open risk. Not
-yet in: MetricX QE on v3 (descriptive), the candidates and references on `tr_hard_v1`, and any human reading.
+Two figures above need their caveat (advisor's review): LMT-60's rules_pass of 1.000 holds by construction, because
+the adapter rebuilds its numbered lines (D20), so the line-count rule cannot fail for it; and "3 times faster" is an
+estimate, measured in different windows and counting units, not requests, for a per-sentence arm.
+
+**Reading so far:** LMT-60 is at least as good as the baseline overall on CometKiwi, faster and smaller (about 9 GiB of
+weights at FP8 against 23 GiB at bf16), and behind on MetricX; the quality question is open (below).
 
 MetricX-24 QE on `tr_episodes_v3` (descriptive only, lower is better; it was TranslateGemma's RL reward, so it
 favours the baseline by construction): TranslateGemma 4.12, DeepL 4.13 (273 units), MiLMMT 4.24, qwen4-max 4.41,
-LMT-60 4.77, deepseek 5.14. LMT-60 is behind qwen4-max and DeepL as well, which the reward bias does not explain.
-A likely reason, not yet checked: CometKiwi scores each line alone, MetricX the whole unit; LMT-60 translates each
-sentence without its neighbours (D20), which a per-line metric cannot see. **So CometKiwi's paired win for LMT-60 may
-overstate it,** and per-line metrics cannot settle a per-sentence arm.
+LMT-60 4.77, deepseek 5.14. LMT-60 is behind qwen4-max and DeepL as well.
+
+**Why, checked (advisor's review, recomputed by `scripts/gap_by_length.py`):** LMT-60 minus TranslateGemma by
+sentences per unit:
+
+| Sentences per unit | Units | CometKiwi difference | MetricX difference (lower is better) |
+|---|---|---|---|
+| 1 | 82 | +0.0063 | +0.594 |
+| 2-3 | 98 | +0.0000 | +0.586 |
+| 4-6 | 50 | +0.0032 | +0.984 |
+| 7+ | 62 | +0.0050 | +0.555 |
+
+On one-sentence units, where the per-sentence mode changes nothing, the MetricX gap is the same as overall. **So it is
+not lost context** (the hypothesis this RFC first wrote here was wrong). The reward bias accounts for about 0.2 (on
+one-sentence units MetricX puts qwen4-max 0.20 behind TranslateGemma while CometKiwi puts it ahead); the rest is
+style: LMT-60 is terser and more literal (median 0.92 of TranslateGemma's length on one-sentence units), with one real
+meaning change among the six largest gaps read, while TranslateGemma paraphrases and once added a wrong gloss, which
+MetricX rewarded and CometKiwi penalised. **Neither reference-free metric decides between the two;** reference-based
+metrics on the same items and the judge do (§14).
 
 ## Stage 3: from units to documents (proposed 2026-12-11, for the advisor's review)
 
@@ -205,8 +224,8 @@ LMT-60 goes further, one sentence at a time. A document can then fail in ways no
 - **structure:** in written documents, headings, lists, links, numbers with units and Markdown lost or reordered;
 - **flow:** connectives ("however", "so") that no longer connect, repeated openings, a summary that reads as a list.
 
-100 well-scored units can still read as stitched. Nothing in stages 1-2 measures it, and the MetricX gap above is
-probably the first sign of it.
+100 well-scored units can still read as stitched. Nothing in stages 1-2 measures it. (The MetricX gap above is not a
+sign of it: it is the same on one-sentence units.)
 
 ### 7. How a document is translated (the technique)
 
@@ -232,6 +251,7 @@ so every engine is compared inside the same pipeline.
 | 5. The operator reading | blind pairwise reading of whole documents (A/B hidden), a verdict and the reason | the operator's time | few documents; the ground truth the others are checked against |
 
 **Recommended: 1 and 2 on every run as gates, 3 as the decider once validated against 5 on about 6 documents.**
+(Refined by §14: D32 the established forms, D33 the validation, round trip dropped.)
 Option 4 only as a smoke test for languages with no reader.
 
 ### 9. The reality test: Orrery
@@ -281,7 +301,8 @@ a separate problem, the same whichever engine wins). The bake-off evaluates the 
 
 ### 12. How the winner is chosen without shadow mode
 
-Shadow mode is out. The choice is made on three use cases, each with its own sets, at the document level:
+Shadow mode is out. (Revised by §14: the margin D28-D29, Orrery D31, deciding and shipping D35.) The choice is made on
+three use cases, each with its own sets, at the document level:
 
 | Use case | Direction | Sets | Decides |
 |---|---|---|---|
@@ -316,11 +337,45 @@ The work so far already follows the harness's ladder; stage 3 continues it inste
 **Datasets are shared, not owned by a goal.** Each set is built once with fields that say what it is (`kind`:
 episode, essay, encyclopedia, missions, terms; `direction`; `lang`; and a hardness tier where it applies, so
 `tr_hard_v1`'s cases become a field other sets can carry too). A goal names the sets it uses and gives each a role
-(deciding, guard, context) and its own metrics: `tr_episodes_v3` is deciding for goal 1 and, assembled into whole
-episodes, also a set for goal 2; an essay set is a guard in goal 1 (unit metrics) and deciding in goal 2.
+(deciding, guard, context) and its own metrics: `tr_episodes_v3` is deciding for goal 1; goal 2's podcast set is the
+nine whole episodes in the inboxes (v3 is a sample and cannot be reassembled, §14); an essay set is a guard in goal 1
+(unit metrics) and deciding in goal 2.
 
 **The service is different code.** The bake-off repo evaluates; the translation service ([RFC-0018](RFC-0018-translation-service.md)) is its own project,
 and the harness evaluates it as one more arm.
+
+### 14. The advisor's review and the revised plan (2026-12-11)
+
+The advisor (Fable 5.1) reviewed stage 2 and §6-§13 with RFC-0018; the operator accepted the review ("OK on advisor
+feedback") and added the decisions below. The corrections are made in place above (the MetricX reading, the unpaired
+FLORES figures, the rules_pass and speed caveats, the whole-episode set).
+
+| # | Decision | Why | Who |
+|---|---|---|---|
+| D27 | **TranslateGemma 12B at FP8 joins as an arm now** (`tr_tg12b_fp8_dgx`: the baseline's model, revision and prompt byte for byte, only the precision changed; `infra/candidate-tg-fp8.yml`), on `tr_episodes_v3` and `tr_hard_v1` | the cheapest test of the operator's goal, the same quality for less memory, without a new engine, prompt or pipeline change. It was in RFC-0016 §5 and §3 step 3 above and never run | operator ("immediately"); window by infra with the operator's go |
+| D28 | **Noise and margin are separate.** The noise floor is the reference's run-to-run spread, 0.0013 CometKiwi (D21 measured it). The margin is a meaningful effect, fixed now, before any further run: **proposed 0.0027 CometKiwi, half the gap between the baseline and the best reference (qwen4-max, +0.0053)**, the operator to confirm the number | D21 took the noise as the margin, which made "not worse in any language" unprovable at about 60 units per language by design, not by data | operator: separate noise and define a margin; the value proposed |
+| D29 | Per language, the gate is: the lower bound above minus the margin where the units allow it, and otherwise **no language in which the validated judge prefers the baseline** | 0.0027 per language still needs about 4 times today's units; the judge reads what the metrics cannot | advisor; operator accepted |
+| D30 | **When the two reference-free metrics disagree in sign at system level, both are descriptive** and the disagreement set goes to the judge | CometKiwi and MetricX disagree on LMT-60 (above) | advisor; operator accepted |
+| D31 | **Orrery's translations were made with Claude** (operator): a second perspective, "no hard judgment", not references. Orrery is a **practical end-to-end use case:** the service translates whole Orrery documents and they are judged at the document level against Orrery's current Claude translation, pairwise and blind, both orders, to learn whether what runs here would translate some of them better | the operator reads none of Orrery's target languages, so the out-of-English judge needs an anchor other than the operator's reading. A Claude judge may prefer Claude's own translations, so this comparison uses a judge from another family, or reports the bias; WMT's human MQM annotations (en-de, en-es; to be verified) validate the judge for out-of-English | operator; the anchor and bias from the advisor |
+| D32 | **The document measures use the established forms:** document-context COMET and CometKiwi (`enable_context` in the installed COMET library, units fed in document order) for §8.2; a term-consistency ratio for §8.1; the judge in GEMBA-MQM's taxonomy and weights (accuracy, fluency, terminology, style; minor 1, major 5, critical 25 per 100 words) plus the document categories (inconsistency, wrong reference, register break, boundary loss); **round trip (§8.4) dropped** | a rubric of our own would not be comparable; the library already has document context, at $0 | advisor; operator accepted |
+| D33 | **The judge is validated in three steps before it decides:** (1) synthetic Frankensteins with known answers (a term's rendering swapped across units, register flipped in two units, a boundary sentence dropped), which it must prefer the original to every time; (2) the about 30 items where CometKiwi and MetricX disagree most; (3) the operator's reading of two whole episodes in English, marking problem spans (not one verdict per document), with a third English (qwen4-max or DeepL) as a meaning pivot and two passages repeated with the arms swapped to measure the operator's own agreement | six verdicts validate nothing; spans give tens of data points per document | advisor; operator accepted |
+| D34 | **Goal 2's podcast set is the nine whole episodes** in the inboxes (item10, item10c), with production's own TranslateGemma translation as the baseline arm at $0 | `tr_episodes_v3` is a seeded sample and cannot be reassembled into episodes | advisor |
+| D35 | **Ship without shadow mode by a canary:** the chosen engine takes a few nightly episodes behind its own alias, with RFC-0016 §7 step 5's monitor sample, rolled back by switching the alias. The podcast engine is decided on goal 1, the hard set, the judge on the disagreement set and D27, not after the service (RFC-0018) exists; goals 2 and 3 confirm or revise | the operator rejects shadow mode; waiting for the service would replace it with a longer wait | advisor; operator accepted |
+| D36 | **LMT-60 cannot enter today's pipeline** without per-sentence splitting (D20): putting it in prod means the service (RFC-0018) first, or a change in the pipeline's adapter. Option B (source context, §7) is not available to it, since it merges lines | recorded so the choice is not made without it | advisor |
+| D37 | Arms named and never run: TranslateGemma 27B and Qwen3-30B-A3B (prod-vllm, the `transbake-qwen3-30b-dgx` alias) **are deferred**, not dropped; D27 runs first, and they run only if it leaves the question open | they were in RFC-0016 §5 and §3 above without a record of why they did not run | agent, recorded |
+
+**The revised order, cheapest first:**
+
+1. These records ($0, done).
+2. TranslateGemma (prod) on `tr_flores_packed_v1` and `tr_europarl_packed_v1`, then paired reference-based chrF and COMET
+   against LMT-60's runs on the same items ($0, about an hour): it decides whether LMT-60's MetricX deficit is style or
+   adequacy.
+3. Document-context CometKiwi and the term-consistency ratio over the nine whole episodes: TranslateGemma from
+   production's own ledger at $0, the candidates in a window.
+4. D27 (TranslateGemma FP8) on v3 and the hard set, in the window open now if infra and the operator agree; the hard
+   set finished for TranslateGemma and MiLMMT.
+5. The judge, validated as D33, then the disagreement set.
+6. The podcast engine decided (D35), shipped by canary; the Orrery sets and the service (RFC-0018) in parallel.
 
 ## Not covered
 
@@ -358,3 +413,7 @@ and the harness evaluates it as one more arm.
   operator: no shadow mode; the engine is to serve other projects (Orrery, the chat); add Orrery's pages and more
   feeds and topics; and how is the whole document judged, not only its paragraphs. Stage 3 (§6-§12) drafted for the
   advisor's review.
+- 2026-12-11 — The advisor (Fable 5.1) reviewed stage 2, stage 3 and RFC-0018; its numbers were checked
+  (`scripts/gap_by_length.py` reproduces the MetricX table; the no-fallback rule is in `infra/litellm/config.yaml`).
+  The operator accepted the review, asked for TranslateGemma FP8 at once, for noise and margin to be separated, and
+  said Orrery's translations are Claude's, a perspective to compare with end to end, not a hard judgment (§14).
