@@ -34,8 +34,10 @@ for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
 - [x] ~~**TranslateGemma on the packed FLORES and Europarl sets**, paired against LMT-60~~ — 2026-12-11: FLORES COMET
   -0.0009 for LMT-60 (148/150), Europarl -0.0033 (125/175); TG merged lines in 26 of 300 Europarl units
 - [x] ~~CometKiwi on the hard set (all arms) and TranslateGemma FP8; paired tests~~ — 2026-12-11
-- [ ] **The D42 window:** TranslateGemma FP8, LMT-60, MiLMMT on `tr_episodes_whole_v1`, FP8's memory measured;
-  paired Kiwi against production's ledger, term consistency per arm
+- [x] ~~**The D42 window:** TranslateGemma FP8, LMT-60, MiLMMT on `tr_episodes_whole_v1`~~ — 2026-12-11 (D42a): all
+  three pass at 0.0027; MiLMMT +0.0058, LMT-60 +0.0028, FP8 -0.0003 against production; FP8's weights 12.46 GiB
+- [ ] MetricX over 2-3-unit windows on the four whole-episode arms (D41, descriptive)
+- [ ] The judge's validation (D33), then the judge on the whole episodes
 - [ ] MetricX on the hard set (all arms)
 - [ ] Read deepseek's line-count failures unit by unit (RFC-0017 "Not covered")
 - [ ] The rules still missing from the adapter: `finish_reason` (a truncated unit fails), names and numbers carried
