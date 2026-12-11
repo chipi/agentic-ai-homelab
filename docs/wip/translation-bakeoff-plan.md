@@ -63,9 +63,12 @@ for other agents' harnesses (RFC-0018) its second; Orrery and the chat follow.
 
 ## 4. Decide and ship (first use case: the podcasts)
 
-- [ ] The decision on goal 1, the hard set, the judge and TranslateGemma FP8 (D35); recorded in RFC-0017
-- [ ] If LMT-60: the pipeline's adapter splits per sentence, or wait for the service (D36)
-- [ ] Canary: a few nightly episodes on the new alias, RFC-0016 §7 step 5's monitor sample, rollback by alias (D35)
+- [x] ~~The canary's engine~~ — TranslateGemma FP8 (D42b, operator 2026-12-11); the judge confirms in parallel
+- [ ] Canary infra: FP8 served beside bf16 on the DGX (infra), the gateway's `/v1/translate-fp8/v1/*` pass-through
+  (this repo's `infra/litellm/config.yaml`, no fallback) — asked 2026-12-11
+- [ ] Canary: a few nightly episodes on `/translate-fp8/v1` (Ingestion), RFC-0016 §7 step 5's monitor sample,
+  rollback by the base (D35)
+- [ ] MiLMMT stays the next candidate (the quality leader, D42a); LMT-60 waits for the service (D36)
 - [ ] Swap in prod and let it run (D39), with the infra and podcast sessions
 
 ## 5. Orrery (alongside, out of English)
