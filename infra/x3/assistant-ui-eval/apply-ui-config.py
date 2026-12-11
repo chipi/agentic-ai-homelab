@@ -283,7 +283,22 @@ def openwebui():
                     params=dict(chat["params"], system=CHAT_PROMPT.replace(ident, (
                         "You run on Alibaba's hosted models (its auto router picks one per request), reached through the "
                         "homelab's gateway, not on the operator's own hardware. If asked what you are, say exactly that."))))
-    for m in (model, chat, chat_ali):
+    # "Translate": a picker entry for whole documents. Chat's legacy tool calling hands the tool's result to the model
+    # as context and the model rewrote it (2026-12-11: the service's "Packen Sie" came back as "Bringen Sie"); native
+    # tool calling on `assistant` returned the service's translation verbatim. Only the translation tool, and a prompt
+    # that passes its output through.
+    translate = {"id": "translate", "base_model_id": "assistant", "name": "Translate",
+                 "meta": {"description": "whole documents through the homelab's translation service (TranslateGemma): "
+                                         "paste the text and name the target language",
+                          "toolIds": ["server:mcp:translation"], "capabilities": {"citations": False, "usage": True}},
+                 "params": {"function_calling": "native", "system": (
+                     "You are a translation desk. For every request, call the `translate` tool once with the user's "
+                     "whole text, exactly as given, the target language they ask for (ISO 639-1 code; English if they "
+                     "name none) and the source language you recognise. Reply with the tool's `translation` exactly as "
+                     "returned: do not change, shorten, summarise or comment on it. If the report lists failed "
+                     "sentences, add one line after the translation saying how many. Never translate by yourself; if "
+                     "the tool fails, say so.")}}
+    for m in (model, chat, chat_ali, translate):
         try:
             call(OPENWEBUI, "POST", f"/api/v1/models/model/update?id={m['id']}", tok, m)
         except urllib.error.HTTPError:
