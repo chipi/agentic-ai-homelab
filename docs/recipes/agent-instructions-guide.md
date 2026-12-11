@@ -69,7 +69,9 @@ read 2026-11-21.
   Here, sessions ran to about 967,000 tokens before compacting (2026-11-07..21), so a typical request
   re-sent 520,000-580,000 tokens. Set to `500000` on every machine on 2026-11-22, and to `300000` on
   2026-12-01, when the X3's main-session requests still had a median context of 285,000 tokens (46%
-  above 300,000). `/clear` when a new task starts does more than any window (Anthropic: a new task
+  above 300,000). Removed from the template and every machine on 2026-12-11 (the X3 then held
+  `500000`): the operator saw the forced compactions degrade agents and compacts by hand, watching
+  the context length. `/clear` when a new task starts does more than any window (Anthropic: a new task
   wants a new session).
 - `/context` shows the live breakdown by category, including which instruction files loaded.
 
