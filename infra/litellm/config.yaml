@@ -895,6 +895,83 @@ model_list:
       input_cost_per_token: 0
       output_cost_per_token: 0
 
+  # ── Anthropic API, the two Ultra plans' monthly credits (operator's go 2026-12-12) ──────────
+  # Each Ultra plan links one Claude Console organization that gets $200 of API credit a billing
+  # cycle; unused credit expires, and with no payment method on the org, requests stop (never
+  # bill) when it runs out. Split by job so one cannot drain the other:
+  #   claude-auto-*  account A: unattended automation (flotilla fleets, the PR-gate, Agent SDK jobs)
+  #   claude-eval-*  account B: evals and bake-offs (graders, judges, eval-harness)
+  # The credits do NOT cover Claude Code: point Claude Code at the subscription, not at these.
+  # Prices are Anthropic's list prices (pricing page, 2026-12-12). Haiku 5.5 is priced at its
+  # up-to-100k-token rate; prompts over 100k cost 5x, which this undercounts. The Console
+  # workspace spend limit is the hard cap; the virtual keys' budgets are the gateway's.
+  - model_name: claude-auto-haiku
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_AUTOMATION
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.1e-6
+      output_cost_per_token: 0.5e-6
+      cache_creation_input_token_cost: 0.125e-6
+      cache_read_input_token_cost: 0.01e-6
+  - model_name: claude-auto-sonnet
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_AUTOMATION
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 2.0e-6
+      output_cost_per_token: 10.0e-6
+      cache_creation_input_token_cost: 2.5e-6
+      cache_read_input_token_cost: 0.1e-6
+  - model_name: claude-auto-opus
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_AUTOMATION
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 4.0e-6
+      output_cost_per_token: 20.0e-6
+      cache_creation_input_token_cost: 5.0e-6
+      cache_read_input_token_cost: 0.2e-6
+  - model_name: claude-eval-haiku
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.1e-6
+      output_cost_per_token: 0.5e-6
+      cache_creation_input_token_cost: 0.125e-6
+      cache_read_input_token_cost: 0.01e-6
+  - model_name: claude-eval-sonnet
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 2.0e-6
+      output_cost_per_token: 10.0e-6
+      cache_creation_input_token_cost: 2.5e-6
+      cache_read_input_token_cost: 0.1e-6
+  - model_name: claude-eval-opus
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 4.0e-6
+      output_cost_per_token: 20.0e-6
+      cache_creation_input_token_cost: 5.0e-6
+      cache_read_input_token_cost: 0.2e-6
+
 litellm_settings:
   # full-package observability from day one (operator requirement):
   # Langfuse traces on success+failure, GlitchTip (sentry-compatible) on failure
