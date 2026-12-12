@@ -19,7 +19,7 @@ The session's subject was translation. **Everything about translation now lives 
 | Service | mini `~/translation-service` (compose), `https://translate.tail6d0ed4.ts.net` | MCP `/mcp`, OpenAPI, HTTP; deployed at `0c2a138` (later commits are docs only) |
 | Harnesses | Claude Code (user scope, X3 and MacBook), opencode, Open WebUI (tool on `assistant`/Chat + the **Translate** model), LibreChat | wired by `infra/x3/assistant-ui-eval/apply-ui-config.py` and `librechat.yaml` |
 | Podcast pipeline | its own no-fallback pass-through `/v1/translate/v1/*` | unchanged; must never gain a fallback |
-| Claude API (added 2026-12-12) | mini LiteLLM: `claude-auto-*` (Ultra plan A, key `claude-automation`) and `claude-eval-*` (plan B, key `claude-evals`), Haiku/Sonnet/Opus 5.5 | $200 credit per plan per billing cycle, expires unused; $190/30d budget per key; no consumer yet: use cases to pick (automation vs evals). Not for Claude Code (credits don't cover it). Keys: `~/claude-*-litellm.env` on the mini |
+| Claude API (added 2026-12-12) | mini LiteLLM: `claude-auto-*` (Ultra plan A, key `claude-automation`) and `claude-eval-*` (plan B, key `claude-evals`), Haiku/Sonnet/Opus 5.5 | $200 credit per plan per billing cycle, expires unused; $190/30d budget per key; the nine Claude eval aliases (eval-harness, chat and vision bake-offs) moved onto plan B the same day; automation has no consumer yet. Not for Claude Code (credits don't cover it). Keys: `~/claude-*-litellm.env` on the mini |
 
 The service does: source detection, Markdown/text segmentation, units with context in parallel, per-sentence checks,
 retries, an optional **glossary** (terminology lines in the engine prompt, checked, misses repaired by the editor),
