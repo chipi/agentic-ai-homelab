@@ -110,10 +110,11 @@ deletion (`README.md`, "Closing a note"):
 ## Cleanup done tonight
 
 - Homelab git: only `main` locally. Seven worktrees and the `agentic-ai-homelab-fleet-evals` clone removed; 31
-  local branches and 9 remote branches deleted, each already contained in main. Work that was not in main was pushed
-  first to `archive/` branches on origin: `archive/agent-hub-ci-wip-2026-11-27` (an agent's uncommitted hub CI
-  work, 138 lines), `archive/infra-second-brain`, `archive/eval-ollama-aliases`, `archive/fleet-noise-gate`,
-  `archive/fleet-prompt-noise-classes`. Kept on origin with unmerged work: `homelab-app-move-a` (2 commits),
-  `optiplex-provision` (1), `n8n/second-brain-agent` (3).
+  local branches and 16 remote branches deleted (operator's go). Each was already on main (squash-merged or landed by
+  other commits: the hub CI work, infra/second-brain, app-move PR A as #119, the n8n second-brain agent), lives on
+  in flotilla (the signal-fleet prompt tweaks), or is obsolete (eval-ollama aliases: the X3 serves no models). The
+  only branch left besides `main` is **`optiplex-provision`**: the OptiPlex scripts, not yet run on a box; merge it
+  in the rollout session (one trivial conflict in `infra/README.md`; it also changes the X3's live CI-runner scripts,
+  so not blind).
 - LiteLLM runtime: 35 duplicate DB deployments and 36 idle DB aliases deleted earlier in the session (119 aliases left).
 - Build output, caches and scratch removed from the translation repos.
