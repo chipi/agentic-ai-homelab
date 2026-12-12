@@ -315,8 +315,8 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   // plan alias that needs a purpose of its own fails here
   const cfg = require('fs').readFileSync(require('path').join(__dirname, '../litellm/config.yaml'), 'utf8');
   const planGroups = cfg.split(/\n(?=  - model_name: )/).filter(b => /api_base: https:\/\/token-plan\./.test(b)).map(b => b.match(/model_name: (\S+)/)[1]);
-  const expectOther = g => /^ali-/.test(g) ? 'other' : /^bakeoff-/.test(g) ? 'bakeoff' : /^chatbake-grader-/.test(g) ? 'grading' : /^(assistant|vision)-cloud$/.test(g) ? 'chat' : null;
-  check('plan groups in litellm/config.yaml: every one is an ali-*, bakeoff-*, chatbake-grader-* or chat-cloud group and maps to its purpose',
+  const expectOther = g => /^ali-/.test(g) ? 'other' : /^(bakeoff|visionbake|transbake)-/.test(g) ? 'bakeoff' : /^chatbake-grader-/.test(g) ? 'grading' : /^(assistant|vision|translate)-cloud$/.test(g) ? 'chat' : null;
+  check('plan groups in litellm/config.yaml: every one is an ali-*, bake-off (bakeoff-*, visionbake-*, transbake-*), chatbake-grader-* or a service -cloud fallback, and maps to its purpose',
     planGroups.length >= 20 && planGroups.every(g => expectOther(g) && pp('', g) === expectOther(g)), planGroups.filter(g => !expectOther(g)));
   check('plan groups in litellm/config.yaml: the ones named for the card are all there',
     ['assistant-cloud', 'vision-cloud', 'bakeoff-qwen38-flash', 'bakeoff-qwen37-plus', 'bakeoff-qwen4-max', 'chatbake-grader-dsflash', 'chatbake-grader-glm', 'chatbake-grader-dspro', 'ali-auto'].every(g => planGroups.includes(g)), planGroups);

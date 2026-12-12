@@ -334,8 +334,9 @@
   // and a rolling 7 days. src.litellmSql(sql) -> rows of strings ('|' separated).
   const PLAN_PURPOSES = ['coding', 'bakeoff', 'chat', 'grading', 'other'];
   function planPurpose(keyAlias, group) {
-    if (group === 'assistant-cloud' || group === 'vision-cloud') return 'chat';
-    if (/^bakeoff-/.test(group)) return 'bakeoff';
+    // a local service's cloud fallback is chat use; every bake-off's arms are bake-off use
+    if (/^(assistant|vision|translate)-cloud$/.test(group)) return 'chat';
+    if (/^(bakeoff|visionbake|transbake)-/.test(group)) return 'bakeoff';
     if (/^chatbake-grader-/.test(group)) return 'grading';
     return { 'ali-tryout': 'coding', 'assistant-ui-eval': 'chat', 'chat-bakeoff': 'grading' }[keyAlias] || 'other';
   }
