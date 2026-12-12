@@ -14,6 +14,11 @@ here is tracked in git, so it's findable and diffable.
 - `x3-assistant-v1-plan.md` — the local assistant on the X3 (RFC-0008): step 1 (the assistant, phases 0–7), step 2 (the model in Grafana, Langfuse, Home Assistant), step 3 (use cases around them).
 - `x3-assistant-evals.md` — what to evaluate across the RFC-0008 work with the eval harness: goals G1–G8, dataset, labels and scoring per goal, what exists, open questions (to do with the operator).
 - `eval-harness-feedback-fleet.md` — the fleet session's running log of eval-harness friction, gaps and what helped (2026-11-04 onwards), each with its status.
+- `homelab-handover-2026-12-12.md` — the latest homelab session handover: what is live (translation), decisions, next, gotchas, and which notes here to fold and delete.
+- `optiplex-rollout.md` — bringing up the two OptiPlexes (2026-12-07); the provisioning is on branch `optiplex-provision`.
+- `slo-plan.md`, `dgx-plan-2026-12-08.md`, `agent-instructions-refactor-plan.md` — work that shipped; to fold and delete (see the handover).
+- `fleet-items.md`, `flotilla-items.md` — fleet backlogs left behind when the fleets moved to flotilla; to move there and delete.
+- `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (see the handover).
 
 ## Closing a note
 
