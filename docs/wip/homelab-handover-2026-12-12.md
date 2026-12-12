@@ -1,8 +1,9 @@
 # Homelab session handover — 2026-12-12
 
 Handover from the homelab owner session that ran 2026-12-10 to 2026-12-12 (session `1fd9f6db…`). It replaces
-[the 2026-12-01 handover](https://github.com/chipi/agentic-ai-homelab/blob/1b486a39a13fe2a08d706697b1da9291da86cfb2/docs/wip/homelab-handover-2026-12-01.md) for what is in flight. Written 2026-12-12 ~00:30Z. Nothing
-was running then: no job, no watch, no tunnel; the DGX in `prod`; every repo committed, pushed, CI green.
+[the 2026-12-01 handover](https://github.com/chipi/agentic-ai-homelab/blob/1b486a39a13fe2a08d706697b1da9291da86cfb2/docs/wip/homelab-handover-2026-12-01.md) for what is in flight. Written 2026-12-12 ~00:30Z, updated ~07:30Z. Nothing
+was running then: no job, no watch, no tunnel; the DGX in `prod`; every repo committed, pushed, CI green (homelab
+`e4f3bc1`, flotilla `e0c2512`). **One task is out with the flotilla session** (see In flight).
 
 The session's subject was translation. **Everything about translation now lives in
 [chipi/translation-service](https://github.com/chipi/translation-service)** (public; docs site
@@ -39,6 +40,17 @@ Translate model returns the output verbatim (4/4); glossary terms 8/8.
   MetricX code as a submodule). Joined locally by `make bakeoff-link`. Not in git: venvs and ~9 GB of scorer weights.
 - No translations flow yet: "nothing is using translations, maybe in a week". Next session goes to the bigger items.
 
+## In flight
+
+- **Fleet docs move to flotilla** (operator, 2026-12-12: "as we moved all of translation into a separate repo"). The
+  flotilla session has the spec, [fleet-docs-move-spec](fleet-docs-move-spec.md) (sent 07:15Z; no reply seen yet).
+  It moves `recipes/flotilla-host-agents.md`, `wip/eval-harness-feedback-fleet.md` and history 0009/0010 into
+  flotilla, fixes the homelab's links to flotilla's `docs/history/homelab/` (404; the folder is
+  `docs/history/origin/`), repoints inbound links, and lists the non-doc fleet files (Grafana dashboards, the
+  `fleet-stats` and `triage-fleet-review` skills, the `fleet-evals` evh instance, the flotilla stand-down pre-pull
+  hook, `flotilla-hosts.serve.json`) with a recommendation each, for the operator to decide. It deletes the spec and
+  writes homelab history 0012 when done. Check: `git log --oneline -- docs/wip/fleet-docs-move-spec.md`.
+
 ## Next (the operator's call which first)
 
 From the PRD roadmap, the bigger items:
@@ -68,6 +80,15 @@ followed by Open WebUI's Translate model.
 - Restarting LiteLLM on the mini costs ~95 s of gateway downtime; `git pull` there, then
   `/usr/local/bin/docker compose restart litellm`.
 - Avoid heavy DGX work near the 00:00Z nightly.
+- **`llms.txt` lists only tracked files:** run `make llms-txt` after `git add` of a new doc, or CI's check goes red
+  while the local one passed (88d05f6, fixed in e4f3bc1).
+- **homelab-home's workflow runs only when hub files change**, so its tests can sit red unseen: the plan-groups test
+  failed from the `visionbake-*`/`transbake-*`/`translate-cloud` aliases until 3c47b71 mapped them (a new plan alias
+  needs a purpose in `hub-status.js` `planPurpose`).
+- **flotilla:** `llms.txt` is capped at 30,000 bytes (29,973 now; give a new doc a short `purposes` entry);
+  `make docs-lint` enforces 100-character lines; `/work/flotilla/main` is on branch `fix/remote-follow-trigger`
+  tracking `origin/main`, with another session's untracked `web/`, `.impeccable/`, `.claude/`: commit only your
+  paths and `git push origin HEAD:main` after checking it fast-forwards.
 
 ## Carried over from the 2026-12-01 handover (still open)
 
@@ -94,7 +115,8 @@ Ten stale notes were folded into the docs and deleted or moved, with their open 
 [history 0011](../history/0011-wip-notes-folded.md) says what went where. `docs/wip/` now holds only NEXT_STEPS, this
 handover, `optiplex-rollout.md` and `eval-harness-feedback-fleet.md`. NEXT_STEPS' header ("Where we are
 (2026-11-23)") is still stale; refresh it when next worked through. The fleet backlog is now flotilla's
-`docs/wip/homelab-carryover-backlog.md`.
+`docs/wip/homelab-carryover-backlog.md` (flotilla fd5ea98, 639a08f, e0c2512). The X3 GPU failed **2026-12-07** (the
+repo's records; an earlier draft of this handover said 12-06).
 
 ## Cleanup done tonight
 
