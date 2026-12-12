@@ -92,6 +92,7 @@ nav:
     - Dev observability (contract and lifecycle): recipes/o11y-dev.md
     - Slack for operations: recipes/slack-ops.md
     - Observability endpoints (obs name): recipes/observability-endpoints.md
+    - Observability correlation (walking one request): recipes/observability-correlation.md
     - Observability dependency & blast-radius map: observability-dependency-map.md
     - Consuming homelab services (${VAR} substitution): recipes/consuming-homelab-services.md
     - Token management (lean-ctx): recipes/token-management-lean-ctx-rtk.md
@@ -103,9 +104,12 @@ nav:
     - X3 storage safety-copy retirement: recipes/x3-storage-safety-copy-retirement.md
     - X3 staging engine (robotics-lab): recipes/x3-staging-engine.md
     - flotilla host agents: recipes/flotilla-host-agents.md
+    - colima vCPU and memory resize (prepared, not run): recipes/colima-vcpu-resize.md
+    - Tailscale exit node on the mini (prepared, not run): recipes/tailscale-exit-node-mini.md
   - Reference:
     - Operator rules (reasons and incidents): reference/operator-rules.md
     - The X3 chat model (what runs, who uses it): reference/x3-chat-model.md
+    - DGX Spark hard power-off (known hardware issue): reference/dgx-spark-hardware-issue.md
   - Reading:
     - Overview: reading/README.md
     - LLM stack — end-to-end: reading/llm-end-to-end.md
@@ -153,16 +157,9 @@ nav:
   - In progress:
     - Overview: wip/README.md
     - Next steps: wip/NEXT_STEPS.md
-    - DGX plan 2026-12-08: wip/dgx-plan-2026-12-08.md
     - OptiPlex rollout: wip/optiplex-rollout.md
     - Homelab handover 2026-12-12: wip/homelab-handover-2026-12-12.md
-    - Flotilla items (flotilla session): wip/flotilla-items.md
-    - Fleet items (fleet session): wip/fleet-items.md
-    - X3 assistant plan: wip/x3-assistant-v1-plan.md
-    - X3 assistant evals (what to evaluate): wip/x3-assistant-evals.md
     - eval-harness feedback (fleet): wip/eval-harness-feedback-fleet.md
-    - Service levels build plan: wip/slo-plan.md
-    - Agent instructions refactor plan: wip/agent-instructions-refactor-plan.md
   - History:
     - Overview: history/README.md
     - "0001 — Genesis": history/0001-genesis.md
@@ -174,6 +171,7 @@ nav:
     - "0008 — App move closed, research bench": history/0008-app-move-and-research-bench.md
     - "0009 — Fleet items and notes handed over": history/0009-fleet-notes-handed-over.md
     - "0010 — Fleet wip notes reviewed": history/0010-fleet-wip-notes-closed.md
+    - "0011 — Ten wip notes folded into docs": history/0011-wip-notes-folded.md
 
 extra:
   social:

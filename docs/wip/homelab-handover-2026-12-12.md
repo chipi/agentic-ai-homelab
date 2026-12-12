@@ -88,24 +88,13 @@ That handover and the 2026-11-26 one are deleted; their history is in git (`git 
   [optiplex-rollout](optiplex-rollout.md)); backups steps 4-7 (ADR-0014); a low-credit alert for DeepSeek and Kimi; a
   collector for the dead-call alert.
 
-## WIP notes: what to fold and delete (reviewed 2026-12-12, not done yet)
+## WIP notes folded (2026-12-12)
 
-Only [NEXT_STEPS](NEXT_STEPS.md) (header stale: "2026-11-23") and [optiplex-rollout](optiplex-rollout.md) are live
-plans. The rest, per a read-only review against git and the repo, each needing its lasting content folded before
-deletion (`README.md`, "Closing a note"):
-
-| Note | Verdict | Fold into, then delete |
-|---|---|---|
-| `slo-plan.md` | done (RFC-0009 built 2026-11-16) | RFC-0009 or `infra/homelab-home/README.md` (§1 data, §6 decisions); alerts to NEXT_STEPS if wanted |
-| `x3-assistant-v1-plan.md` | done (steps 1-2 built) | RFC-0008 (update its stale "Proposed"); step 3 use cases to NEXT_STEPS |
-| `x3-assistant-evals.md` | superseded (X3 GPU dead 2026-12-06; chat bake-off in RFC-0013) | goals G1-G8 into RFC-0013 or `docs/reference/x3-chat-model.md` |
-| `dgx-plan-2026-12-08.md` | done | lessons into a recipe or history; Run B and the X3 GPU decision to NEXT_STEPS; the OptiPlex ADR still to write |
-| `agent-instructions-refactor-plan.md` | done (AGENTS.md now 134 lines) | baseline numbers and the adherence eval into `docs/recipes/agent-instructions-guide.md`; repoint 4 links |
-| `fleet-items.md`, `flotilla-items.md` | stale (fleets left 2026-11-16; 14 and 24 open) | the open items to flotilla's own tracker; X3-assistant items to NEXT_STEPS; repoint `docs/fleets.md` |
-| `DGX-SPARK-KNOWN-HARDWARE-ISSUE.md` | a standing reference | promote to `docs/reference/` (not delete); repoint links |
-| `otel-pipeline-end-to-end.md` | stalled since 2026-10-14 (issue #99) | write `docs/recipes/observability-correlation.md`, or mark stalled in NEXT_STEPS |
-| `colima-vcpu-8-to-4-runbook.md`, `tailscale-exit-node-mini.md` | prepared, never run (2026-10-29) | operator: run (move to recipes) or drop |
-| `eval-harness-feedback-fleet.md` | running log, 5 items open | keep until the fleet/eval-harness work closes |
+Ten stale notes were folded into the docs and deleted or moved, with their open items in NEXT_STEPS:
+[history 0011](../history/0011-wip-notes-folded.md) says what went where. `docs/wip/` now holds only NEXT_STEPS, this
+handover, `optiplex-rollout.md` and `eval-harness-feedback-fleet.md`. NEXT_STEPS' header ("Where we are
+(2026-11-23)") is still stale; refresh it when next worked through. The fleet backlog is now flotilla's
+`docs/wip/homelab-carryover-backlog.md`.
 
 ## Cleanup done tonight
 

@@ -38,7 +38,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   red for sites, boxes, Close Listening health, alerts, Needs you, delivery, credit, spend and
   capacity. It returns data; `gen.sh` inlines it and the page draws from it. Tests:
   `test_status.js` (the module), `test_page.js` / `test_uptime.js` (the page on top of it).
-- `hub-slo.js` + `slo-catalogue.json` — the service levels (RFC-0009, plan `docs/wip/slo-plan.md`): the
+- `hub-slo.js` + `slo-catalogue.json` — the service levels (RFC-0009, "As built"): the
   catalogue has one entry per SLI (`id`, `service`, `group`, `sli`, `good_ratio`, `objective`, `link`, optional
   `app` for the Projects band and `note`). `id` (lowercase letters, digits, dashes, unique) is the row's stable name in
   `slo.json` for readers that compare snapshots (flotilla, RFC-0017): keep it when the service or sli text changes. `good_ratio` is a PromQL ratio of good to all with a `[window]`

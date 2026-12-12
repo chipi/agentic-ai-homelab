@@ -2,7 +2,7 @@
 
 **Status:** Accepted, built (2026-11-16): every service, the proposed target levels, a view on the Hub
 only for now (the Levels tab), burn-rate alerts thought about afterwards. How it is built, and what
-changed from this text (a status job instead of recording rules): [the plan](../wip/slo-plan.md).
+changed from this text (a status job instead of recording rules): "As built" below.
 **Relates to:** the Hub ([`infra/homelab-home/`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/homelab-home):
 `hub-status.js`, `hub-project.js`), the mini's site probe (`infra/observability/hosts/homelab/config.alloy`,
 job `site-probe`), the Grafana alert rules (`infra/observability/backend/grafana/provisioning/alerting/rules.yaml`),
@@ -103,6 +103,41 @@ Listening and Orrery gain the matching SLO row. Mobile first (360 px, no sideway
 Not built now (the operator's decision): burn-rate alerts (fast: 2 % of the budget in 1 h; slow: 5 %
 in 6 h) that would replace the per-service "is down" alerts, and the budget left feeding the
 morning brief and flotilla's ops fleet. To be thought through once a month of the view exists.
+
+## As built (2026-11-16)
+
+Sections 3 and 4 above are the proposal; this is what shipped. The component's own description is in
+[`infra/homelab-home/README.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/homelab-home/README.md).
+
+- **No recording rules.** Nothing in the stack evaluates rules (Grafana, VictoriaMetrics, VictoriaLogs and
+  VictoriaTraces run; no vmalert, and adding it is a new service). The Hub's status job (`status-job.js`,
+  every 5 minutes on the mini) reads the catalogue, runs each SLI's query over 28 days (7 days and 1 day for
+  the trend) and writes `www/slo.json`. It also pushes the results to VictoriaMetrics as gauges
+  (`hub_slo_ratio{service,sli,window}`, `hub_slo_objective{service,sli}`, `hub_slo_budget_left{service,sli}`),
+  so Grafana graphs the same numbers. The page reads `slo.json`; no number is computed in two places. A stale
+  `slo.json` renders grey, never green.
+- **The catalogue is JSON in `infra/homelab-home/slo-catalogue.json`,** not YAML under `infra/observability/slo/`
+  (the status job is Node with no YAML library). One entry per SLI, with a PromQL `good_ratio`. The error
+  budget is `1 - objective` of 28 days.
+- **Query shapes:** probe availability (the Sites tab's own expression for the host, averaged over the window);
+  internal availability (`avg_over_time(up{job="..."}[window])`); latency (requests under the threshold over all
+  requests from the histogram, or for probed sites the share of probe minutes under 2 s); freshness (the share of
+  5-minute steps in which `time() - <last_success_timestamp>` was under the job's bound).
+- **The Hub:** a **Levels** tab between Sites and Hosts, an Overview card ("N of M meeting", red when one is
+  breached) and a "Service levels" band on the Projects pages. Rows sort by budget left inside each group.
+  States: meeting (25 % of the budget or more left), at risk (under 25 %), breached (under 0), stale (no data,
+  or numbers older than 15 minutes; a query with no data is never 100 %). Code: `hub-slo.js`, tested by `test_slo.js`.
+- **Decisions (operator, 2026-11-16):** the status job and JSON instead of recording rules; the tab's name and
+  place; the breached endpoints show red from day one; for the DGX models and LiteLLM start with `up` alone;
+  the nightly pipeline's SLI reads `podcast_pipeline_last_success_age_seconds` within 26 h (the pipeline has
+  no "finished by 07:00" metric).
+- **Data when it was planned** (the mini, 2026-11-16, read only): VictoriaMetrics keeps 6 months
+  (`--retentionPeriod=6`). Over 28 days, 16 of 19 probed endpoints were between 99.78 % and 99.98 %. Three were
+  under their 99.5 % target: `analytics.closelistening.app` 97.03 %, `airandspacehistory.com` 97.17 %,
+  `analytics.humancopilot.eu` 98.43 %. Probe latency p95 was under 0.81 s on every endpoint (threshold 2 s).
+- **Still open:** why those three are under target has not been looked at (two are Umami trackers, one the Adobe
+  Portfolio site; each needs its own check before anything changes). No alerts and no burn rates (section 5).
+  No SLAs.
 
 ## Open questions
 

@@ -71,7 +71,7 @@ run on a real box yet.
 ## Rack, network and power (operator, 2026-12-07)
 
 - **Rack:** a GeeekPi DeskPi RackMate T1 (10", 8U, 200 mm deep). The two Dells first; the DGX later, on its own
-  2U shelf with free space above it (cooling: `DGX-SPARK-KNOWN-HARDWARE-ISSUE.md`). The power strip goes on the
+  2U shelf with free space above it (cooling: `docs/reference/dgx-spark-hardware-issue.md`). The power strip goes on the
   rear rails behind the switch or the patch panel.
 - **Switch:** a UniFi Flex 2.5G (5 or 8 ports), adopted into the house UniFi controller.
 - **Remote console:**

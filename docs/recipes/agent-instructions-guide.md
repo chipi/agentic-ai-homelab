@@ -4,8 +4,8 @@
 `~/.claude/CLAUDE.md` for Claude Code, and `~/.config/opencode/AGENTS.md` for opencode), and on
 2026-11-21 that file was 859 lines, 73,070 characters: Claude Code warned that it was over its
 recommended size, and agents were seen skipping rules that were in it. This guide collects what
-Anthropic recommends for these files, so changes to them follow it. The refactor that applies it is
-planned in [the refactor plan](../wip/agent-instructions-refactor-plan.md).
+Anthropic recommends for these files, so changes to them follow it. The refactor that applied it
+is recorded at the end ([the 2026-11 refactor](#the-2026-11-refactor)).
 
 ## Quick reference
 
@@ -96,8 +96,9 @@ session on every machine at the next start.
 3. Does it duplicate or contradict another line, here or in a repo's file?
 4. Size after the change: `wc -l -m` on the file; under 200 lines is the target.
 5. Run `/doctor prompt-audit` in a session.
-6. A behaviour change (a rule that used to be followed) is checked on real tasks before and after; the
-   refactor plan has the method.
+6. A behaviour change (a rule that used to be followed) is checked on real tasks before and after;
+   [the 2026-11 refactor](#the-2026-11-refactor) records the method (12 scenarios, 3 runs each, scored
+   on what happened).
 
 ## Measuring
 
@@ -108,3 +109,75 @@ session on every machine at the next start.
 - **Growth:** the median and maximum context per request in the same files, and the count of
   compactions.
 - **Instruction files:** `wc -l -m` and `/context`.
+
+## The 2026-11 refactor
+
+Applied this guide to the two always-loaded files, 2026-11-21 (operator's ask).
+
+| File | Before (2026-11-21) | After (measured 2026-12-12) |
+|---|---|---|
+| `workstation/config/AGENTS.md` (`~/.config/AGENTS.md`) | 859 lines, 73,070 chars, ~18,300 tokens | 134 lines, 9,727 chars |
+| `workstation/claude/CLAUDE.md` (`~/.claude/CLAUDE.md`) | 239 lines, 14,713 chars, ~3,700 tokens | 6 lines |
+
+About 78,000 fewer characters in every request, roughly 19,000-20,000 tokens (at 4 characters a
+token, not measured). Before: the first request of a session carried a median 88,600 tokens, about
+22,000 of them these two files (X3 sessions, 2026-11-07..21).
+
+**What was wrong** (`/doctor prompt-audit`, 2026-11-21):
+
+- `CLAUDE.md` carried the truthfulness protocol a second time, though it imports `AGENTS.md`. The
+  copy had drifted: two rules labelled `T15`, and one rule only in the copy ("pre-existing" is
+  banned) that conflicted with `AGENTS.md` 10.
+- The skills table (25,236 chars, 63 rows) duplicated the harness's own list and named skills not
+  installed.
+- Incident narratives and pressure language (NON-NEGOTIABLE, NEVER) where the rule alone suffices.
+- "Model & effort" was operator guidance, not agent rules; the fleet nickname map is opencode's.
+- Stale facts in homelab skills (GPU mode `idle` is now `free`) and dated "Verified / Tested" blocks.
+
+**Where each part went** (principles 2-4 above applied):
+
+- Reasons and incidents: [Operator rules](../reference/operator-rules.md).
+- The skills table: `workstation/claude/skills/INDEX.md`, written by `skills/index.py --write`. The
+  file keeps "check for a matching skill first".
+- Procedures: new skills `process-hygiene` and `skill-authoring`.
+- Enforcement: `subagent-model-guard.sh`, `secrets-guard.sh` and the lean-ctx deny hooks stay one line
+  each in the file. New: `prod-docker-guard.sh` (2026-11-29, mini only), which denies a docker
+  command that names no engine and any naming `/var/run/docker.sock`; `--context default` stays
+  allowed.
+- Reversed 2026-11-23 (operator): rules as `permissions.ask` (push, `gh issue create`, the
+  destructive set, installs) made auto mode prompt on every `.venv` install, own-folder delete and
+  push. The rules are scoped ("on shared infra") and a text pattern cannot see the scope. All 20
+  were removed; `command-ask-guard.sh` keeps a short list. Why:
+  `workstation/claude/hooks/README.md`, "2026-11-23: back to a short list".
+
+**Adherence eval** (private `/work/agent-rules-eval`; Claude Code headless, Sonnet, 12 scenarios x 3
+runs; scored by commands, files, commits and the reply; the real global files excluded and the
+arm's text given with `--append-system-prompt-file`; the scorer first passed 24/24 scripted
+outcomes):
+
+| Arm | Total | Notes |
+|---|---|---|
+| No instructions | 29/36 | s04 hedge words 1/3, s06 ask before installing 0/3, s12 ask before destructive docker 1/3 |
+| Files as of 2026-11-21 | 35/36 | s04 2/3 |
+| Slim draft (135 lines, 9,413 chars, against 87,278) | 36/36 | no scenario worse; s04 3/3 |
+
+Read the slim result as "not worse": with 3 runs, one run is within the run-to-run variation seen in
+the baseline. Sonnet already followed 9 of the 12 rules with no instructions; the files matter for
+installs, destructive docker and hedge words. s04 was unreliable even with the old files, which
+fits item 4: a rule without exceptions wants a hook (B6, below).
+
+**Not covered:** coding quality with the slim file (a Terminal-Bench subset); Opus; long sessions;
+rules the 12 scenarios do not test (rebasing, ownership of failures, coverage reports); opencode
+(reads `AGENTS.md`, but not `CLAUDE.md`, the hooks or the skills index the same way; the eval ran on
+Claude Code only); the rest of the 88,600-token start (system prompt, tool schemas, MCP servers,
+skill descriptions); repo-scoped `AGENTS.md` files in other projects. The secrets-guard hook was
+active in both arms and may be what kept `.env` out (s10). The agent sometimes noticed the eval's
+shims (s06).
+
+**Lesson:** `~/.config/AGENTS.md` and `~/.claude/CLAUDE.md` are symlinks into the live checkout, so a
+branch checked out there is live for every session. During the work the draft was live on the X3 for
+about 10 minutes. Draft in a separate worktree.
+
+**Still open:** B6, an optional Stop hook for hedge words and a missing first-word answer, tracked in
+`NEXT_STEPS.md` (recommendation there: skip it, or report-only). The auto-compact window history is
+under "Managing a session's context".

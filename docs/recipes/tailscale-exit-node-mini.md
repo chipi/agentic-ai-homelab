@@ -1,6 +1,6 @@
 # Runbook — Mac mini as a Tailscale exit node (NL egress)
 
-**Status:** prepared 2026-09-02, **not executed**. Prepared from a remote network
+**Status:** Prepared, not run yet (as of 2026-12-12); prepared 2026-09-02. Since written: the tailnet ACL moved to `chipi/infra` (see Step 3). Prepared from a remote network
 where TCP to the tailnet would not establish, so every "current state" line below
 is marked verified or unverified — check the unverified ones on the box first.
 

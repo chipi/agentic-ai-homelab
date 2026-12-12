@@ -3,8 +3,9 @@
 The global [`AGENTS.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/workstation/config/AGENTS.md)
 states each rule in a line or two, because every line there is read on every request. This page keeps
 what was cut to get there: why each rule exists, and the incidents that produced it. An agent reads it
-when a rule's reason matters to the case in front of it. Moved here 2026-11-21 (refactor plan,
-`docs/wip/agent-instructions-refactor-plan.md`); the wording is the original's, shortened.
+when a rule's reason matters to the case in front of it. Moved here 2026-11-21 (the refactor is recorded in
+[Writing agent instructions](../recipes/agent-instructions-guide.md#the-2026-11-refactor)); the
+wording is the original's, shortened.
 
 ## 0. Truthfulness
 

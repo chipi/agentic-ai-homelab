@@ -125,7 +125,7 @@ ADR-121's naming section is marked superseded in podcast_scraper.
 
 ## References
 
-- [Telemetry pipeline end to end](../wip/otel-pipeline-end-to-end.md): the map, gaps and
+- [Observability correlation](../recipes/observability-correlation.md): the map, gaps and
   segments this belongs to.
 - `infra/observability/LOG-STANDARD.md`: the log label contract (updated for phase A).
 - podcast_scraper `docs/adr/ADR-121-one-node-alloy-per-box-app-rule-dropins.md`: the

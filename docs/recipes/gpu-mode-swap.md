@@ -199,6 +199,31 @@ another container) is bound to that port.
 
 ---
 
+## Lessons (2026-12-08)
+
+From the eval checkpoint windows (2026-12-08 22:07Z to 2026-12-09 15:03Z): four eval arms and homelab's
+AWQ fp8-KV check ran on prod-vllm (:8003) through `/tmp` compose overrides, each swap agreed with infra and
+prod and approved by the operator.
+
+- **Memory in `prod` mode is not a leak.** About 14 GiB `MemAvailable` plus ~19 GiB of reclaimable page cache
+  (model files already copied to GPU memory); ~9.6 GiB is the driver's own allocations. Vision (~10 GiB fixed:
+  one slot, 4k context, no mmap) starts last, after a page-cache drop; its failure only warns.
+- **Restore from the base compose,** then remove the overrides. The 2026-12-09 15:03Z restore left the
+  deploy checkout clean (`git status --short`: 0 lines).
+- **Translate is down for the whole override window** (10:26:55Z to ~15:00Z for the Qwen FP8 arm). Say so
+  to prod before the swap.
+- **A boot report is the observed log lines,** `/health` and `/v1/models`, verbatim with timestamps. One was
+  sent before the boot had run; the times were wrong and had to be corrected.
+- **Do not truncate boot-log lines in a swap script.** `cut -c1-220` dropped `quantization` and
+  `kv_cache_dtype` on a first boot; read them back from the container log.
+- **Before a question that may wait overnight, put a watcher on the peer's log.** A 1.5 h gap before one
+  swap came from the session blocked on a question while "N ended" messages sat queued.
+- **Stop a restore by named PIDs,** not `pgrep -f` patterns: the match caught the session's own ssh shell
+  (process-hygiene).
+- **Speed is not comparable across arms on default MoE config.** Qwen FP8 ran on vLLM's default MoE config
+  for GB10 (no tuned file).
+- **The DGX Ollama has `OLLAMA_CONTEXT_LENGTH=32768`** (the X3 had 65536); note it when comparing runs.
+
 ## Future improvements (not done)
 
 - ~~**Healthcheck-aware wait**~~ — **done**: `do_swap` polls `/health` (not

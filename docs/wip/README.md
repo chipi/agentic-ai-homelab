@@ -6,19 +6,15 @@ here is tracked in git, so it's findable and diffable.
 ## Files
 
 - `NEXT_STEPS.md` — the live punch list. Read it when picking what to work on next.
-- `DGX-SPARK-KNOWN-HARDWARE-ISSUE.md` — the DGX hard power-off: evidence, remediation, RMA
-  path. Promote to `docs/recipes/` once its open items close.
-- `colima-vcpu-8-to-4-runbook.md` — resize the mini's VM and turn Spotlight off. Not run yet.
-- `tailscale-exit-node-mini.md` — the mini as an NL exit node. Not run yet.
-- `otel-pipeline-end-to-end.md` — telemetry map, gaps and the remaining plan (issue #99).
-- `x3-assistant-v1-plan.md` — the local assistant on the X3 (RFC-0008): step 1 (the assistant, phases 0–7), step 2 (the model in Grafana, Langfuse, Home Assistant), step 3 (use cases around them).
-- `x3-assistant-evals.md` — what to evaluate across the RFC-0008 work with the eval harness: goals G1–G8, dataset, labels and scoring per goal, what exists, open questions (to do with the operator).
-- `eval-harness-feedback-fleet.md` — the fleet session's running log of eval-harness friction, gaps and what helped (2026-11-04 onwards), each with its status.
-- `homelab-handover-2026-12-12.md` — the latest homelab session handover: what is live (translation), decisions, next, gotchas, and which notes here to fold and delete.
-- `optiplex-rollout.md` — bringing up the two OptiPlexes (2026-12-07); the provisioning is on branch `optiplex-provision`.
-- `slo-plan.md`, `dgx-plan-2026-12-08.md`, `agent-instructions-refactor-plan.md` — work that shipped; to fold and delete (see the handover).
-- `fleet-items.md`, `flotilla-items.md` — fleet backlogs left behind when the fleets moved to flotilla; to move there and delete.
+- `homelab-handover-2026-12-12.md` — the latest homelab session handover: what is live (translation), decisions,
+  next, gotchas.
+- `optiplex-rollout.md` — bringing up the two OptiPlexes (2026-12-07); the provisioning is on branch
+  `optiplex-provision`.
+- `eval-harness-feedback-fleet.md` — the fleet session's running log of eval-harness friction, gaps and what helped
+  (2026-11-04 onwards), each with its status.
 - `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (see the handover).
+
+Ten notes were folded into the docs on 2026-12-12 ([history 0011](../history/0011-wip-notes-folded.md)).
 
 ## Closing a note
 
@@ -45,5 +41,5 @@ A note untouched for a quarter is either still open (say so in `NEXT_STEPS.md`) 
 
 ## Convention
 
-- Name notes for their intent, not their date (`colima-vcpu-8-to-4-runbook.md`).
+- Name notes for their intent, not their date (`optiplex-rollout.md`).
 - State the promotion target at the top of each note.

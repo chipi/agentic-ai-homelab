@@ -1,4 +1,4 @@
-// The hub's service levels (RFC-0009, docs/wip/slo-plan.md): one catalogue entry per SLI, each a PromQL
+// The hub's service levels (RFC-0009): one catalogue entry per SLI, each a PromQL
 // ratio of good to all over a window; this module runs them, turns the ratio into an error budget and a
 // state, and draws the Levels tab, the Overview card and the Projects bands from the result. The status
 // job (status-job.js) writes the result as www/slo.json; the page only reads that file, so no number is

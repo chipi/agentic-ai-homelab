@@ -64,7 +64,7 @@ Check it under load, not at idle. Remove the mitigation with
 `sudo systemctl stop gpu-clock-cap` (its `ExecStop` runs `nvidia-smi -rgc`).
 
 Standing reference, including the retracted precursor that turned out to be a
-prefix-cache artifact: `docs/wip/DGX-SPARK-KNOWN-HARDWARE-ISSUE.md` §1.6.
+prefix-cache artifact: `docs/reference/dgx-spark-hardware-issue.md` §1.6.
 
 ## Why `ollama.service.d/override.conf` exists
 

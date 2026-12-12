@@ -1,6 +1,6 @@
 # Runbook — colima 8→4 vCPU + 20→12G memory on homelab (Mac mini)
 
-**Status:** prepared, not executed. Pick a low-traffic window and run
+**Status:** Prepared, not run yet (as of 2026-12-12). Since written: the dev Docker engine ([ADR-0009](../adr/ADR-0009-on-demand-dev-docker-engine.md)) postdates this plan; recheck the 12G sizing against it before running. (Original status: prepared, not executed.) Pick a low-traffic window and run
 attended. Author: investigation session 2026-08-26; expanded 2026-08-30:
 memory 20→12G rides the SAME restart (zero extra downtime), plus the
 same-window Spotlight disable. Why 12G: the guest uses 6.3G of its 20G
@@ -125,7 +125,7 @@ Rollback: `sudo mdutil -a -i on` (index rebuilds itself).
 
 **NOT in this window:** the desktop-software pruning (Backblaze, Adobe,
 Wacom, …): done 2026-08-30 in its own pass; two leftovers are in
-[`NEXT_STEPS.md`](NEXT_STEPS.md). Don't mix them into the
+[`NEXT_STEPS.md`](../wip/NEXT_STEPS.md). Don't mix them into the
 colima downtime; nothing about it needs the VM stopped.
 
 ## Expected gap (ESTIMATE — not measured; boot log was already cleared)

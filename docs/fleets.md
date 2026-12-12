@@ -18,6 +18,5 @@ gateway, the keys, observability.
 | ADR-0008 | [docs/history/homelab/](https://github.com/chipi/flotilla/tree/main/docs/history/homelab) (same name) |
 | `docs/history/0005-bakeoff-matrix-arc.md` | [docs/history/homelab/](https://github.com/chipi/flotilla/tree/main/docs/history/homelab) (same name) |
 
-Their text up to the move is in this repo's git history. The open items stay here for now:
-[fleet items](wip/fleet-items.md) (the fleet session's) and [flotilla items](wip/flotilla-items.md) (the flotilla
-session's).
+Their text up to the move is in this repo's git history. The open items:
+flotilla's [carry-over backlog](https://github.com/chipi/flotilla/blob/main/docs/wip/homelab-carryover-backlog.md) (moved there 2026-12-12 from the two fleet notes that were here).

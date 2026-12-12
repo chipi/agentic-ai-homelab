@@ -117,8 +117,8 @@ from files there and prints none.
   within a minute or so of its 30 s delay. See it in Langfuse (project `agents`) → Traces, filter tag
   `hub-briefing`, column Scores. It flagged the resolved-alerts-stated-as-current openings that 509c0d0
   (2026-11-04) fixed.
-- **Known:** the judge's scores vary between runs on the same facts (recorded in
-  `docs/wip/x3-assistant-evals.md`).
+- **Known:** the judge's scores vary between runs on the same facts (goal G5 in
+  `docs/reference/x3-chat-model.md`).
 
 ## Notes
 

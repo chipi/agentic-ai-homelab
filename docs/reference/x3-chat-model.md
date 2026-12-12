@@ -2,7 +2,7 @@
 
 **As of 2026-12-04**, read from the live X3 and this repo. This is the starting point for the chat
 bake-off (stages below). The design is [RFC-0008](../rfc/RFC-0008-x3-local-assistant.md); what to
-evaluate was first listed in [x3-assistant-evals](../wip/x3-assistant-evals.md).
+evaluate was first listed on 2026-11-04 as goals G1-G8 (below).
 
 ## The model
 
@@ -48,7 +48,7 @@ failover, no Langfuse trace.
 
 ## What we already know about it
 
-From [x3-assistant-evals](../wip/x3-assistant-evals.md) and the UI eval results (2026-11-04):
+From the UI eval results (2026-11-04):
 
 - **Tool use is its weakest link:** invented arguments, retry loops (15 identical failing calls in 3.5
   min), answering "no errors" after a failed call.
@@ -58,6 +58,34 @@ From [x3-assistant-evals](../wip/x3-assistant-evals.md) and the UI eval results 
   over three runs. The UI changes the score with the same model and prompt.
 - **One run is not a result:** the same UI scored 8/13 and then 3/13 on consecutive runs.
 - **The Langfuse judge is inconsistent:** it caught two wrong claims (0.78), then gave 1.0 to the same kind of error.
+
+## What to evaluate: goals G1-G8 (2026-11-04)
+
+Written at the end of RFC-0008's step 1, as the list for a later session with eval-harness. G1-G6 measure
+the work; G7 and G8 rerun the same datasets with different arms. The bake-off ([RFC-0013](../rfc/RFC-0013-chat-model-bakeoff.md))
+is where G7 and G8 are done.
+
+| # | Goal | Question it answers | Items and labels |
+|---|---|---|---|
+| G1 | **Grounded answers** in the chat | Does the assistant answer with the right facts? | The chat eval sets below; expected facts derived by rule from a `status.json` snapshot taken before and after the question |
+| G2 | **Tool use** | Does it pick the right tool and call it with valid arguments, without loops? | The G1 questions scored on the calls; Langfuse's recorded `tool_calls` are a ready production dataset; the tools' OpenAPI specs define a valid argument |
+| G3 | **Briefing faithfulness** | Does the morning briefing's opening say only what its facts support? | Briefings (traces tagged `hub-briefing` in Langfuse since 2026-11-04; `www/briefing/*.json` on the mini since 2026-11-03); labels per claim (supported, unsupported, contradicted), human-labelled for a first ~30 |
+| G4 | **Panel descriptions** (Grafana LLM app) | Are generated descriptions correct and useful? | The 316 panels of the 20 dashboards; the 185 with a human description are the reference, the 131 without are the production set; rubric: right metric, unit and reading, nothing invented |
+| G5 | **Judge reliability** | Can we trust the Langfuse judge (G3) and any other judge? | The judge's per-claim verdicts against human labels (precision and recall for "unsupported") and its consistency over repeats; the harness refuses judges not validated against people |
+| G6 | **Home answers** (Home Assistant) | Does Assist answer from the right entity, with no action attempted? | Owned by the home-automation repo (`scripts/assist_eval.py`): 8 questions scored against entity states read at the same moment, switch states diffed to prove no action; first results 6-7/8, 0 actions in 40 questions |
+| G7 | **System comparisons** | Which UI, prompt, context size and serving path give the best results, at what latency and cost? | Arms over G1-G3: LibreChat against Open WebUI, prompt versions, 32k against 64k, local against failover, hung or stopped X3, tool design (model filters the list against code computes the answer), cost and latency per answer |
+| G8 | **Model comparison** | Which model should run always-on, and which should be the failover? | The same frozen datasets against other models: the X3's other Ollama models, the DGX's production Qwen (FP4), hosted models through LiteLLM (a frontier model as the silver reference) |
+
+What the November runs taught about scoring: H7 events are scored by local time against `timeline.json`;
+analytics numbers count only on the answer line naming their site. When code did the selection and served one
+short list per call, H7 went from 1/3 to 11/12 and H6 from 4/8 to 7/8.
+
+Open questions for the evaluation session (2026-11-04): how to record tool responses once and replay them to
+every arm (frozen snapshots against live); whether the chat UIs enter an `adapter.py` through the browser (what
+the operator sees, slow) or through the gateway (fast, but skips the UI that G7 shows matters); who labels the
+gold sets and how many items stop a ranking from moving (`evh rank-stability`); whether G6 runs in the harness
+or stays in home-automation. Not measured anywhere: paraphrase robustness, voice and the phone, cost per answer,
+aggregated failover counts, and why LibreChat and Open WebUI differ.
 
 ## Evaluation assets that exist
 
@@ -183,8 +211,7 @@ What the new cases change:
   - Open WebUI and LibreChat each have a web search feature that takes such a backend.
   - For the bake-off, frozen search results and pages keep the arms comparable.
 - **C1–C3 have no truth from a snapshot:** they need a judge or a rubric, and the judge must first be
-  checked against the operator's own ratings on a sample (G5 in
-  [x3-assistant-evals](../wip/x3-assistant-evals.md)).
+  checked against the operator's own ratings on a sample (G5 above).
 
 ## Local and hosted arms (operator, 2026-12-04)
 

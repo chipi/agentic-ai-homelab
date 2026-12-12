@@ -18,7 +18,7 @@
     "docs/wip/eval-harness-feedback-fleet.md": "the fleet session's log of eval-harness friction",
     "docs/rfc/RFC-0013-chat-model-bakeoff.md": "Accepted. How chat models are evaluated",
     "docs/rfc/RFC-0014-chat-baseline-tuning.md": "In progress. Tuning the chat baseline before the bake-off",
-    "docs/wip/DGX-SPARK-KNOWN-HARDWARE-ISSUE.md": "mitigated; the hypothesis log is closed (docs/history/0007)"
+    "docs/reference/dgx-spark-hardware-issue.md": "mitigated; the hypothesis log is closed (docs/history/0007)"
   },
   "sections": [
     {

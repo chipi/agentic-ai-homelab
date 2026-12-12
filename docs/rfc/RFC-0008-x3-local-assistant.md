@@ -1,12 +1,13 @@
 # RFC-0008 — A local assistant on the X3, and the X3 as a deployment surface
 
-**Status:** Proposed (2026-11-03; revised twice the same day after the operator's decisions and
-two independent reviews)
+**Status:** Accepted; steps 1 and 2 built (2026-11-03 to 2026-11-04), step 3 not started. The X3's GPU
+failed on 2026-12-07 and the assistant now runs on the DGX (see "As built"). Proposed 2026-11-03,
+revised twice the same day after the operator's decisions and two independent reviews.
 **Relates to:** D-0005 and D-0007 (LibreChat picked, then removed from scope),
 [`infra/observability/hosts/x3/`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/observability/hosts/x3)
 (the X3's collector), the [agent access handbook](../recipes/agent-access.md), ADR-0009 (Docker on
 the mini), the eval harness's triage results (`eval-harness/research/internal/TRIAGE_RESULTS_LIVE.md`).
-**Plan:** [X3 assistant: implementation plan](../wip/x3-assistant-v1-plan.md).
+**Plan:** folded into "As built" below (the implementation plan note was closed 2026-12-12; its text is in git history).
 
 ## Motivation
 
@@ -299,6 +300,63 @@ Which use cases move, and how, is decided once step 2 runs.
 - Fine-tuning, or training anything.
 - Exposing anything outside the tailnet.
 - Benchmarks and model comparison before the use cases run (operator).
+
+## As built
+
+Phase numbers are those of the implementation plan, now closed (full text in git history). Dates 2026-11.
+
+**Step 1, the assistant**
+
+- **Phase 0:** the DGX's leftover LibreChat retired 2026-11-03 (no requests in 7 days, 0 users, 0 keys; stack
+  and folder removed, hub row and `infra-drift` allowance with it; an anonymous MongoDB volume and three
+  images, ~2.7 GB, left pending the operator's go). No provider keys were stored. The briefing's push
+  channel is Home Assistant's companion app. Raising the X3's GPU memory to 128 GB (0.4) was not done.
+- **Phase 1, feasibility (2026-11-03):** a memory cap does not see the model, so no cap, one model, 32k
+  context; 2.2 s to first word at 3.3k tokens, 15.9 s at 16.4k; the harness loading a 65 GB model beside the
+  assistant took the workstation to 121 of 124 GB and into swap, so harness runs of models over ~35 GB stop
+  the assistant first (the rule is in `infra/x3/AGENTS.md`).
+- **Phase 2:** `hub-status.js`, the 5-minute `status.json` job and the 07:00 briefing (page and phone push, with
+  heartbeat alerts) live 2026-11-03.
+- **Phase 3:** LibreChat and Open WebUI side by side on the X3 (`infra/x3/assistant-ui-eval/`, over
+  `tailscale serve` on 8443 and 8444), both on `assistant`, with Grafana MCP and the hub's status tools. The
+  UI decision is still open (NEXT_STEPS); what the runs showed is in
+  [the X3 chat model reference](../reference/x3-chat-model.md).
+- **Phase 4:** the X3 as a deployment surface, done 2026-11-03: `infra/x3/`, a user unit holding
+  `qwen3:30b-a3b-instruct-2507-q4_K_M` (21.8 GB, all on the GPU, 32k then, 64k since) on `100.92.54.65:11435`
+  only, a ufw rule on `tailscale0`, the chipi/infra ACL for `tag:homelab-host` to `omarchy:11435`, probe
+  `assistant-probe` and alert `x3-assistant-down`. The unit was renamed `ollama` on 2026-11-19.
+- **Phase 5:** LiteLLM alias `assistant` (the X3, 30 s, no retries) falling back to `assistant-cloud`
+  (OpenRouter, same model). Measured on LiteLLM 1.96.2: X3 up, 0.1-0.2 s; stopped, 200 from OpenRouter in
+  2.7 s then 0.5 s; hung (SIGSTOP), 200 from OpenRouter in ~31 s on every call, because LiteLLM does not cool
+  down a group's only deployment. The briefing writes with `assistant` and says which side wrote it.
+- **Phases 6 and 7:** the chosen UI on the mini is not set up (it waits for the UI decision). Some wave 1-2
+  tools exist (the hub status tool, a read-only GitHub token for H6, Grafana MCP, GlitchTip); the labelled
+  sets are in `infra/x3/assistant-ui-eval/evalsets/`.
+
+**Step 2, the same model in our tools (2026-11-04)**
+
+- **Grafana:** `grafana-llm-app` 1.0.8 (the last for Grafana below 13), provider `custom` to `litellm:4000`,
+  base and large model `assistant`, key `grafana-llm`. It writes panel titles and descriptions on 11.6, not
+  the change summary on save (needs a feature toggle we do not set; not checked live). Demo: 131 of 316 panels
+  had no description; the Mac mini dashboard's 13 got one each in ~11 s, 12 correct, one called a ratio a
+  percentage. Not written back to the dashboards.
+- **Langfuse:** LLM connection `homelab-gateway` (model `assistant`, key `langfuse-judge`) through
+  `host.docker.internal:4001` (needs `LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST/_IPS`); evaluator
+  `briefing-faithfulness` on traces tagged `hub-briefing` (max_tokens 3000: at 800 the judge's answer was cut).
+  First score 0.78, naming both wrong claims. The connection and evaluator were set through Langfuse's API;
+  `infra/langfuse/judge/` holds the scripts.
+- **Home Assistant:** the Ollama integration reaches the X3 (HTTP 200) and must pin the model tag, since that
+  Ollama lists the harness's large models and loading one would evict the assistant. It bypasses LiteLLM (no
+  failover, no trace), as expected.
+- GlitchTip and Umami have no built-in LLM features; they are read-only tools in the chat UIs.
+
+**Step 3, use cases rebuilt around the tools:** not started. Section 8 still describes it; its check is a
+revised use-case table in this RFC.
+
+**2026-12-07, the X3's GPU failed** (amdgpu SMU init fails at boot; the X3 boots with `nomodeset`). `ollama`
+was stopped and disabled, and the `assistant` alias now goes to the DGX prod-vllm, then `assistant-cloud`
+([the X3 chat model reference](../reference/x3-chat-model.md), [RFC-0013](RFC-0013-chat-model-bakeoff.md)).
+The X3 parts above describe the design and the state until then.
 
 ## Open questions
 

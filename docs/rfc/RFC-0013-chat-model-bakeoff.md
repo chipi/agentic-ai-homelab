@@ -6,9 +6,9 @@ The baseline is redefined (§6, §7) and server settings are part of every arm (
 The text that records the 2026-12-04 decisions is kept as it was.
 
 **Relates to:** [the X3 chat model reference](../reference/x3-chat-model.md) (stages 1–2: what runs, the use
-cases, the decisions this RFC builds on), [RFC-0008](RFC-0008-x3-local-assistant.md) (the assistant; its model
-"is not chosen on an eval"), [x3-assistant-evals](../wip/x3-assistant-evals.md) (goals G1–G8 and what the
-November UI runs taught), [eval-harness](https://github.com/chipi/eval-harness) (the tool), the coding bake-offs
+cases, the decisions this RFC builds on; goals G1–G8 and what the November UI runs taught),
+[RFC-0008](RFC-0008-x3-local-assistant.md) (the assistant; its model "is not chosen on an eval"),
+[eval-harness](https://github.com/chipi/eval-harness) (the tool), the coding bake-offs
 (`provider-bakeoff/`, chipi/harness-bakeoff).
 
 ## Motivation

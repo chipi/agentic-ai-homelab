@@ -53,7 +53,7 @@ Agent hooks (operator's call after the 2026-11-23 guard reversal):
 - [ ] **The mini's `claude` account lacks three newer hooks** that `install.sh` would wire: lean-ctx-rewrite-gate,
       session-tmpdir, tmp-sweep, plus `CLAUDE_CODE_TMPDIR` (its dry run, 2026-11-29). Operator's call; then
       `bash workstation/install.sh --dry-run` and the real run as `claude`.
-      `agent-instructions-refactor-plan.md`, section B.
+      [The 2026-11 refactor](../recipes/agent-instructions-guide.md#the-2026-11-refactor), section B.
 - [ ] **B6**: a Stop hook checking final messages for hedge words and a missing first-word answer.
       Recommendation: skip, or report-only, so it never blocks.
 
@@ -106,7 +106,7 @@ kernel (btrfs with zstd compression + fs-verity), not the stored data. Not prove
 - [ ] **Renew the assistant's GitHub token before 2027-02-02 12:13 UTC** (`homelab assistant read-only`; GitHub can
       extend it in place). check: `curl -sI -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/rate_limit | grep -i expiration`
       on the mini, after `set -a; . ~/assistant-github-readonly.env; set +a`.
-- [ ] **The evaluation session with eval-harness** (`docs/wip/x3-assistant-evals.md`).
+- [ ] **The evaluation session with eval-harness** (goals G1-G8 in [the X3 chat model reference](../reference/x3-chat-model.md)).
 
 - [ ] **Operator-preference conflicts** found when the 2026-07-24 preferences review was closed:
   - `make`: global rule 16 says foreground; podcast_scraper's memory says background
@@ -128,13 +128,13 @@ kernel (btrfs with zstd compression + fs-verity), not the stored data. Not prove
 ## Mini (operator picks the window)
 
 - [ ] **colima 8 → 4 vCPU, 20 → 12 GB, and Spotlight off** —
-      [`colima-vcpu-8-to-4-runbook.md`](colima-vcpu-8-to-4-runbook.md). **Checked 2026-10-29:**
+      [the colima resize recipe](../recipes/colima-vcpu-resize.md). **Checked 2026-10-29:**
       still `8 CPUs / 20GiB`, `mdutil` → `Indexing enabled.` The plan predates the dev engine
       (ADR-0009); recheck the 12 GB sizing against it before running.
 - [ ] **Install the +32 GB RAM** (2018 mini → 64 GB). **Checked 2026-10-29:** still 32 GB
       (`hw.memsize` 34359738368). Full shutdown and a physical open.
 - [ ] **Tailscale exit node on the mini** (NL egress while travelling) —
-      [`tailscale-exit-node-mini.md`](tailscale-exit-node-mini.md), not executed. The ACL now
+      [the exit-node recipe](../recipes/tailscale-exit-node-mini.md), not executed. The ACL now
       lives in **chipi/infra** (`tailscale/policy.hujson`, `tailscale-acl.yml`); the mini runs
       the standalone macsys build, which can be an exit node (checked 2026-10-29).
 - [x] ~~**Pin the mini's floating images** (found by `infra-drift`, 2026-10-17): Langfuse's
@@ -194,7 +194,7 @@ gateway (`proj-podcast-dev`, the DGX model).
       (`node_boot_time_seconds`); peak SM clock since then is 2197 MHz, under the 2200 MHz
       cap (checked 2026-10-29 from metrics). Verify after the next reboot:
       `systemctl is-active gpu-clock-cap` and the SM clock under load. Background:
-      [`DGX-SPARK-KNOWN-HARDWARE-ISSUE.md`](DGX-SPARK-KNOWN-HARDWARE-ISSUE.md).
+      [the DGX Spark power-off reference](../reference/dgx-spark-hardware-issue.md).
 - [ ] **Physical, at the box:** NVIDIA's `dgx-spark-fieldiag` PowerStress (blocked by Secure
       Boot, needs the console) and a repaste / chassis-fan orientation check.
 - [ ] **Meter the DGX's power** (smart plug). Home Assistant only meters the house's P1 meter
@@ -216,10 +216,9 @@ gateway (`proj-podcast-dev`, the DGX model).
       gvisor-tap-vsock >= 0.9.0 (checked 2026-10-30: v2.2.1 and v2.3.0-beta.1 still pin v0.8.9).*
 
 - [ ] **Telemetry pipeline, remaining steps** —
-      [`otel-pipeline-end-to-end.md`](otel-pipeline-end-to-end.md), issue #99: ADR-0010 phases B
-      and C (container labels and one relabel per box; phase C 30 days later); #99 §2's
-      post-deploy checks; a `run_id` tag on errors raised outside a span; write
-      `docs/recipes/observability-correlation.md`.
+      [the correlation recipe](../recipes/observability-correlation.md) (its open gaps), issue #99: ADR-0010
+      phases B and C (container labels and one relabel per box; phase C 30 days later); #99 §2's
+      post-deploy checks; a `run_id` tag on errors raised outside a span.
 - [ ] **Dead-call alert** (the per-fleet daily-spend alert, `billing-fleet-day-high`, was added 2026-11-29).
       No metric can show a call that cost money and returned nothing: VictoriaMetrics has no
       LiteLLM failed-request or output-token series (`litellm_model_requests` / `litellm_model_usd`
@@ -233,7 +232,21 @@ gateway (`proj-podcast-dev`, the DGX model).
 
 ## X3 assistant (RFC-0008), known gaps (recorded 2026-11-04)
 
-- The fleet session's gaps (a hung X3's 31 s failover, the 30 s timeout, rebuild-testing the Langfuse judge scripts, H6/H7 re-measures) moved to [flotilla items](flotilla-items.md) on 2026-11-17, then to [fleet items](fleet-items.md) (the fleet session's) the same day.
+- [ ] **A hung X3 costs ~31 s on every call.** LiteLLM's assistant has one deployment, so it never cools down: each
+      call waits the 30 s timeout, then fails over (measured 2026-11-03; a stopped X3 fails over in 2.7 s). Options: a
+      health check that takes the deployment out, or a shorter connect timeout. (Back from the fleet notes, 2026-12-12.)
+- [ ] **The 30 s timeout is short for long answers** (H7 timelines take up to ~90 s in the UIs end to end; a single
+      slow generation can hit the timeout and fail over mid-answer). Not measured per call.
+- [ ] **Rebuild-test the Langfuse judge scripts** (`infra/langfuse/judge/`) on a throwaway Langfuse, or after the next
+      Langfuse upgrade: the tRPC payloads were last run on 3.225.11.
+- [ ] **Re-measure H6** after the open-only count (6a59983; the last run was on the 9-item count), and more rounds of
+      H7 (two per UI) and analytics (one per UI). Sets in `infra/x3/assistant-ui-eval/evalsets/`, goals in
+      [the X3 chat model reference](../reference/x3-chat-model.md).
+- [ ] **Operator: tool calling on the DGX prod vLLM** (needs a prod vLLM restart). Still not enabled.
+- [ ] **RFC-0008 step 3, not started:** H2 alert explainer inside Grafana; X4/X5 home status and actions through Home
+      Assistant's agent and voice app (the exposed-entity list as the boundary); evaluation through Langfuse evaluators
+      on real traces; the briefing keeps its own job and links into each tool. Phase 6: pick the UI, then set it up on
+      the mini. Remove the DGX LibreChat leftovers (an anonymous MongoDB volume and 3 images, ~2.7 GB), operator's go.
 - [ ] **`status.json` short read** (HTTP/2 stream error) once during its 5-minute rewrite, 2026-11-03.
       Unresolved; the eval runner retries. Theory, unverified: the bind mount sees the rename mid-read.
 - [ ] **LibreChat conversation titles invent dates.** Its title model writes a date the conversation does not
@@ -288,9 +301,23 @@ gateway (`proj-podcast-dev`, the DGX model).
       `status.json` `assistantSpend` and the Spend tab's "Assistant: local or OpenRouter" cards, from LiteLLM's spend
       log per Spend-tab window; 7 days: 491 X3 answers, 31 OpenRouter ($0.0078), 94% local.*
 
+## DGX and hardware, carried from the 2026-12-08 DGX plan (2026-12-12)
+
+- [ ] **Run B:** the X3's own Q4_K_M file on the DGX's `research-ollama`. It stops prod-vllm, translate and vision, so
+      it needs a window that ends before the 00:00Z nightly; note the 32768 vs 65536 context difference.
+- [ ] **RFC-0014:** add the held-out results, the X3's loss and the X3-vs-DGX comparison; decide on the X3's half-done
+      WildBench.
+- [ ] **The X3 GPU decision** (failed 2026-12-07): a newer kernel and firmware, a GMKtec warranty claim, or an OCuLink
+      eGPU; and whether to persist `nomodeset`.
+- [ ] **An ADR for the two OptiPlex 7010s** (roles ci-1 and svc-1; [optiplex-rollout](optiplex-rollout.md)).
+- [ ] The `subagent-model-guard` vs opencode question; the laptop's `.omo/` folder.
+- [ ] The Postgres anonymous volumes kept on the X3: their owners to check them.
+- Lessons from that plan: [GPU mode-swap, "Lessons (2026-12-08)"](../recipes/gpu-mode-swap.md).
+
 ## Fleets
 
-Moved out on 2026-11-17: the platform and fleet code items to [flotilla items](flotilla-items.md) (the flotilla session's), running, measuring and tuning the fleets to [fleet items](fleet-items.md) (the fleet session's).
+Moved out on 2026-11-17 to two fleet notes here; on 2026-12-12 their 34 open fleet and flotilla items moved to
+flotilla's own [carry-over backlog](https://github.com/chipi/flotilla/blob/main/docs/wip/homelab-carryover-backlog.md), and the homelab ones came back here (X3 assistant section).
 
 ## Moving app pieces out (D-0014)
 
