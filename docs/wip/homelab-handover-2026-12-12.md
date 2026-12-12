@@ -3,7 +3,7 @@
 Handover from the homelab owner session that ran 2026-12-10 to 2026-12-12 (session `1fd9f6db…`). It replaces
 [the 2026-12-01 handover](https://github.com/chipi/agentic-ai-homelab/blob/1b486a39a13fe2a08d706697b1da9291da86cfb2/docs/wip/homelab-handover-2026-12-01.md) for what is in flight. Written 2026-12-12 ~00:30Z, updated ~07:30Z. Nothing
 was running then: no job, no watch, no tunnel; the DGX in `prod`; every repo committed, pushed, CI green (homelab
-`e4f3bc1`, flotilla `e0c2512`). **One task is out with the flotilla session** (see In flight).
+`49474d4`, flotilla `eba7657`). The fleet docs move finished the same morning (see below).
 
 The session's subject was translation. **Everything about translation now lives in
 [chipi/translation-service](https://github.com/chipi/translation-service)** (public; docs site
@@ -40,16 +40,19 @@ Translate model returns the output verbatim (4/4); glossary terms 8/8.
   MetricX code as a submodule). Joined locally by `make bakeoff-link`. Not in git: venvs and ~9 GB of scorer weights.
 - No translations flow yet: "nothing is using translations, maybe in a week". Next session goes to the bigger items.
 
-## In flight
+## Fleet docs moved to flotilla (done 2026-12-12)
 
-- **Fleet docs move to flotilla** (operator, 2026-12-12: "as we moved all of translation into a separate repo"). The
-  flotilla session did it the same morning: [history 0012](../history/0012-fleet-docs-to-flotilla.md) (the
-  host-agents recipe went to flotilla-fleets, not flotilla). The spec, now deleted: it moves `recipes/flotilla-host-agents.md`, `wip/eval-harness-feedback-fleet.md` and history 0009/0010 into
-  flotilla, fixes the homelab's links to flotilla's `docs/history/homelab/` (404; the folder is
-  `docs/history/origin/`), repoints inbound links, and lists the non-doc fleet files (Grafana dashboards, the
-  `fleet-stats` and `triage-fleet-review` skills, the `fleet-evals` evh instance, the flotilla stand-down pre-pull
-  hook, `flotilla-hosts.serve.json`) with a recommendation each, for the operator to decide. It deletes the spec and
-  writes homelab history 0012 when done. Check: `git log --oneline -- docs/wip/fleet-docs-move-spec.md`.
+The operator asked for the fleet docs to leave the homelab as translation did; the flotilla session did it from a spec:
+[history 0012](../history/0012-fleet-docs-to-flotilla.md). The eval-harness fleet log and history 0009/0010 are in
+flotilla (eba7657); the host-agents recipe is in the private chipi/flotilla-fleets `docs/host-agents.md` (bf9f9fb),
+because it names hosts, the tailnet and home paths; the homelab's `docs/fleets.md` maps every moved doc, and its links
+to flotilla's history now point at `docs/history/origin/`.
+
+**Open, needs the operator's go:** `infra/observability/backend/grafana/provisioning/alerting/rules.yaml:1738`, the
+flotilla host-check alert's summary, still names the deleted `docs/recipes/flotilla-host-agents.md`. Repoint it to
+flotilla-fleets `docs/host-agents.md`; it takes a Grafana provisioning reload on the mini. The other non-doc fleet files
+(dashboards, skills, the `fleet-evals` evh instance, the pre-pull hook, `flotilla-hosts.serve.json`) stay, each with
+its reason in history 0012.
 
 ## Next (the operator's call which first)
 
