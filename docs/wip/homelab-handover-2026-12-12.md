@@ -48,9 +48,8 @@ flotilla (eba7657); the host-agents recipe is in the private chipi/flotilla-flee
 because it names hosts, the tailnet and home paths; the homelab's `docs/fleets.md` maps every moved doc, and its links
 to flotilla's history now point at `docs/history/origin/`.
 
-**Open, needs the operator's go:** `infra/observability/backend/grafana/provisioning/alerting/rules.yaml:1738`, the
-flotilla host-check alert's summary, still names the deleted `docs/recipes/flotilla-host-agents.md`. Repoint it to
-flotilla-fleets `docs/host-agents.md`; it takes a Grafana provisioning reload on the mini. The other non-doc fleet files
+**Done (operator's go):** the flotilla host-check alert's summary in `rules.yaml` now points at flotilla-fleets
+`docs/host-agents.md` (e4285fe; mini deploy PASS, alerting reload 200, live rule checked, 146 rules). The other non-doc fleet files
 (dashboards, skills, the `fleet-evals` evh instance, the pre-pull hook, `flotilla-hosts.serve.json`) stay, each with
 its reason in history 0012.
 
