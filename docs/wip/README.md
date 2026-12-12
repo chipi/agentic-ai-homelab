@@ -12,6 +12,8 @@ here is tracked in git, so it's findable and diffable.
   `optiplex-provision`.
 - `eval-harness-feedback-fleet.md` — the fleet session's running log of eval-harness friction, gaps and what helped
   (2026-11-04 onwards), each with its status.
+- `fleet-docs-move-spec.md` — spec for the flotilla session: move the remaining fleet and flotilla docs to flotilla
+  (2026-12-12).
 - `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (see the handover).
 
 Ten notes were folded into the docs on 2026-12-12 ([history 0011](../history/0011-wip-notes-folded.md)).

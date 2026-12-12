@@ -160,6 +160,7 @@ nav:
     - OptiPlex rollout: wip/optiplex-rollout.md
     - Homelab handover 2026-12-12: wip/homelab-handover-2026-12-12.md
     - eval-harness feedback (fleet): wip/eval-harness-feedback-fleet.md
+    - Fleet docs move to flotilla (spec): wip/fleet-docs-move-spec.md
   - History:
     - Overview: history/README.md
     - "0001 — Genesis": history/0001-genesis.md
