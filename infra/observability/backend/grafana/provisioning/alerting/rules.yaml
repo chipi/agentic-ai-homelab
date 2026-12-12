@@ -1735,7 +1735,7 @@ groups:
         noDataState: OK
         labels: { severity: warning, kind: fleet, meta: "true" }
         annotations:
-          summary: "flotilla's host check on {{ $labels.host }} has not passed for 75 minutes (observe, diagnose or act). On the mini: docker exec -i -e FLOTILLA_TOKEN_FILE=/dev/stdin flotillad /usr/local/bin/flotilla host check < ~/flotilla/admin-marko.token. Recipe: docs/recipes/flotilla-host-agents.md."
+          summary: "flotilla's host check on {{ $labels.host }} has not passed for 75 minutes (observe, diagnose or act). On the mini: docker exec -i -e FLOTILLA_TOKEN_FILE=/dev/stdin flotillad /usr/local/bin/flotilla host check < ~/flotilla/admin-marko.token. Recipe: chipi/flotilla-fleets docs/host-agents.md."
         data:
           - refId: q
             relativeTimeRange: { from: 900, to: 0 }
