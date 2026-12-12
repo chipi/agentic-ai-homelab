@@ -15,8 +15,6 @@
     "workstation/tmux/README.md": "tmux sessions that survive a crash or reboot of the Linux workstation; why: ADR-0012",
     "infra/langfuse/views/README.md": "Langfuse dashboards and saved views, created as code by build.py",
     "docs/recipes/x3-storage-safety-copy-retirement.md": "removing the pre-subvolume safety copies on the X3 after the storage separation",
-    "docs/wip/eval-harness-feedback-fleet.md": "the fleet session's log of eval-harness friction",
-    "docs/wip/fleet-docs-move-spec.md": "spec: the remaining fleet docs move to flotilla",
     "docs/rfc/RFC-0013-chat-model-bakeoff.md": "Accepted. How chat models are evaluated",
     "docs/rfc/RFC-0014-chat-baseline-tuning.md": "In progress. Tuning the chat baseline before the bake-off",
     "docs/reference/dgx-spark-hardware-issue.md": "mitigated; the hypothesis log is closed (docs/history/0007)"

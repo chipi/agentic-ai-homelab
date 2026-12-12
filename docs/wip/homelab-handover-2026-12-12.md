@@ -43,8 +43,8 @@ Translate model returns the output verbatim (4/4); glossary terms 8/8.
 ## In flight
 
 - **Fleet docs move to flotilla** (operator, 2026-12-12: "as we moved all of translation into a separate repo"). The
-  flotilla session has the spec, [fleet-docs-move-spec](fleet-docs-move-spec.md) (sent 07:15Z; no reply seen yet).
-  It moves `recipes/flotilla-host-agents.md`, `wip/eval-harness-feedback-fleet.md` and history 0009/0010 into
+  flotilla session did it the same morning: [history 0012](../history/0012-fleet-docs-to-flotilla.md) (the
+  host-agents recipe went to flotilla-fleets, not flotilla). The spec, now deleted: it moves `recipes/flotilla-host-agents.md`, `wip/eval-harness-feedback-fleet.md` and history 0009/0010 into
   flotilla, fixes the homelab's links to flotilla's `docs/history/homelab/` (404; the folder is
   `docs/history/origin/`), repoints inbound links, and lists the non-doc fleet files (Grafana dashboards, the
   `fleet-stats` and `triage-fleet-review` skills, the `fleet-evals` evh instance, the flotilla stand-down pre-pull
@@ -102,7 +102,7 @@ That handover and the 2026-11-26 one are deleted; their history is in git (`git 
   `~/.cache/claude-tmp/claude-1000/lc3105/`), auto-update off.
 - **Auto-compact at 300,000 tokens:** the 2026-12-05 follow-up was not done: run
   `python3 docs/wip/ctx_sizes.py 2026-12-01T12:00:00`, explain peaks over 300,000, count compactions.
-- **flotilla host agents** `x3`, `homelab`, `macbook` at sha-5605d8c: [`recipes/flotilla-host-agents.md`](../recipes/flotilla-host-agents.md).
+- **flotilla host agents** `x3`, `homelab`, `macbook` at sha-5605d8c: [flotilla-fleets `docs/host-agents.md`](https://github.com/chipi/flotilla-fleets/blob/main/docs/host-agents.md) (moved 2026-12-12).
 - **evh-serve:** from the mini, `podcast-evals.tail6d0ed4.ts.net` answers 000 while the X3 gets 302; not looked into.
 - **Waiting:** Orrery Web Vitals band on the Hub (after Orrery 0.9.12); Player's cache-warmer statements out of
   "Slowest SQL" (after its release); hardware purchase (RFC-0011 B2, RFC-0012; the OptiPlexes arrived 2026-12-07, see
