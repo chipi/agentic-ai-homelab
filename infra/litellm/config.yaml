@@ -451,18 +451,86 @@ model_list:
   # available, and every cheaper arm is then scored against them. sonnet/haiku
   # are sweep arms. Consumers hold ONE virtual key (alias eval-harness),
   # scoped to exactly these aliases.
+  # Since 2026-12-12 the Claude arms call the Anthropic API on Ultra plan B's monthly credits
+  # (operator: evals use the free credits first, OpenRouter only for models Anthropic lacks). The
+  # last four were runtime (DB) aliases on OpenRouter; they now live here.
   - model_name: eval-claude-opus
     litellm_params:
-      model: openrouter/anthropic/claude-opus-5.5
-      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      model: anthropic/claude-opus-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 4.0e-6
+      output_cost_per_token: 20.0e-6
+      cache_creation_input_token_cost: 5.0e-6
+      cache_read_input_token_cost: 0.2e-6
   - model_name: eval-claude-sonnet
     litellm_params:
-      model: openrouter/anthropic/claude-sonnet-5
-      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      model: anthropic/claude-sonnet-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 2.0e-6
+      output_cost_per_token: 10.0e-6
+      cache_creation_input_token_cost: 2.5e-6
+      cache_read_input_token_cost: 0.2e-6
   - model_name: eval-claude-haiku
     litellm_params:
-      model: openrouter/anthropic/claude-haiku-4.5
-      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      model: anthropic/claude-haiku-4-5-20251001
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 1.0e-6
+      output_cost_per_token: 5.0e-6
+      cache_creation_input_token_cost: 1.25e-6
+      cache_read_input_token_cost: 0.1e-6
+  - model_name: eval-claude-haiku-55
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0.1e-6
+      output_cost_per_token: 0.5e-6
+      cache_creation_input_token_cost: 0.125e-6
+      cache_read_input_token_cost: 0.01e-6
+  - model_name: eval-claude-sonnet-55
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 2.0e-6
+      output_cost_per_token: 10.0e-6
+      cache_creation_input_token_cost: 2.5e-6
+      cache_read_input_token_cost: 0.1e-6
+  - model_name: eval-opus-5
+    litellm_params:
+      model: anthropic/claude-opus-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 5.0e-6
+      output_cost_per_token: 25.0e-6
+      cache_creation_input_token_cost: 6.25e-6
+      cache_read_input_token_cost: 0.5e-6
+  - model_name: eval-claude-fable-51
+    litellm_params:
+      model: anthropic/claude-fable-5-1
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 10.0e-6
+      output_cost_per_token: 50.0e-6
+      cache_creation_input_token_cost: 12.5e-6
+      cache_read_input_token_cost: 0.25e-6
 
   # ── the chat bake-off (RFC-0013, chipi/chat-bakeoff) ─────────────────────────
   #
@@ -503,15 +571,18 @@ model_list:
       output_cost_per_token: 0
   # Priced here because LiteLLM's own price map does not know these OpenRouter ids and counted them at $0, so no
   # virtual key's cap saw their spend (found by the eval session, 2026-12-08). OpenRouter list prices, 2026-12-08.
+  # Anthropic API on Ultra plan B's credits since 2026-12-12 (was OpenRouter).
   - model_name: chatbake-grader-claude
     litellm_params:
-      model: openrouter/anthropic/claude-sonnet-5.5
-      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
       timeout: 120
     model_info:
       mode: chat
-      input_cost_per_token: 0.000002
-      output_cost_per_token: 0.00001
+      input_cost_per_token: 2.0e-6
+      output_cost_per_token: 10.0e-6
+      cache_creation_input_token_cost: 2.5e-6
+      cache_read_input_token_cost: 0.1e-6
   - model_name: chatbake-grader-gemini
     litellm_params:
       model: openrouter/google/gemini-4-neon
@@ -830,15 +901,18 @@ model_list:
       input_cost_per_token: 0
       output_cost_per_token: 0
   # OpenRouter list prices, 2026-12-09
+  # Anthropic API on Ultra plan B's credits since 2026-12-12 (was OpenRouter).
   - model_name: visionbake-claude-fable
     litellm_params:
-      model: openrouter/anthropic/claude-fable-5.2
-      api_key: os.environ/OPENROUTER_API_KEY_EVALS
+      model: anthropic/claude-fable-5-2
+      api_key: os.environ/ANTHROPIC_API_KEY_EVALS
       timeout: 300
     model_info:
       mode: chat
-      input_cost_per_token: 0.000008
-      output_cost_per_token: 0.00004
+      input_cost_per_token: 8.0e-6
+      output_cost_per_token: 40.0e-6
+      cache_creation_input_token_cost: 10.0e-6
+      cache_read_input_token_cost: 0.2e-6
   - model_name: visionbake-gemini-argon
     litellm_params:
       model: openrouter/google/gemini-4-argon
