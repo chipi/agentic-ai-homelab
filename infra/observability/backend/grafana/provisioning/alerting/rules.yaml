@@ -322,14 +322,21 @@ groups:
       # at only 62.46GB — inside the normal band — because the killer was GPU plus
       # ~54GB of page cache, not GPU alone. dgx-memfree-crit is the only rule that
       # catches both wedges; this one exists to lead it, not to replace it.
+      #
+      # 85GB, raised from 75GB on 2026-12-14. The lineup changed (FP8 translate and the vision reader moved onto
+      # the DGX, 2026-12-08..11): at rest prod vLLM ~27.5 + translate ~20 + the vision llama-server ~9.5 + speech
+      # ~6.7 = ~64GB. Over the 7 days to 12-14: GPU median 65.7, p90 75.4, max 83.6GB; above 75GB 44% of the
+      # time, and MemFree while above 75GB never under 9.48GB (the 12-01 swap work drops the page cache, so the
+      # September bands above no longer hold). Backtest, for 2m: >75 14 firings, >78 8, >80 5, >85 0. 85 is the
+      # usable envelope worked out above (130 - 35 cache - 10 safety); dgx-memfree-crit stays the primary signal.
       - uid: dgx-gpu-mem-overcommit
-        title: "DGX GPU allocation overcommitted (>75GB of the 130GB unified pool)"
+        title: "DGX GPU allocation overcommitted (>85GB of the 130GB unified pool)"
         condition: threshold
         for: 2m
         noDataState: OK
         labels: { severity: warning, kind: infra }
         annotations:
-          summary: "dgx-llm-1 GPU processes hold more than 70GB of the shared unified pool — above the ~60GB full-legitimate-load budget (vLLM 30 pinned + ollama 24 capped + 5.5 fixed), so something is allocating beyond plan. Expect dgx-memfree-crit next if it keeps climbing."
+          summary: "dgx-llm-1 GPU processes hold more than 85GB of the shared unified pool — above the ~64GB at-rest load (prod vLLM ~27.5 + translate ~20 + vision ~9.5 + speech ~6.7) and past the week's normal peak (~84GB), so something is allocating beyond plan. Expect dgx-memfree-crit next if it keeps climbing."
         data:
           - refId: q
             relativeTimeRange: { from: 300, to: 0 }
@@ -343,7 +350,7 @@ groups:
             model:
               type: threshold
               expression: q
-              conditions: [{ evaluator: { type: gt, params: [75000000000] } }]
+              conditions: [{ evaluator: { type: gt, params: [85000000000] } }]
 
       # --- Kernel OOM killer fired ---------------------------------------------------
       # The DGX only: there it is the wedge signature. prod-podcast's kills are named and graded
@@ -1109,6 +1116,9 @@ groups:
       # The added term is 1 then, so every runner reads up. Until 2026-12-03 it applied only when all of a
       # machine's runners were offline at once; they drop a few at a time, so it fired 39 times in the week to
       # 12-03, every one at 03:18-03:38Z and cleared in 5-15 min. A runner still offline at 03:45Z fires at 04:00Z.
+      # Since 2026-12-14 a machine whose runners are ALL offline is one alert (gh-machine-runners-offline below),
+      # not one per runner: in the 14 days to 12-14 the rule fired 48 times for 3 events, all 16 X3 runners at once.
+      # The second added term is 1 for every runner of such a machine, so this rule keeps only partial outages.
       - uid: gh-runner-offline
         title: "CI runner offline"
         condition: threshold
@@ -1116,13 +1126,37 @@ groups:
         noDataState: OK
         labels: { severity: warning, kind: ci }
         annotations:
-          summary: "CI runner {{ $labels.runner }} ({{ $labels.repo }}) has been offline for 15 minutes. Check its unit on {{ $labels.machine }} (infra/x3/ci-runner)."
+          summary: "CI runner {{ $labels.runner }} ({{ $labels.repo }}) has been offline for 15 minutes while others on {{ $labels.machine }} are up. Check its unit on {{ $labels.machine }} (infra/x3/ci-runner)."
         data:
           - refId: q
             relativeTimeRange: { from: 1800, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (repo, runner, machine) (last_over_time(gh_runner_up[10m])) + on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55)))'
+              expr: 'min by (repo, runner, machine) (last_over_time(gh_runner_up[10m])) + on(machine) group_left() (max by (machine) (last_over_time(gh_runner_up[10m])) == bool 0) + on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55)))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+      # Every runner of one machine offline for 15 minutes: the machine, its network or its runner service is down.
+      # Same nightly window as above.
+      - uid: gh-machine-runners-offline
+        title: "CI machine offline: all its runners"
+        condition: threshold
+        for: 15m
+        noDataState: OK
+        labels: { severity: warning, kind: ci }
+        annotations:
+          summary: "Every CI runner on {{ $labels.machine }} has been offline for 15 minutes: the machine, its network or its runner service is down (infra/x3/ci-runner). Jobs for its repos queue until it is back."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'max by (machine) (last_over_time(gh_runner_up[10m])) + on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55)))'
               instant: true
               queryType: instant
           - refId: threshold
