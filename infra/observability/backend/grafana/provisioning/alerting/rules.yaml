@@ -3056,6 +3056,10 @@ groups:
       # 85% since 2026-11-06 (operator), for more lead time before the kill. 7-day replay at
       # 0.85 (to 11-06, for 10m): one firing, player-digest-scheduler 11-01 07:03 (90.7%), the
       # same one 0.9 gives; a pipeline run container peaked at 86.3% for under 10 minutes.
+      # cadvisor left out since 2026-12-14: it fired 49 of this rule's 50 times in the 14 days to 12-14. Its
+      # mem_limit is 256m by design (chipi/infra 5428e5a, slimmed from 748 MiB), and its working set sits at
+      # the limit from reclaimable file cache: RSS 2.9 MiB now, 35.9 MiB at most over 7 days, no OOM event.
+      # A real kill of it is still caught by the prod-oom rules above.
       - uid: prod-container-mem-near-limit
         title: "Container near its memory limit on prod (>85%)"
         condition: threshold
@@ -3069,7 +3073,7 @@ groups:
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max by (name, app) (label_replace(max_over_time(container_memory_working_set_bytes{instance="prod-podcast",name!=""}[15m]), "app", "$1", "container_label_com_docker_compose_project", "(.*)") / on (id, name) group_left label_replace(container_spec_memory_limit_bytes{instance="prod-podcast",name!=""} > 0, "app", "$1", "container_label_com_docker_compose_project", "(.*)"))'
+              expr: 'max by (name, app) (label_replace(max_over_time(container_memory_working_set_bytes{instance="prod-podcast",name!="",name!="cadvisor"}[15m]), "app", "$1", "container_label_com_docker_compose_project", "(.*)") / on (id, name) group_left label_replace(container_spec_memory_limit_bytes{instance="prod-podcast",name!="",name!="cadvisor"} > 0, "app", "$1", "container_label_com_docker_compose_project", "(.*)"))'
               instant: true
               queryType: instant
           - refId: threshold
