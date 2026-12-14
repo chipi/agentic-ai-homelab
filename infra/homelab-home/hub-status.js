@@ -362,6 +362,35 @@
     return { ok: true, windows };
   }
 
+  // The two Anthropic API accounts (each Ultra plan's monthly API credit, $200, expiring each billing cycle;
+  // infra/litellm/README.md): dollars per account from the spend log, where the api_base is Anthropic's own API.
+  // claude-auto-* is account A (automation); every other Anthropic group (claude-eval-* and the Claude eval arms)
+  // is account B (evals). Windows: today (since UTC midnight), 7 and 30 rolling days. The credit refreshes on each
+  // plan's billing day, which the gateway does not know, so 30 days against $200 is an approximation.
+  const ANTHROPIC_ACCOUNTS = ['automation', 'evals'], ANTHROPIC_CREDIT_USD = 200;
+  function anthropicAccount(group) { return /^claude-auto-/.test(group) ? 'automation' : 'evals'; }
+  async function anthropicUsage(src) {
+    if (!src.litellmSql) return { ok: false, reason: 'no LiteLLM source' };
+    const nowMs = Math.round(src.now * 1000), n = new Date(nowMs), mid = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
+    const windows = {};
+    for (const [p, from] of [['today', mid], ['7d', nowMs - 7 * 86400e3], ['30d', nowMs - 30 * 86400e3]]) {
+      const rows = await src.litellmSql(
+        "select coalesce(v.key_alias,''), s.model_group, count(*), coalesce(sum(s.spend),0), coalesce(sum(s.prompt_tokens),0), coalesce(sum(s.completion_tokens),0) " +
+        "from \"LiteLLM_SpendLogs\" s left join \"LiteLLM_VerificationToken\" v on v.token = s.api_key " +
+        "where s.api_base ilike '%api.anthropic.com%' and s.\"startTime\" >= to_timestamp(" + from / 1000 + ") and s.\"startTime\" < to_timestamp(" + nowMs / 1000 + ") group by 1, 2");
+      const accounts = {}, byModel = {};
+      for (const a of ANTHROPIC_ACCOUNTS) accounts[a] = { usd: 0, calls: 0, prompt: 0, completion: 0 };
+      for (const r of rows) {
+        const [key, model, c, usd, pt, ct] = r.split('|'), a = anthropicAccount(model), k = a + '|' + model + '|' + key;
+        byModel[k] = byModel[k] || { account: a, model, key, usd: 0, calls: 0, prompt: 0, completion: 0 };
+        for (const o of [accounts[a], byModel[k]]) { o.usd += +usd || 0; o.calls += +c || 0; o.prompt += +pt || 0; o.completion += +ct || 0; }
+      }
+      const models = Object.values(byModel).sort((x, y) => y.usd - x.usd);
+      windows[p] = { from: new Date(from).toISOString(), to: new Date(nowMs).toISOString(), accounts, models };
+    }
+    return { ok: true, credit: ANTHROPIC_CREDIT_USD, windows };
+  }
+
   // Fleet queue (use case H6): what the triage fleet wants from the operator, from the inbox the fleet
   // publishes every cycle (schema fleet_inbox/v1, signal-fleet/mvp/inbox.py): its count (needsYou: bug-queue
   // proposals + open escalations of the last 7 days) and the same two lists, each escalation with its
@@ -463,7 +492,7 @@
     return out;
   }
 
-  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, planUsage, planPurpose, PLAN_PURPOSES, reminders, all, AREAS, MUTED, alertNoise, noiseLine };
+  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, planUsage, planPurpose, PLAN_PURPOSES, anthropicUsage, anthropicAccount, ANTHROPIC_ACCOUNTS, reminders, all, AREAS, MUTED, alertNoise, noiseLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HubStatus = api;
 })(typeof window !== 'undefined' ? window : globalThis);

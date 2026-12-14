@@ -143,6 +143,13 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   `chatbake-grader-*` grading); anything else is other. Pushed as `hub_plan_calls` / `hub_plan_prompt_tokens` /
   `hub_plan_completion_tokens{purpose,window}` and `hub_plan_model_calls` / `hub_plan_model_tokens{purpose,model,window}`
   for the Spend tab's "Alibaba plan usage by purpose" cards (fixed windows, not the tab's period selector).
+  And `anthropicUsage` (since 2026-12-14): the two Anthropic API accounts' dollars (LiteLLM's list-price estimate),
+  calls and tokens for today, 7 and 30 rolling days, from the same spend log where `api_base` is
+  `api.anthropic.com`. `claude-auto-*` is account A (automation); every other Anthropic group (`claude-eval-*`, the
+  Claude eval arms) is account B (evals). Each plan's credit is $200 a billing cycle; the gateway does not know the
+  billing day, so the card shows 30 days against $200. Pushed as `hub_anthropic_usd` / `hub_anthropic_calls` /
+  `hub_anthropic_tokens{account,window}` and `hub_anthropic_model_usd` / `hub_anthropic_model_calls{account,model,key,window}`
+  (`key` is `master` for master-key calls) for the Spend tab's "Anthropic API credits" cards.
 - **The Automation tab** (since 2026-11-23, was Fleets; `#fleets` still opens it). One time frame throughout: counts
   and spend over the last 7 days against the 7 before, lines over 14 days, states as they are now. Flotilla first, one card per
   fleet with a row per routine from `flotilla_run`, `flotilla_routine_last_success_timestamp_seconds`,

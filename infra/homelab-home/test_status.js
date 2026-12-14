@@ -311,6 +311,29 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
     s.includes("api_base ilike '%token-plan%'") && s.includes('"LiteLLM_VerificationToken"')), planCalls);
   check('planUsage: no calls is zeros, not a crash; without a LiteLLM source it says so',
     (await HS.planUsage({ now: NOW, litellmSql: async () => [] })).windows['7d'].purposes.chat.calls === 0 && (await HS.planUsage({ now: NOW })).ok === false);
+
+  // anthropicUsage: the two Anthropic API accounts' spend against their monthly credit
+  check('anthropicAccount: claude-auto-* is automation, every other Anthropic group evals',
+    HS.anthropicAccount('claude-auto-sonnet') === 'automation' && HS.anthropicAccount('claude-eval-opus') === 'evals' &&
+    HS.anthropicAccount('eval-claude-haiku') === 'evals' && HS.anthropicAccount('chatbake-grader-claude') === 'evals');
+  const anCalls = [];
+  const anu = await HS.anthropicUsage({ now: Date.UTC(2026, 11, 14, 13) / 1000, litellmSql: async s => { anCalls.push(s); return [
+    'claude-automation|claude-auto-sonnet|4|0.5|1000|200', 'claude-automation|claude-auto-haiku|10|0.01|5000|500',
+    'eval-harness|eval-claude-opus|2|1.25|3000|300', '|visionbake-claude-fable|1|0.75|400|100']; } });
+  const at = anu.windows.today;
+  check('anthropicUsage: dollars, calls and tokens per account; both accounts present; the credit is $200',
+    anu.ok && anu.credit === 200 && JSON.stringify(Object.keys(at.accounts)) === JSON.stringify(HS.ANTHROPIC_ACCOUNTS) &&
+    Math.abs(at.accounts.automation.usd - 0.51) < 1e-9 && at.accounts.automation.calls === 14 && at.accounts.automation.prompt === 6000 &&
+    Math.abs(at.accounts.evals.usd - 2.0) < 1e-9 && at.accounts.evals.calls === 3 && at.accounts.evals.completion === 400, at.accounts);
+  check('anthropicUsage: per model and key, dearest first; a master-key call has an empty key',
+    at.models[0].model === 'eval-claude-opus' && at.models[0].key === 'eval-harness' && at.models[0].account === 'evals' &&
+    at.models.find(m => m.model === 'visionbake-claude-fable').key === '', at.models);
+  check('anthropicUsage: today, 7d and 30d windows, all ending now; only calls to Anthropic\'s own API',
+    anCalls.length === 3 && anCalls[0].includes('to_timestamp(' + Date.UTC(2026, 11, 14) / 1000 + ')') &&
+    anCalls[2].includes('to_timestamp(' + (Date.UTC(2026, 11, 14, 13) - 30 * 86400e3) / 1000 + ')') &&
+    anCalls.every(s => s.includes("api_base ilike '%api.anthropic.com%'") && s.includes('to_timestamp(' + Date.UTC(2026, 11, 14, 13) / 1000 + ')')), anCalls);
+  check('anthropicUsage: no calls is zeros, not a crash; without a LiteLLM source it says so',
+    (await HS.anthropicUsage({ now: NOW, litellmSql: async () => [] })).windows['30d'].accounts.evals.usd === 0 && (await HS.anthropicUsage({ now: NOW })).ok === false);
   // the groups on the plan, from the LiteLLM config: each is told apart as the operator's mapping says, so a new
   // plan alias that needs a purpose of its own fails here
   const cfg = require('fs').readFileSync(require('path').join(__dirname, '../litellm/config.yaml'), 'utf8');

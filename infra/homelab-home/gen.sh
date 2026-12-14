@@ -321,6 +321,9 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   <h2>Alibaba plan usage by purpose</h2>
   <p class=sec style="margin:-6px 0 10px">The plan is a subscription ($0 a call), so tokens and calls, not dollars. Today (UTC) and the last 7 days, whatever period is selected above.</p>
   <div class=charts id=sp_plan>&hellip;</div>
+  <h2>Anthropic API credits</h2>
+  <p class=sec style="margin:-6px 0 10px">Two Ultra plans, \$200 of API credit each per billing cycle, unused credit expires; with no card on the Console orgs, calls stop when it runs out. Dollars are LiteLLM's list-price estimate. The last 30 days stand in for the cycle (the gateway does not know the billing day). Fixed windows, whatever period is selected above. <a href="https://platform.claude.com/spending/billing">Console billing</a></p>
+  <div class=charts id=sp_anthropic>&hellip;</div>
   <h2>By caller</h2>
   <div class=charts id=sp_callers>&hellip;</div>
   <p class=sec id=sp_callers_note></p>
@@ -1359,6 +1362,21 @@ async function spendModels(){
        +'<span class=muted>'+val(d[w].c,k)+' calls &middot; '+tk(val(d[w].p,k))+' in &middot; '+tk(val(d[w].o,k))+' out</span>').join('')+'</div>').join('')
      +PW.map(w=>{const ms=Object.keys(d[w].mt).map(x=>{const[pu,mo]=x.split('|');return{pu,mo,t:d[w].mt[x],c:d[w].mc[x]||0};}).sort((a,b)=>b.t-a.t);
        return '<div class=card><h3>Models, '+(w==='7d'?'last 7 days':w)+'</h3>'+(ms.length?ms.map(x=>'<span class=muted>'+hx(x.mo)+' ('+hx(x.pu)+'): '+tk(x.t)+' &middot; '+x.c+' calls</span>').join('<br>'):'<span class=muted>no calls</span>')+'</div>';}).join(''));}
+  // the two Anthropic API accounts (status-job.js, hub_anthropic_*): fixed windows; 30 days against the $200 credit
+  {const AW=['today','7d','30d'],AA=[['automation','Account A: automation','claude-auto-*'],['evals','Account B: evals','claude-eval-* and the Claude eval arms']],CREDIT=200;
+   const ag=async(n,w,by)=>{const m={};(await q('last_over_time('+n+'{window="'+w+'"}[15m])')).forEach(r=>{m[by(r.metric)]=+r.value[1];});return m;};
+   const d={};
+   for(const w of AW)d[w]={u:await ag('hub_anthropic_usd',w,m=>m.account),c:await ag('hub_anthropic_calls',w,m=>m.account),
+     mu:await ag('hub_anthropic_model_usd',w,m=>m.account+'|'+m.model+'|'+m.key),mc:await ag('hub_anthropic_model_calls',w,m=>m.account+'|'+m.model+'|'+m.key)};
+   set('sp_anthropic',!Object.keys(d['30d'].u).length?'<div class=muted>no data yet (the hub job writes it every 5 minutes)</div>':
+     AA.map(([a,h,groups])=>{const u30=d['30d'].u[a]||0,pc=Math.min(100,Math.round(100*u30/CREDIT)),col=pc>=90?'#e06c75':pc>=70?'#e5c07b':'#98c379';
+       const ms=Object.keys(d['30d'].mu).filter(k=>k.startsWith(a+'|')).map(k=>{const[,mo,ke]=k.split('|');return{mo,ke,u:d['30d'].mu[k],c:d['30d'].mc[k]||0};}).sort((x,y)=>y.u-x.u);
+       return '<div class=card><h3>'+h+'</h3><div class=cv>'+usd(u30)+' <span class=muted>of $'+CREDIT+', 30 days</span></div>'
+         +'<div style="height:6px;background:#26263a;border-radius:3px;margin:4px 0 6px"><div style="height:6px;width:'+pc+'%;background:'+col+';border-radius:3px"></div></div>'
+         +'<span class=muted>'+pc+'% used &middot; '+(d['30d'].c[a]||0)+' calls</span><br>'
+         +['today','7d'].map(w=>'<span class=muted>'+(w==='7d'?'7 days':w)+': '+usd(d[w].u[a]||0)+' &middot; '+(d[w].c[a]||0)+' calls</span>').join('<br>')
+         +'<br><span class=muted style="font-size:12px">'+hx(groups)+'</span></div>'
+         +'<div class=card><h3>'+h.split(':')[0]+': models, 30 days</h3>'+(ms.length?ms.slice(0,12).map(x=>'<span class=muted>'+hx(x.mo)+' ('+hx(x.ke)+'): '+usd(x.u)+' &middot; '+x.c+' calls</span>').join('<br>'):'<span class=muted>no calls</span>')+'</div>';}).join(''));}
   const one=async qq=>{const r=await q(qq);return r.length?+r[0].value[1]:0;};
   const vm=expr=>expr.replace(/\[R\]/g,'['+rg.R+'s] offset '+rg.O+'s');
   // ---- one row per (source, key, vendor, model, served by) ----

@@ -72,6 +72,23 @@ async function main() {
     }
     try { await S.pushGauges(g); } catch (e) { console.error('plan gauges: ' + e.message); }
   }
+  // the two Anthropic API accounts' dollars against their monthly credit, as gauges for the Spend tab's
+  // "Anthropic API credits" card (window = today / 7d / 30d)
+  try { status.anthropicUsage = await HS.anthropicUsage(src); } catch (e) { status.anthropicUsage = { error: String(e && e.message || e) }; }
+  if (status.anthropicUsage && status.anthropicUsage.ok) {
+    const g = [];
+    for (const [window, v] of Object.entries(status.anthropicUsage.windows)) {
+      for (const [account, o] of Object.entries(v.accounts)) {
+        g.push(['hub_anthropic_usd', o.usd, { account, window }], ['hub_anthropic_calls', o.calls, { account, window }],
+          ['hub_anthropic_tokens', o.prompt + o.completion, { account, window }]);
+      }
+      for (const m of v.models) {
+        const l = { account: m.account, model: m.model, key: m.key || 'master', window };
+        g.push(['hub_anthropic_model_usd', m.usd, l], ['hub_anthropic_model_calls', m.calls, l]);
+      }
+    }
+    try { await S.pushGauges(g); } catch (e) { console.error('anthropic gauges: ' + e.message); }
+  }
   const body = JSON.stringify(status, null, 1);
   S.writeAtomic(OUT, body);
   const to = Math.round(src.now * 1000);
