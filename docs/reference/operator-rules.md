@@ -81,6 +81,12 @@ broken. The full failure-mode analysis is the memory file `feedback_operator_tru
   run the same `node`/`vite`/`playwright` binaries; `pgrep -f` also matches the checking command itself.
   The `SessionEnd` reaper (`~/.claude/hooks/session-reap.sh`) is family-scoped. The details and the dry
   run are in the `process-hygiene` skill and `workstation/claude/hooks/README.md`.
+- **Temp files under the scratchpad, not `/tmp`** (2026-12-15). The X3's `/tmp` is a tmpfs with
+  1,048,576 inodes. On 2026-12-14 ~22:35 one session's pytest `--basetemp=/tmp/claude-1000/bt/*`
+  trees held ~800,000 of them; `mkdtemp` failed for every session (31 vitest files, a pre-push lock)
+  while 49G of space was free. A 14-day replay found `/tmp` under 10% free inodes 8 times. Since then
+  `tmp-sweep.sh --daily` also removes agents' own folders in `claude-<uid>` after 48 h, and
+  `infra-inodes-low` warns at 10%.
 - **Podcast corpus changes** need the outcome table, a fresh reviewer's verdict and the operator's
   recorded go (podcast_scraper `docs/guides/CORPUS_CHANGE_METHOD.md`); a hand-over without them is
   refused, naming what is missing.

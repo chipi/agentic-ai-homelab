@@ -201,7 +201,9 @@ after the Linux user), repo copies and hand-picked folders in session scratchpad
   `TMP_SWEEP_MAX_AGE_H` (48 h): old `pytest-N` folders (never the 3 newest or `pytest-current`),
   `/tmp/*-tests-*` folders, `/tmp/tmpXXXXXXXX` (Python) and `/tmp/tmp.XXXXXXXXXX` (mktemp)
   leftovers, scratchpads and session `TMPDIR`s of sessions that ended without the hook, and loose
-  files directly in either `claude-<uid>` folder.
+  files and agents' own folders (neither a project dir `-...` nor Claude Code's) directly in either
+  `claude-<uid>` folder (since 2026-12-15: a pytest `--basetemp` tree `/tmp/claude-1000/bt` held
+  ~800,000 of `/tmp`'s inodes and the sweep skipped it).
 
 **Gates, all of them:** owned by this user; no process has its cwd or an open file inside, except
 the processes that called the sweep (at SessionEnd the ending Claude still holds its own files); a

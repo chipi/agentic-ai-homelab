@@ -168,6 +168,36 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: lt, params: [0.05] } }]
 
+      # --- Host inodes low (<10% free) -------------------------------------------------
+      # The X3's /tmp is a tmpfs with a fixed 1,048,576 inodes and 63G of space: on 2026-12-14 ~22:35
+      # an agent's pytest --basetemp trees used ~800,000 of them and mkdtemp failed everywhere while
+      # space was fine; the disk rules (bytes, tmpfs excluded) could not see it. tmpfs is in here.
+      # 14-day replay (12-01..12-15): 8 firings, every one X3 /tmp near exhaustion, the last at 21:41,
+      # an hour before the failure; 20% gave 27 flapping ones. Filesystems with no inode count
+      # (files = 0) are left out.
+      - uid: infra-inodes-low
+        title: "Host inodes low (<10% free)"
+        condition: threshold
+        for: 10m
+        noDataState: OK
+        labels: { severity: warning, kind: infra }
+        annotations:
+          summary: "Inodes on {{ $labels.mountpoint }} of {{ $labels.instance }} below 10% free: new files will fail with ENOSPC while space looks fine. On the X3's /tmp: du --inodes -s /tmp/* /tmp/claude-1000/* | sort -n | tail."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'min by (instance, mountpoint) (node_filesystem_files_free{fstype!~"overlay|squashfs|nsfs"} / (node_filesystem_files{fstype!~"overlay|squashfs|nsfs"} > 0))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: lt, params: [0.10] } }]
+
       # --- Memory pressure (Linux boxes: DGX + prod) --------------------------------
       # The 2026-08-05/06 lesson: prod hit out-of-DISK and the DGX hit OOM and
       # WEDGED before anyone noticed. Disk had rules; memory had none. Baselines

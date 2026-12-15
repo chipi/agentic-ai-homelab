@@ -13,7 +13,9 @@
 #                                         - session scratchpads /tmp/claude-<uid>/<project>/<uuid>
 #                                           (a session that ended without the hook), except in a
 #                                           project where a live Claude holds no scratchpad open
-#                                         - loose files directly in /tmp/claude-<uid>
+#                                         - loose files directly in /tmp/claude-<uid>, and
+#                                           folders there that are neither a project dir nor
+#                                           Claude Code's own (CC_OWN): an agent's own trees
 #                                         - session TMPDIRs ~/.cache/agent-tmp/<uuid> (a session that
 #                                           ended without the hook)
 #                                         - /tmp/tmpXXXXXXXX (Python tempfile) and /tmp/tmp.XXXXXXXXXX
@@ -49,6 +51,11 @@ MAXH="${TMP_SWEEP_MAX_AGE_H:-48}"
 LOG="$HOME/.claude/hooks/tmp-sweep.log"
 mkdir -p "$(dirname "$LOG")"
 ts="$(date '+%Y-%m-%d %H:%M:%S')"
+# Claude Code's own folders directly under claude-<uid>; any other folder there that is not a
+# project dir (-work-...) is an agent's own (a pytest --basetemp tree held ~800,000 of the tmpfs's
+# 1,048,576 inodes on 2026-12-14)
+CC_OWN='@(bash-edit-diff|bundled-skills)'
+shopt -s extglob
 UUID_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 [ -d /proc/self/fd ] || { echo "$ts SKIP no /proc (Linux only)" >>"$LOG"; exit 0; }
 
@@ -148,8 +155,13 @@ case "${1:-}" in
       [ "$(age_h "$d")" -ge "$MAXH" ] && remove "$d" "session scratchpad, $(age_h "$d") h"
     done
     for f in $(for r in $CROOTS; do printf '%s\n' "$r"/*; done); do
-      [ -f "$f" ] && [ ! -L "$f" ] || continue
-      [ "$(age_h "$f")" -ge "$MAXH" ] && remove "$f" "loose file, $(age_h "$f") h"
+      [ ! -L "$f" ] || continue
+      if [ -f "$f" ]; then
+        [ "$(age_h "$f")" -ge "$MAXH" ] && remove "$f" "loose file, $(age_h "$f") h"
+      elif [ -d "$f" ]; then
+        case "$(basename "$f")" in -*|$CC_OWN) continue ;; esac
+        [ "$(age_h "$f")" -ge "$MAXH" ] && remove "$f" "agent folder, $(age_h "$f") h"
+      fi
     done
     for d in "$AROOT"/*; do
       [ -d "$d" ] && [ ! -L "$d" ] || continue

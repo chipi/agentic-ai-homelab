@@ -113,6 +113,7 @@ Alert **rules + routing** are code (`grafana/provisioning/alerting/`); notificat
   - _Metric_ (VictoriaMetrics): `infra-target-down` (`up==0`, critical; excludes
     the on-demand GPU services so `gpu-mode-swap` doesn't false-page),
     `infra-disk-low` (<10%, warning) + `infra-disk-crit` (<5%, critical),
+    `infra-inodes-low` (<10% inodes free, warning; tmpfs included),
     `app-http-5xx` (FastAPI 5xx > 0.01/s, warning).
   - _Security_ (VictoriaLogs, re-homed from T-11): `sec-ssh-authfail` (ssh
     probe/auth-fail spike) + `sec-fail2ban-ban` (any jail ban, critical). Log

@@ -56,6 +56,13 @@ mk "$C/$LSLUG/$S2"; old "$C/$LSLUG/$S2"
 (cd "$T/work/live.proj" && setsid -f "$T/bin/claude" 300 </dev/null >/dev/null 2>&1); sleep 0.3
 mk "$C/-work-c/notes"; old "$C/-work-c/notes"
 mk "$C/bash-edit-diff"; old "$C/bash-edit-diff"
+mk "$C/bundled-skills"; old "$C/bundled-skills"
+# an agent's own folder beside the project dirs (an ingestion session's pytest --basetemp tree
+# /tmp/claude-1000/bt held ~800,000 inodes on 2026-12-14 and filled the tmpfs)
+mk "$C/bt/b3run/popen-gw0"; old "$C/bt"
+mk "$C/gc_young"
+mk "$C/gate_busy"; old "$C/gate_busy"
+(cd "$C/gate_busy" && setsid -f sleep 300 </dev/null >/dev/null 2>&1); sleep 0.3
 echo x > "$C/loose.txt"; old "$C/loose.txt"; echo y > "$C/new.txt"
 mk "$T/tmp/unrelated"; old "$T/tmp/unrelated"
 TMP_SWEEP_DRY_RUN=1 sweep --daily
@@ -70,7 +77,11 @@ chk "an old one a process works in stays" "[ -d '$T/tmp/player-tests-busy' ]"
 chk "an old session scratchpad goes" "[ ! -e '$C/-work-c/$S1' ]"
 chk "a non-uuid folder in a project dir stays" "[ -d '$C/-work-c/notes' ]"
 chk "a project with a live Claude that holds no scratchpad keeps its old scratchpads" "[ -d '$C/$LSLUG/$S2' ]"
-chk "Claude Code's own folders stay" "[ -d '$C/bash-edit-diff' ]"
+chk "Claude Code's own folders stay" "[ -d '$C/bash-edit-diff' ] && [ -d '$C/bundled-skills' ]"
+chk "an old agent folder beside the project dirs goes" "[ ! -e '$C/bt' ]"
+chk "a young agent folder stays" "[ -d '$C/gc_young' ]"
+chk "an old agent folder a process works in stays" "[ -d '$C/gate_busy' ]"
+chk "a project dir is never removed as an agent folder" "[ -d '$C/-work-c' ]"
 chk "an old loose file goes, a new one stays" "[ ! -e '$C/loose.txt' ] && [ -f '$C/new.txt' ]"
 chk "anything else in /tmp is never touched" "[ -d '$T/tmp/unrelated' ]"
 chk "every removal is logged" "[ \$(grep -c 'REMOVE' '$HOME/.claude/hooks/tmp-sweep.log') -ge 7 ]"

@@ -85,6 +85,9 @@ The reasons and incidents behind these rules: `agentic-ai-homelab/docs/reference
   explicit `EXIT=` or PASS/FAIL line.
 - After a crash, clean up only your own processes (a captured PID or your compose project): never
   `pkill`/`killall`/`pkill -f`, never `docker system/volume/image prune` (`process-hygiene` skill).
+- Temp files and test temp dirs (`--basetemp`, `TMPDIR`, `mkdtemp` roots) go under the session
+  scratchpad, never `/tmp`: the X3's `/tmp` is a tmpfs with a fixed inode count, and one session's
+  pytest trees there broke every session on 2026-12-14.
 - PRs are ready, not draft, unless asked.
 - A significant decision gets an ADR or RFC (`new-doc`); a risky change has a rollback first.
 - Podcast corpus changes run only with the outcome table, an independent reviewer's verdict and the
