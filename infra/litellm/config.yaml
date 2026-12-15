@@ -983,6 +983,7 @@ model_list:
     litellm_params:
       model: anthropic/claude-haiku-5-5
       api_key: os.environ/ANTHROPIC_API_KEY_AUTOMATION
+      drop_params: true   # the 5.5 models take temperature 1 only; flotilla sends 0 on every call (2026-12-15)
       timeout: 600
     model_info:
       mode: chat
@@ -994,6 +995,7 @@ model_list:
     litellm_params:
       model: anthropic/claude-sonnet-5-5
       api_key: os.environ/ANTHROPIC_API_KEY_AUTOMATION
+      drop_params: true   # the 5.5 models take temperature 1 only; flotilla sends 0 on every call (2026-12-15)
       timeout: 600
     model_info:
       mode: chat
@@ -1005,6 +1007,7 @@ model_list:
     litellm_params:
       model: anthropic/claude-opus-5-5
       api_key: os.environ/ANTHROPIC_API_KEY_AUTOMATION
+      drop_params: true   # the 5.5 models take temperature 1 only; flotilla sends 0 on every call (2026-12-15)
       timeout: 600
     model_info:
       mode: chat
@@ -1016,6 +1019,7 @@ model_list:
     litellm_params:
       model: anthropic/claude-haiku-5-5
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      drop_params: true   # the 5.5 models take temperature 1 only; flotilla sends 0 on every call (2026-12-15)
       timeout: 600
     model_info:
       mode: chat
@@ -1027,6 +1031,7 @@ model_list:
     litellm_params:
       model: anthropic/claude-sonnet-5-5
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      drop_params: true   # the 5.5 models take temperature 1 only; flotilla sends 0 on every call (2026-12-15)
       timeout: 600
     model_info:
       mode: chat
@@ -1038,6 +1043,7 @@ model_list:
     litellm_params:
       model: anthropic/claude-opus-5-5
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
+      drop_params: true   # the 5.5 models take temperature 1 only; flotilla sends 0 on every call (2026-12-15)
       timeout: 600
     model_info:
       mode: chat
