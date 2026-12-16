@@ -70,6 +70,13 @@ From the PRD roadmap, the bigger items:
 Waiting on traffic (about a week): the first FP8 nightly checked against D42a's figures; a >240 s document seen
 followed by Open WebUI's Translate model.
 
+Open since 2026-12-16 (operator: "only (a) for now"): the triage shadow's `GITHUB_READ_TOKEN`
+(`~/signal-fleet/fleet-read.env` on the mini) is **the same fine-grained PAT as the live `GITHUB_TOKEN`** (same
+sha256, both expire 2027-01-25), so the shadow holds a write-capable token under a read name; flotilla's filing code
+uses it only for GETs. The fix is a separate PAT, Issues read and Metadata read on the repos triage files into
+(now including `closelistening-player`, `-common`, `-studio` and `-integration`, added to the PAT on 2026-12-16 for
+triage plan step 6, reads proven 200 with both), swapped into `fleet-read.env` and proven by reads.
+
 ## Gotchas met this session
 
 - **lean-ctx blocks** `python3 -c`/heredoc and direct `evh` calls: write a script file and run it (`make
