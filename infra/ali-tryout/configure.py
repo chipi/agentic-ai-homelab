@@ -25,7 +25,15 @@ roles = {k: v for k, v in spec["roles"].items() if k != "_"}
 KEYFILE = DIR / "litellm.key"
 KEYCMD = f"!cat {KEYFILE}"
 ENVKEY = "ALI_TRYOUT_KEY"  # the variable the wrappers fill from the key file for tools that read a key from the environment
-CONTEXT, MAXOUT = 131072, 16384
+CONTEXT, MAXOUT = 131072, 65536  # CONTEXT: the fallback window for a model models.json does not give one; a harness
+# treats it as a request ceiling, so it stays conservative and nothing guesses a ceiling high. MAXOUT: the output the
+# gateway does not cap (it accepted max_tokens=2097152), so this is our policy; 16,384 killed two turns to reasoning
+# alone, and at 65,536 every request still sits 65,536 tokens inside its model's verified ceiling.
+
+
+def ctx_of(m: dict) -> int:
+    """The window to declare for a model: its own verified ceiling (models.json `context`), else the fallback."""
+    return m.get("context", CONTEXT)
 SEARCH_DIRS = [HOME / ".local" / "bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin"), HOME / ".opencode" / "bin"]
 
 labels = {m["alias"]: m["label"] for m in models}
@@ -89,7 +97,13 @@ def frontmatter(fields: list[str], body: str) -> str:
 
 # claude-gw: its env, picker, tier models and session agents
 tiers = {t: tier_alias(t) for t in ("opus", "haiku", "fable")}
-(DIR / "env").write_text(f"base_url={BASE}\ndefault={default}\nopus={tiers['opus']}\nhaiku={tiers['haiku']}\nfable={tiers['fable']}\n")
+# Claude Code takes one context window per process (CLAUDE_CODE_MAX_CONTEXT_TOKENS), while its picker offers every model
+# here and /model can switch to any of them mid-session. The value must be safe for whichever is running, so it is the
+# smallest verified window in the list: every request then stays inside every ceiling at once, and a harness that
+# compacts from it (it does) never overruns. It is derived here, not written in the wrapper, so re-probing models.json
+# moves it. 983,616 today, against the 131,072 every model used to share.
+GW_CONTEXT = min(ctx_of(m) for m in models)
+(DIR / "env").write_text(f"base_url={BASE}\ndefault={default}\nopus={tiers['opus']}\nhaiku={tiers['haiku']}\nfable={tiers['fable']}\nmax_context={GW_CONTEXT}\n")
 write_json(DIR / "claude-gw-settings.json", {"modelPicker": {"replaceBuiltInOptions": True, "options": [
     {"model": m["alias"], "label": m["label"], "description": "Alibaba token plan, via the homelab LiteLLM"}
     for m in models]}})
@@ -114,7 +128,7 @@ if oc.parent.exists():
         "npm": "@ai-sdk/anthropic",
         "name": "Alibaba token plan (homelab LiteLLM)",
         "options": {"baseURL": f"{BASE}/v1", "apiKey": f"{{file:{KEYFILE}}}"},
-        "models": {m["alias"]: {"name": m["label"], "limit": {"context": CONTEXT, "output": MAXOUT}, "tool_call": True}
+        "models": {m["alias"]: {"name": m["label"], "limit": {"context": ctx_of(m), "output": MAXOUT}, "tool_call": True}
                    for m in models}}
     write_json(oc, d)
     print(f"opencode: provider alibaba, {len(models)} models ({oc})")
@@ -165,7 +179,7 @@ if pi.parent.exists():
     backup(pi)
     d.setdefault("providers", {})["alibaba"] = {
         "baseUrl": f"{BASE}/v1", "api": "openai-completions", "apiKey": KEYCMD,
-        "models": [{"id": m["alias"], "name": m["label"]} for m in models]}
+        "models": [{"id": m["alias"], "name": m["label"], "contextWindow": ctx_of(m), "maxTokens": MAXOUT} for m in models]}
     write_json(pi, d)
     print(f"pi: provider alibaba, {len(models)} models ({pi})")
     # every pi on PATH in order, since the first can be a wrapper with no examples beside it (cmux puts a shim first
@@ -218,7 +232,7 @@ else:
 if find_tool("dsh"):
     rows = "".join(
         f"          - id: {q(m['alias'])}\n            name: {q(m['label'])}\n"
-        f"            contextWindow: {CONTEXT}\n            maxTokens: {MAXOUT}\n" for m in models)
+        f"            contextWindow: {ctx_of(m)}\n            maxTokens: {MAXOUT}\n" for m in models)
     # every shipped profile mounts the pi-ai adapter as `llm-pi-ai`: the overlay adds a route to its providers
     write_text(DIR / "dsh-alibaba.patch.yml", f"""- id: llm-pi-ai
   config:
@@ -249,7 +263,7 @@ if find_tool("qwen"):
     kept = [e for e in d.setdefault("modelProviders", {}).get("openai", []) if e.get("envKey") != ENVKEY]
     d["modelProviders"]["openai"] = kept + [
         {"id": m["alias"], "name": m["label"], "baseUrl": f"{BASE}/v1", "envKey": ENVKEY,
-         "generationConfig": {"contextWindowSize": CONTEXT}} for m in models]
+         "generationConfig": {"contextWindowSize": ctx_of(m)}} for m in models]
     write_json(qs, d)
     QWEN_TOOLS = {"read": ["read_file"], "grep": ["grep_search"], "glob": ["glob", "list_directory"],
                   "bash": ["run_shell_command"], "edit": ["edit"], "write": ["write_file"], "advisor": ["agent"]}
@@ -271,7 +285,7 @@ if find_tool("crush"):
              f'--base-url {shlex.quote(BASE + "/v1")} --api-key "$(cat {shlex.quote(str(KEYFILE))})" --flat-rate true']
     for m in models:
         block.append(f'model add alibaba-plan/{m["alias"]} --name {shlex.quote(m["label"])} '
-                     f'--context-window {CONTEXT} --default-max-tokens {MAXOUT}')
+                     f'--context-window {ctx_of(m)} --default-max-tokens {MAXOUT}')
     block += [f"model large alibaba-plan/{default}", f"model small alibaba-plan/{default}", end]
     old = rc.read_text() if rc.exists() else ""
     backup(rc)
@@ -289,7 +303,7 @@ if find_tool("goose"):
         "description": "The Alibaba token plan's models behind the homelab LiteLLM",
         "base_url": f"{BASE}/v1/chat/completions", "requires_auth": True, "supports_streaming": True,
         "auth": {"command": "/bin/cat", "args": [str(KEYFILE)], "refresh_interval": 3600, "timeout_seconds": 10},
-        "models": [{"name": m["alias"], "context_limit": CONTEXT} for m in models]})
+        "models": [{"name": m["alias"], "context_limit": ctx_of(m)} for m in models]})
     for r, v in roles.items():
         indented = "".join(f"  {ln}\n" if ln.strip() else "\n" for ln in prompt(r, "ali-advisor").splitlines())
         write_text(DIR / "goose-recipes" / f"ali-{r}.yaml", f"""id: ali-{r}

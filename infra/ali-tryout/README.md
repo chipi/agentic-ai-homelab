@@ -170,4 +170,41 @@ Not verified:
 ## Cost and limits
 
 $0 a call in LiteLLM (subscription); the plan's quota is the limit, and the chat bake-off's graders and
-`assistant-cloud` draw on the same plan. Context is set to 131,072 tokens for every model; not checked per model.
+`assistant-cloud` draw on the same plan.
+
+Input ceilings are measured per model, not assumed. Probing the gateway on 2026-12-15 with payloads past every
+plausible window returns its own validation error (`code: InvalidParameter`, `Range of input length should be
+[1, N]`) *before* it generates, so a probe bills nothing and `N` is the gateway's number, not a guess. There are
+three tiers, not one:
+
+| Verified input ceiling | Models |
+| --- | --- |
+| 983,616 | the six qwen models and `ali-auto`, the router alias |
+| 1,000,000 | `ali-deepseek-v4-pro`, `-v4-pro-0813`, `-v4-flash-0731` |
+| 1,048,576 | `ali-glm-54`, `-glm-53`, `-glm-52`, `ali-deepseek-v41-flash`, `-v41-flash-1017` |
+
+Those numbers live in `models.json` as each model's `context`, and `configure.py` is the only thing that turns
+them into harness settings: it declares `contextWindow = context` and `maxTokens = 65536` in every harness it
+writes (opencode, pi, dsh, Qwen Code, Crush), so a request stays 65,536 tokens inside its model's ceiling on
+every tier at once — message budgets 918,080 / 934,464 / 983,040. Claude Code takes one window per process
+while `/model` can switch tiers mid-session, so `claude-gw` exports the smallest, 983,616, written to
+`~/.config/ali-tryout/env` as `max_context`.
+
+Two rules follow from the probing, both in `models.json`'s `_context` note: never read a ceiling off a prompt the
+gateway *accepted* (tokenizers differ per model — one character payload measured 782k–872k tokens across the
+plan), and never guess high for a model with no `context`, because a harness treats the value as a request ceiling
+and falls back to `configure.py`'s conservative `CONTEXT` instead. `maxTokens` is our policy, not the gateway's:
+it accepted 2,097,152. Reasoning, text and tool-call JSON share that one budget, and 16,384 killed two turns to
+reasoning alone — which is why it is 65,536 now.
+
+The 65,536 ask is reachable, measured streaming on 2026-12-16: `ali-deepseek-v41-flash` returned exactly 65,536
+completion tokens in 208s and `ali-qwen38-flash` the same in 690s, both `finish_reason: length`. The other two
+stopped on their own well under it — `ali-qwen38-max` at 26,141 with 96,384 reasoning characters behind 42
+characters of content, which is the shared budget spent on reasoning exactly as 16,384 did, and `ali-glm-54` at
+1,008. So the ceiling is not the binding constraint; a model's own appetite for reasoning is.
+
+One gateway limit does bite: those `ali-*` routes set `timeout: 600` (`infra/litellm/config.yaml`), and
+`ali-qwen38-flash`'s 690s run exceeds it. A full-budget request on that model therefore cannot complete
+non-streaming through this gateway, though streaming harnesses are unaffected because chunks keep the connection
+warm. Raising the route timeout is a `infra/litellm` change, not an `ali-tryout` one, and it is shared with the
+chat bake-off's graders — so it is noted here rather than made.
