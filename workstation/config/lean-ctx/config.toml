@@ -27,6 +27,7 @@ memory_cleanup = "aggressive"
 shell_allowlist_extra = [
     "chromium",
     "claude",
+    "evh",
     "gitleaks",
     "docker",
     "python3.12",
