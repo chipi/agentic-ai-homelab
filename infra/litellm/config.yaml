@@ -529,15 +529,8 @@ model_list:
   # never fails over to another model. The graders score items against each dataset's own
   # reference (MultiChallenge's criteria, SimpleQA's answer): Claude and Gemini, on eval-harness's
   # OpenRouter key; ids read from OpenRouter's /api/v1/models on 2026-12-04.
-  - model_name: chatbake-qwen3-30b-ollama
-    litellm_params:
-      model: openai/qwen3:30b-a3b-instruct-2507-q4_K_M
-      api_base: http://100.92.54.65:11435/v1
-      api_key: ollama
-      timeout: 600
-      num_retries: 0
-      input_cost_per_token: 0
-      output_cost_per_token: 0
+  # chatbake-qwen3-30b-ollama, the X3 Ollama baseline arm, was removed 2026-12-19 (operator): the X3's
+  # GPU failed 2026-12-07 and its Ollama is stopped. The DGX arms below hold the same baseline.
   # The same baseline on the DGX (operator 2026-12-07): A is prod-vllm as it serves the chat route's
   # fallback (NVFP4 on vLLM, `prod` mode); B is the X3's own Q4_K_M file on the DGX's Ollama
   # (`research-ollama` mode), the hardware comparison.
