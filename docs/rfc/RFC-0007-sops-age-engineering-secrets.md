@@ -53,6 +53,20 @@ How prod works today, and stays (this RFC does not change it):
    key on the box and writes it to the app's `.env`, and the next deploy reverts it to the stale GitHub
    copy. Decide which copy is the source before `secrets push` may touch it; until then it is excluded
    from `targets.yaml`. Infra was asked to propose the fix (operator, 2026-12-19).
+
+   **Infra's proposal (2026-12-19, awaiting the operator):** the divergence is latent. Since 2026-11-09
+   chipi/infra's gateway deploy registers the GitHub secret's value as the key (skipping it when it already
+   answers), and the app deploys stage the same secret; only a separate mint workflow, which has never run
+   in chipi/infra (last run 2026-08-18 in podcast_scraper), writes a box-only copy. So:
+   - the source is the secret value (today the GitHub secret, under this RFC the encrypted file); the gateway
+     never generates it, it registers what it is given;
+   - retire the mint workflow;
+   - rotate in one direction: new value into the source, `secrets push`, gateway deploy registers it, app
+     deploys stage it, and only then revoke the old key (an opt-in step deleting the alias's other keys), so
+     there is no 401 window;
+   - a read-only drift check: the box's gateway answers 200 to the GitHub value.
+   Not verified: whether the live gateway still holds an older key from the August mint (a prod read,
+   needs the operator's go).
 4. **Unrecoverable decryption keys** (the tofu-state and database-backup age keys) keep an escrow copy outside
    any sops file (the password manager, as today): a sops file is itself encrypted under another age key.
 5. **The VPS-local secrets** (the prod gateway's and Postgres's env files) stay as chipi/infra
