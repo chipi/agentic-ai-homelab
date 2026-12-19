@@ -1,7 +1,8 @@
 # RFC-0007 — Engineering secrets in sops + age, per project and environment
 
 **Status:** Accepted (2026-10-17, operator; recorded in RFC-0006's Discussion), **not built**: no rollout step
-had started by 2026-12-19. Prod's part is reconciled with chipi/infra below ("Where things stand").
+had started by 2026-12-19. The prod design was confirmed on 2026-12-19; the rollout (installing sops + age on the
+mini first) waits for the operator's go. Prod's part is reconciled with chipi/infra below ("Where things stand").
 **Counter-proposal to:** [RFC-0006](RFC-0006-self-hosted-infisical-engineering-secrets.md)
 (self-hosted Infisical). Same goals, no server.
 **Relates to:** ADR-0006 (decided sops + age for the mini, never implemented), ADR-0010
@@ -38,9 +39,9 @@ How prod works today, and stays (this RFC does not change it):
   (`prod.enc.yaml`, the VPS age key) was designed and is not in use. chipi/infra has no secrets IADR that
   this RFC contradicts.
 
-**What this means for the design** (points 2-5 from infra's review, 2026-12-19; point 1 is a recommendation awaiting the operator):
+**What this means for the design** (points 2-5 from infra's review; point 1 decided by the operator, 2026-12-19):
 
-1. **Recommended, not yet decided: prod's source of truth is `<project>/prod.env` in `~/secrets.git`, GitHub secrets stay the transport.**
+1. **Decided (operator, 2026-12-19): prod's source of truth is `<project>/prod.env` in `~/secrets.git`, GitHub secrets stay the transport.**
    `targets.yaml` maps to chipi/infra and orrery, not podcast_scraper. The alternative is ADR-115's original
    `prod.enc.yaml` in chipi/infra (private now), decrypted on the box; it puts a decryption key on the VPS and
    changes a delivery path that works. Infra found nothing in point 1 that breaks its workflows.
@@ -51,7 +52,7 @@ How prod works today, and stays (this RFC does not change it):
 3. **The app's prod gateway key has two copies that diverge:** a chipi/infra workflow mints the
    key on the box and writes it to the app's `.env`, and the next deploy reverts it to the stale GitHub
    copy. Decide which copy is the source before `secrets push` may touch it; until then it is excluded
-   from `targets.yaml`.
+   from `targets.yaml`. Infra was asked to propose the fix (operator, 2026-12-19).
 4. **Unrecoverable decryption keys** (the tofu-state and database-backup age keys) keep an escrow copy outside
    any sops file (the password manager, as today): a sops file is itself encrypted under another age key.
 5. **The VPS-local secrets** (the prod gateway's and Postgres's env files) stay as chipi/infra

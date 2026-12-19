@@ -28,9 +28,10 @@ Main is at `ff03493` plus this review's commit. What changed since the last refr
 Open decision for the operator:
 
 - [ ] **Secrets: build [RFC-0007](../rfc/RFC-0007-sops-age-engineering-secrets.md) (sops + age).** Chosen
-      2026-10-17 over RFC-0006 (status lines corrected 2026-12-19), never built. Open: confirm prod's source of
-      truth (RFC-0007 "Where things stand", point 1), which copy of the app's prod gateway key is the source (point 3), then the
-      rollout from step 1 (installing sops + age on the mini is a new dependency: operator's go).
+      2026-10-17 over RFC-0006, never built. Prod design confirmed 2026-12-19 (encrypted files on the mini, pushed
+      to chipi/infra's GitHub secrets). Waiting on: infra's proposal for the app's prod gateway key (two copies,
+      RFC-0007 point 3), and the operator's go to install sops + age on the mini (rollout step 1; "install later",
+      2026-12-19).
 
 Carried from the 2026-12-12 handover (closed 2026-12-19):
 
