@@ -25,6 +25,8 @@ bm25_max_cache_mb = 128
 memory_profile = "balanced"
 memory_cleanup = "aggressive"
 shell_allow_inline_scripts = true  # heredocs and -c/-e/-p inline code: about 2,800 of 3,954 refusals in three months (operator, 2026-12-19)
+shell_timeout_secs = 7200  # 3.12 kills a wrapped command after 2 min by default; Claude Code bounds jobs itself (2 h background), so lean-ctx must not cut first (ingestion, 2026-12-19)
+shell_heavy_timeout_secs = 7200
 shell_allowlist_extra = [
     "chromium",
     "claude",
