@@ -31,7 +31,7 @@ aliases on the same X3 copy (to 2026-12-07). All went to Ollama's OpenAI-compati
 |---|---|---|---|
 | `assistant` | 30 s, no retries; vLLM on the DGX (:8003) | `assistant-cloud` (Qwen3.8-Flash on the Alibaba token plan) | Hub briefing, Grafana LLM app, Langfuse judge, the chat UIs |
 | `second-brain` | 120 s, no retries; vLLM on the DGX (:8003) | `assistant-cloud` (operator, 2026-12-04, replacing 2026-11-26's none) | n8n second brain agent |
-| `bakeoff-x3-qwen3-30b` | 600 s; still points at the X3's Ollama (:11435), which is stopped, so it has no live backend | none | coding-harness bake-off (Anthropic-style endpoint) |
+| ~~`bakeoff-x3-qwen3-30b`~~ | removed 2026-12-19 (operator): it pointed at the X3's stopped Ollama | none | coding-harness bake-off (Anthropic-style endpoint) |
 
 Home Assistant talks to Ollama directly (its Ollama integration), so its calls skip LiteLLM: no
 failover, no Langfuse trace.
