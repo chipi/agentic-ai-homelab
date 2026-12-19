@@ -54,6 +54,9 @@ Agent hooks (operator's call after the 2026-11-23 guard reversal):
       session-tmpdir, tmp-sweep, plus `CLAUDE_CODE_TMPDIR` (its dry run, 2026-11-29). Operator's call; then
       `bash workstation/install.sh --dry-run` and the real run as `claude`.
       [The 2026-11 refactor](../recipes/agent-instructions-guide.md#the-2026-11-refactor), section B.
+- [ ] **Observability guide: repoint the chipi/infra links** (`docs/observability-guide.md`, prod section) from
+      branch `docs/architecture-refresh` to the merged paths once PR #163 lands (batch-3/infra, then main). Infra,
+      2026-12-19.
 - [ ] **B6**: a Stop hook checking final messages for hedge words and a missing first-word answer.
       Recommendation: skip, or report-only, so it never blocks.
 
