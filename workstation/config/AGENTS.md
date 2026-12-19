@@ -130,8 +130,9 @@ The reasons and incidents behind these rules: `agentic-ai-homelab/docs/reference
 
 ## 6. Tools and precedence
 
-- lean-ctx: `ctx_read` / `ctx_search` / `ctx_shell` / `ctx_tree` / `ctx_glob` for reading and running in
-  a project (the hooks deny native Grep/Glob). Edit with native Read + Edit, or `ctx_read(mode="anchored")`
-  + `ctx_patch`. Native tools for `~/.claude`, `~/.config` and anything outside the project.
+- lean-ctx: in Claude Code it runs as hooks only (the governor setup, 2026-12-19): use the native Read, Bash,
+  Grep and Glob. A lean-ctx refusal ("not in the shell allowlist") is permanent: ask the operator, and the
+  command goes into `workstation/config/lean-ctx/config.toml` by a commit. A harness that still has its MCP
+  tools (opencode, Codex) may use `ctx_*`; they are not required.
 - What wins: a direct instruction in chat > persistent memory > a repo's `AGENTS.md` > this file. A one-off
   ask is not a new default.

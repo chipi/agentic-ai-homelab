@@ -24,6 +24,7 @@ rules_injection = "dedicated"  # ~/.claude/CLAUDE.md and ~/.config/AGENTS.md lin
 bm25_max_cache_mb = 128
 memory_profile = "balanced"
 memory_cleanup = "aggressive"
+shell_allow_inline_scripts = true  # heredocs and -c/-e/-p inline code: about 2,800 of 3,954 refusals in three months (operator, 2026-12-19)
 shell_allowlist_extra = [
     "chromium",
     "claude",
@@ -166,8 +167,13 @@ default_decay_rate = 0.03
 
 [memory.gotcha.category_decay_overrides]
 
-[gain]
-last_auto_publish = "2026-11-01T09:45:36.751205+00:00"
-
 [updates]
 auto_update = false  # the MBP self-updated outside Homebrew on 2026-11-20; upgrades are deliberate
+
+[telemetry]
+# 3.12 defaults telemetry on and resets an old opt-out unless the preference is explicit
+enabled = false
+preference = "explicitly_disabled"
+
+[governor.pinned]
+claude = "governor"  # the governor setup (native tools + lean-ctx hook govern); no lean-ctx update moves it back to hybrid

@@ -15,15 +15,6 @@
         ]
       },
       {
-        "matcher": "Bash|bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$HOME/.claude/hooks/lean-ctx-rewrite-gate.sh"
-          }
-        ]
-      },
-      {
         "matcher": "Bash|bash|mcp__lean-ctx__ctx_shell|mcp__lean-ctx__shell|mcp__lean-ctx__ctx_execute",
         "hooks": [
           {
@@ -71,29 +62,50 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash|Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "lean-ctx hook rewrite-enforce",
+            "onFailure": "continue"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "lean-ctx hook write-guard"
+          }
+        ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": ".*",
+        "matcher": "Read|Bash|Grep|Edit|Write|MultiEdit|NotebookEdit|REPL|Poll|mcp__lean-ctx__ctx_read|mcp__lean_ctx__ctx_read",
         "hooks": [
           {
             "type": "command",
-            "command": "lean-ctx hook observe"
+            "command": "lean-ctx hook govern",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "lean-ctx hook observe",
+            "timeout": 5
           }
         ]
       }
     ],
     "UserPromptSubmit": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "lean-ctx hook observe"
-          }
-        ]
-      },
       {
         "matcher": ".*",
         "hooks": [
@@ -111,7 +123,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "lean-ctx hook observe"
+            "command": "lean-ctx hook govern",
+            "timeout": 5
           }
         ]
       }
@@ -122,7 +135,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "lean-ctx hook observe"
+            "command": "lean-ctx hook govern",
+            "timeout": 5
           },
           {
             "type": "command",
@@ -153,23 +167,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "lean-ctx hook observe"
+            "command": "lean-ctx hook observe",
+            "timeout": 5
           },
           {
             "type": "command",
             "command": "$HOME/.claude/hooks/session-reap.sh",
             "timeout": 30
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "lean-ctx hook observe"
           }
         ]
       }
@@ -181,6 +185,18 @@
           {
             "type": "command",
             "command": "$HOME/.claude/hooks/subagent-model-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "lean-ctx hook govern",
             "timeout": 5
           }
         ]

@@ -50,7 +50,7 @@ Agent hooks (operator's call after the 2026-11-23 guard reversal):
       PreToolUse entry added by hand (settings.json backed up beside it), not a full `install.sh`. Checked there:
       113 tests passed; `docker ps` denied, `docker --context default ps` allowed. Running sessions get it when
       restarted.
-- [ ] **The mini's `claude` account lacks three newer hooks** that `install.sh` would wire: lean-ctx-rewrite-gate,
+- [ ] **The mini's `claude` account lacks two newer hooks** that `install.sh` would wire:
       session-tmpdir, tmp-sweep, plus `CLAUDE_CODE_TMPDIR` (its dry run, 2026-11-29). Operator's call; then
       `bash workstation/install.sh --dry-run` and the real run as `claude`.
       [The 2026-11 refactor](../recipes/agent-instructions-guide.md#the-2026-11-refactor), section B.

@@ -106,3 +106,9 @@ the search") exists for.
 
 Method: scripts in the session scratchpad (`lc_transcripts.py`, `lc_inject.py`, `lc_ab.py`), read-only over
 `~/.claude/projects`; the A/B ran only strictly read-only command shapes.
+
+## Decision (2026-12-19)
+
+The operator chose to upgrade and switch: lean-ctx 3.12.24, the governor setup, `shell_allow_inline_scripts = true`,
+telemetry explicitly off. What changed and how to roll back: `workstation/config/lean-ctx/README.md`. opencode and
+Codex still have the lean-ctx MCP tools (hybrid); not changed.

@@ -5,6 +5,33 @@
 one install serves every project and every agent, so no project may become its
 "current" project for anybody else.
 
+## Setup since 2026-12-19: 3.12.24, governor
+
+Claude Code runs lean-ctx's **governor setup** (`lean-ctx init --agent claude --mode governor --no-shell-hook`, pinned
+by `[governor.pinned]` here): agents keep the native Read, Bash, Grep and Glob, and lean-ctx works through hooks only.
+
+- `hook rewrite-enforce` (PreToolUse Bash, Read, Grep, Glob): the shell allowlist and the secret-path refusals. It
+  rewrites nothing, so `cat`, `grep` and `rg` return what they would without lean-ctx.
+- `hook write-guard` (PreToolUse Write, Edit): refuses an agent's edit of lean-ctx's config or state or of
+  `~/.claude/settings.json`; no switch turns it off.
+- `hook govern` (PostToolUse, SessionStart, compaction): an identical re-read of an unchanged file becomes an
+  `[unchanged]` stub; large repeated Bash output is collapsed, with the full output archived.
+- No MCP server, no per-prompt policy text, no Grep/Glob deny.
+
+Why: the hybrid setup it replaces (`hook rewrite` and `hook redirect`, the `ctx_*` MCP tools) saved nothing measurable
+and returned a lossy `cat` and a `grep`/`rg` capped at 20 matches (`docs/wip/lean-ctx-usefulness-2026-12-19.md`).
+`shell_allow_inline_scripts = true` lifts the heredoc and `-c`/`-e`/`-p` refusals (about 2,800 of 3,954 in three
+months), on the operator's choice. `[telemetry]` is explicit because 3.12 defaults telemetry on and resets an old
+opt-out without an explicit preference.
+
+- The setup command is refused from an agent shell ("can change lean-ctx's own settings"): the operator runs it in
+  their own terminal. So are `lean-ctx telemetry` and `systemctl`.
+- `install.sh` merges only the `~/.claude/hooks/*` entries of the template; lean-ctx's own entries come from the
+  setup command. The worktree gate (`lean-ctx-rewrite-gate.sh`) is retired with `hook rewrite`.
+- The root-isolation fix and test below concern the rewritten one-shot calls, which the governor setup no longer makes.
+  They stay for a return to `--mode hybrid` (`~/.local/bin/lean-ctx-3.10.5` and `~/.claude/settings.json.bak-lc-20261219`
+  are the rollback).
+
 ## Root semantics (what LeanCTX should use, and does after the fix)
 
 For every invocation the project root is derived from **that invocation's own cwd**:
