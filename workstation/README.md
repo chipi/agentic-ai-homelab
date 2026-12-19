@@ -204,10 +204,12 @@ only points at the local DGX vLLM (whose `apiKey` is a throwaway).
 - **`permissions.defaultMode` must be `auto`.** Setting it to `delegate`
   prevents Claude Code from starting on the current CLI build (tried
   2026-07-01, reverted). The template ships `auto` — do not "fix" it.
-- **Bash-rewrite hook — lean-ctx owns it** (resolved 2026-07-01). `rtk hook
-  claude` was removed from `PreToolUse`; it competed with `lean-ctx hook
-  rewrite` (both rewrote the same command to different things). lean-ctx owns
-  Bash rewriting; rtk stays available manually (`rtk <cmd>`, `rtk gain`).
+- **No Bash rewriting in Claude Code** (since 2026-12-19). `rtk hook claude` was removed
+  from `PreToolUse` on 2026-07-01 because it competed with `lean-ctx hook rewrite`; on
+  2026-12-19 lean-ctx moved to the governor setup, where `lean-ctx hook rewrite-enforce` only
+  allows or refuses a command and never rewrites it
+  ([`config/lean-ctx/README.md`](config/lean-ctx/README.md)). rtk stays available manually
+  (`rtk <cmd>`, `rtk gain`).
 - **`templates/opencode/AGENTS.md`** (207 lines) is a stale partial copy of the
   canonical `config/AGENTS.md` (326 lines). It should point at / be regenerated
   from the canonical file rather than drift as a third copy.

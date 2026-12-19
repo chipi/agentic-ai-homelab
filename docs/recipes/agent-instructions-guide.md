@@ -140,7 +140,8 @@ token, not measured). Before: the first request of a session carried a median 88
 - The skills table: `workstation/claude/skills/INDEX.md`, written by `skills/index.py --write`. The
   file keeps "check for a matching skill first".
 - Procedures: new skills `process-hygiene` and `skill-authoring`.
-- Enforcement: `subagent-model-guard.sh`, `secrets-guard.sh` and the lean-ctx deny hooks stay one line
+- Enforcement: `subagent-model-guard.sh`, `secrets-guard.sh` and the lean-ctx hooks (since 2026-12-19 the governor
+  setup: an allowlist, secret-path refusals and a write guard, with the native tools kept) stay one line
   each in the file. New: `prod-docker-guard.sh` (2026-11-29, mini only), which denies a docker
   command that names no engine and any naming `/var/run/docker.sock`; `--context default` stays
   allowed.

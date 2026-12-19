@@ -1,5 +1,10 @@
 # Local models in coding harnesses
 
+!!! warning "The X3 experiment cannot be rerun (since 2026-12-07)"
+    The X3's GPU failed on 2026-12-07; its Ollama and llama-vision units are stopped and disabled and the
+    X3 runs no models. The X3 endpoints, commands and numbers below are a record of the runs, and apply
+    again once the GPU is back. The DGX's vLLM is the local model that is up.
+
 ## Why this exists
 
 The homelab runs local models (the X3's Ollama, the DGX's vLLM). Coding harnesses (Claude Code,
@@ -43,7 +48,7 @@ Each line is there for a reason found in the runs:
   generation failed: JSON schema error at #: properties must be an object`. Ollama builds a grammar
   from the tool schemas and one MCP tool's schema breaks it. Which server's tool is not known yet.
 - **`CLAUDE_CONFIG_DIR` (an empty folder):** with MCP off but the operator's own config loaded (global
-  CLAUDE.md, lean-ctx hooks that deny native tools), the model answered that a file in the folder did
+  CLAUDE.md, at the time lean-ctx hooks that denied native tools; the governor setup of 2026-12-19 keeps them), the model answered that a file in the folder did
   not exist, ran no command, and talked about a `ctx_search` tool it did not have. A small model
   follows those instructions literally. The empty folder also means no login: the token is the dummy.
 

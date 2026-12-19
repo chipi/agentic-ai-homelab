@@ -43,8 +43,24 @@ deliberately tunnels (e.g. `telemetry.closelistening.app` → GlitchTip).
 | **caffeinate** | Holds off display/idle/disk/system sleep on a 24/7 host | mini | — | — | [caffeinate/](caffeinate/README.md) |
 | **dgx-scrape** | TCP health of each DGX service (`dgx_service_up`) + a container inventory → VM. DGX *metrics and logs* come from Alloy on the DGX (observability collector), not from here | mini | pushes to VM `:8428` | — | [dgx-scrape/](dgx-scrape/README.md) |
 | **ci-ops-poller** | Pulls GitHub Actions runs (CI / drift / drill) → VictoriaLogs for CI health + DORA | mini | pushes to VLogs `:9428` | `ci-ops-poller/.env` | [ci-ops-poller/](ci-ops-poller/README.md) |
+| **backup** | Nightly dumps of the observability config DBs, Home Assistant and flotilla's store; age-encrypted copy to GitHub, restic to the Storage Box (ADR-0014) | mini | — | `~/.config/homelab-backup/restic.env` | [backup/](backup/README.md) |
+| **docker-maintenance** | Weekly Docker disk reclaim on the mini | mini | — | — | [docker-maintenance/](docker-maintenance/README.md) |
+| **langfuse-check** | Dead-man for LiteLLM→Langfuse key drift (`langfuse_export_up`) | mini | pushes to VM `:8428` | reads `litellm/.env` | [langfuse-check/](langfuse-check/README.md) |
+| **pagespeed** | Hourly headless page loads of the public sites → `pagespeed_*` | mini | pushes to VM `:8428` | — | [pagespeed/](pagespeed/README.md) |
+| **provider-status** | GitHub and OpenRouter outages and maintenance → VM | mini | pushes to VM `:8428` | — | [provider-status/](provider-status/README.md) |
+| **hetzner-status** | Hetzner status bulletins, correlated with our infra → VM | mini | pushes to VM `:8428` | — | [hetzner-status/](hetzner-status/README.md) |
+| **cloudflare-edge** | Cloudflare's view of our zones and its own status → VM | mini | pushes to VM `:8428` | — | [cloudflare-edge/](cloudflare-edge/README.md) |
+| **n8n** | Plumbing between the operator's tools and flotilla | mini | see its README | `n8n/.env` | [n8n/](n8n/README.md) |
+| **searxng** | Web search backend for the chat route | mini | see its README | — | [searxng/](searxng/README.md) |
+| **ali-tryout** | The Alibaba token plan's models in coding harnesses (claude-gw and others), via LiteLLM | X3, laptop | — | `~/ali-tryout-litellm.key` | [ali-tryout/](ali-tryout/README.md) |
+| **fastcontext** | FastContext-1.0-4B-RL on a Mac's Ollama (serving config) | laptop | — | — | [fastcontext/](fastcontext/README.md) |
+| **x3** | What runs on the X3 workstation for the homelab (units, CI runners, staging engine) | X3 | — | — | [x3/](x3/README.md) |
+| **robotics** | Microduck training slot (GPU mode `robotics`) | DGX | — | — | [robotics/](robotics/README.md) |
 | **dgx** | DGX-host operator scripts (`gpu-mode-swap`) + service map | DGX | Tailscale SSH (see above) | — | [dgx/](dgx/README.md) |
 | **vllm** | Local vLLM inference stacks (coder-next, judges; `vision/`, the llama.cpp image reader on :8006, prod mode only; the product stacks prod-vllm / translate / autoresearch are in chipi/infra `infra/ai/vllm/`) | DGX | `:8003` / `:9000` `/v1` (GPU-mode gated) | — | [vllm/](vllm/README.md) |
+
+The dev Docker engine on the mini is set up by `mini-dev-engine-setup.sh` (ADR-0009), separate from
+production's `mini-engine-setup.sh`.
 
 Per-folder rules layer on top of the repo-root [`AGENTS.md`](../AGENTS.md); see
 [`infra/AGENTS.md`](AGENTS.md), [`infra/dgx/AGENTS.md`](dgx/AGENTS.md),
@@ -130,9 +146,6 @@ Then stage the gitignored per-stack secrets (each dir's `.env` — see its
 `.env.example`; the collectors' too, e.g. `ci-ops-poller/.env` `GITHUB_TOKEN`)
 and re-run the relevant step. The `homelab-home` landing page comes up with `cd
 infra/homelab-home && ./gen.sh && docker compose up -d`.
-
-**Still not covered** (managed by their own subprojects, not this rebuild): the
-`bugfix-metrics` / `fleetd` launchd jobs.
 
 ## Self-service — what you can do yourself, no ask needed
 

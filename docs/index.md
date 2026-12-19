@@ -17,9 +17,8 @@ deploy (with secrets stripped). Take what's useful, leave the rest.
   self-hosted observability host, `homelab` service endpoints,
   token-management tooling, Chrome DevTools MCP agent loop).
 - **Resuming after a break?** [History](history/README.md) is the
-  session-by-session continuity log. The most recent entry is current
-  state — `0003-v0.2-arc.md` covers the arc that brought all four
-  pillars to real.
+  session-by-session continuity log. Its README points to the current
+  state; `0003-v0.2-arc.md` is the arc that brought all four pillars to real.
 - **What's left to do?** [In progress → Next steps](wip/NEXT_STEPS.md).
 
 ## The four pillars
@@ -35,7 +34,7 @@ deploy (with secrets stripped). Take what's useful, leave the rest.
    services (GlitchTip, Langfuse, Umami). The host map lives in
    [`infra/README.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/README.md).
 3. [**Cloud AI workflow**](cloud-ai-workflow.md) — prompt-caching
-   discipline, cost gates, three example skeletons
+   discipline, cost gates, two example skeletons
    (`claude-api-with-caching/`, `mcp-tool-template/`), and the eval harness,
    extracted to its own repo: [chipi/eval-harness](https://github.com/chipi/eval-harness).
 4. [**Agent harnesses**](agent-harnesses.md) — opencode global config

@@ -109,8 +109,8 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   `getSiteAnalytics`. A run takes ~5 s with 7 sites (2026-11-04).
   And `www/fleet.json` (served at `/fleet.json`, use case H6): what the triage fleet wants from the
   operator. `needsYou` is the fleet's own count (escalations of the last 7 days + bug proposals, as
-  `signal-fleet/mvp/inbox.py` counts them), each escalation with its filed issue, plus every escalated
-  issue still open. The fleet part comes only from the inbox the fleet publishes every cycle,
+  `signal-fleet/mvp/inbox.py` in [flotilla](https://github.com/chipi/flotilla) counts them), each escalation with its filed issue, plus every escalated
+  issue still open. The fleet part comes only from the inbox flotilla's triage routine publishes every cycle,
   `~/signal-fleet/export/inbox.json` (schema `fleet_inbox/v1`; `HUB_FLEET_INBOX` overrides the path),
   never from the fleet's ledgers or queue: a document older than an hour is shown with `stale: true`,
   another schema version is refused. The open escalated issues come from

@@ -31,8 +31,7 @@ it's real docs, or to `exclude_docs:` if it's a working file. This
 
 Recipes drift behind reality (paths, commands, defaults). When you spot
 it: fix the doc inline. Pattern from a prior session: stale
-`~/docker-compose/...` paths surviving the run-from-repo migration. See
-global rule #28.
+`~/docker-compose/...` paths surviving the run-from-repo migration. Operator rule: doc and code disagree, find which is wrong and fix it (operator rules §5).
 
 ## `wip/NEXT_STEPS.md` is the live punch list
 

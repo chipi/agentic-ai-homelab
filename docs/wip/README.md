@@ -6,23 +6,22 @@ here is tracked in git, so it's findable and diffable.
 ## Files
 
 - `NEXT_STEPS.md` — the live punch list. Read it when picking what to work on next.
-- `homelab-handover-2026-12-12.md` — the latest homelab session handover: what is live (translation), decisions,
-  next, gotchas.
 - `optiplex-rollout.md` — bringing up the two OptiPlexes (2026-12-07); the provisioning is on branch
   `optiplex-provision`.
 - `lean-ctx-usefulness-2026-12-19.md` — whether lean-ctx still earns its place: what it really does to the
   agents' context (transcripts and a with/without run), what it costs, and options.
-- `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (see the handover).
+- `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (open in `NEXT_STEPS.md`).
 
 Ten notes were folded into the docs on 2026-12-12 ([history 0011](../history/0011-wip-notes-folded.md)); the
 fleet session's eval-harness log moved to flotilla the same day ([history 0012](../history/0012-fleet-docs-to-flotilla.md)).
+The 2026-12-12 homelab handover was closed on 2026-12-19 ([history 0013](../history/0013-homelab-handover-closed.md)).
 
 ## Closing a note
 
 A note is closed when its work ships or is dropped (decision D-0016). In the same change:
 
 1. Fold anything someone will need again into the living doc where they'd look for it:
-   a recipe, an ADR, a README, the signal-fleet guide.
+   a recipe, an ADR, a README, flotilla's docs (for fleet material).
 2. Move any item still open into `NEXT_STEPS.md`.
 3. Repoint every link to the note (`git grep <name>`).
 4. Delete the note, and record it in a `docs/history/` entry (what it was, how it ended,

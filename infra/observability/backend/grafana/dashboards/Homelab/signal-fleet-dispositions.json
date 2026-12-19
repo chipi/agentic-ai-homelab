@@ -1,6 +1,6 @@
 {
   "uid": "signal-fleet-disp",
-  "description": "The triage fleet (Fleet 2, signal-fleet): what needs the operator now (queued work, escalations, the oldest item), its decisions and dispositions over time and by source, spend and tokens, noise removed and re-triages avoided, fleetd cycles, their duration and day spend against the cap, and the GlitchTip sync.",
+  "description": "The triage fleet (Fleet 2, signal-fleet): what needs the operator now (queued work, escalations, the oldest item), its decisions and dispositions over time and by source, spend and tokens, noise removed and re-triages avoided, flotilla triage runs, their duration and day spend, and the GlitchTip sync.",
   "title": "Fleet Workforce — Triage (Fleet 2)",
   "tags": [
     "signal-fleet",
@@ -802,8 +802,8 @@
     },
     {
       "id": 5,
-      "title": "fleetd cycles by outcome (RFC-0004 supervisor)",
-      "description": "Shows the number of fleetd cycles completed by fleet and outcome, counted over time. A higher number of cycles indicates more activity, while changes in the outcome distribution may signal shifts in system behavior.",
+      "title": "flotilla triage runs by routine and status",
+      "description": "One flotilla_run sample per run of the triage routines (triage/cycle, triage/writeup; triage/cycle-shadow is disabled), counted per dashboard interval.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -839,15 +839,15 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sum by (fleet, outcome) (count_over_time(fleetd_cycle[$__interval]))",
-          "legendFormat": "{{fleet}} · {{outcome}}"
+          "expr": "sum by (routine, status) (count_over_time(flotilla_run{routine=~\"triage/.*\"}[$__interval]))",
+          "legendFormat": "{{routine}} · {{status}}"
         }
       ]
     },
     {
       "id": 6,
-      "title": "fleetd day spend vs $2 cap",
-      "description": "Shows the daily spending of each fleet in US dollars. A higher value indicates increased spending, while a decreasing value suggests reduced spending.",
+      "title": "flotilla triage spend per day ($)",
+      "description": "flotilla_spend_day_usd per triage routine: the routine's spend for the current day.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -861,8 +861,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "currencyUSD",
-          "max": 2
+          "unit": "currencyUSD"
         },
         "overrides": []
       },
@@ -879,15 +878,15 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "max by (fleet) (fleetd_spend_day)",
-          "legendFormat": "{{fleet}}"
+          "expr": "max by (routine) (flotilla_spend_day_usd{routine=~\"triage/.*\"})",
+          "legendFormat": "{{routine}}"
         }
       ]
     },
     {
       "id": 7,
-      "title": "fleetd cycle duration (s)",
-      "description": "Shows the duration of each cycle run by the fleetd process in seconds. A higher value indicates longer cycle times, which may suggest delays or increased workload.",
+      "title": "flotilla triage run duration (s)",
+      "description": "flotilla_run_seconds per triage routine: the duration of each run.",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -918,8 +917,8 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "max by (fleet) (fleetd_cycle_seconds)",
-          "legendFormat": "{{fleet}}"
+          "expr": "max by (routine) (flotilla_run_seconds{routine=~\"triage/.*\"})",
+          "legendFormat": "{{routine}}"
         }
       ]
     },

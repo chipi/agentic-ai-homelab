@@ -7,29 +7,63 @@ notes were closed and their open items folded in here
 ([history 0007](../history/0007-wip-notes-closed.md)). "Checked" dates say when an item's
 state was last verified against the live system.
 
-## Where we are (2026-11-23, end of the homelab owner session)
+## Where we are (2026-12-19)
 
-All work from that session is pushed (main at `e443c96` or later) and pulled on the X3, the laptop and both
-mini checkouts. Live: the command-ask guard cut back to a short list, with no `permissions.ask` rules
-(`workstation/claude/hooks/README.md`, "back to a short list"); the Hub's Automation tab (fleet cards,
-per-fleet detail, a Cases card per fleet, the case 3 card, the n8n section with "Egress 7d"); n8n egress
-alerts (group `n8n-egress`); the OpenRouter credit alert at under USD 1; the MacBook disk alert without
-simulator and cryptex mounts. Nothing below is started. The operator picks them up when there is time.
+Main is at `ff03493` plus this review's commit. What changed since the last refresh (2026-11-23):
 
-Time-sensitive:
+- **The X3 runs no models.** Its GPU failed 2026-12-07 (6de62d4); its Ollama left the LiteLLM route
+  (`infra/litellm/config.yaml`), so `assistant` is the DGX's vLLM, then the cloud. The X3 still hosts the 16 CI
+  runners, the staging engine and the dev sessions. Its GPU decision is open (DGX section).
+- **Agent tooling:** lean-ctx 3.12.24 in the governor setup since 2026-12-19 (aeb3fac, db3e6a0): native tools in
+  Claude Code, hooks only, inline scripts allowed, 2 h shell timeouts; the MacBook is re-linked to the repo's config.
+  The `fable` tier fix is fd9adc7.
+- **Docs:** the [observability guide](../observability-guide.md) is published (34f169e); a repo-wide docs review of
+  2026-12-19 is fixing stale pages. The 2026-12-12 handover is closed into [history 0013](../history/0013-homelab-handover-closed.md).
+- **Fleets live in flotilla.** fleetd was retired 2026-11-16; triage/cycle and triage/writeup are live (writeup v2
+  promoted 2026-12-19). flotilla's `bugfix/*` routines exist but have been stopped since 2026-11-16.
+- **n8n:** the Google sign-in died 2026-12-04 and the operator declined publishing the OAuth app on 2026-12-07
+  (`infra/n8n/README.md`, 7d2fd5f); reconnecting is its own item (X3 assistant section).
+- **Hub:** vendor balances are built (edd4658); the live look on the mini is still to do (Small, below).
 
-- [ ] **Google sign-ins for n8n expire about 2026-11-30.** The OAuth app is in Testing, where a sign-in lasts
-      7 days (Docs and Tasks signed early 2026-11-23, Drive re-signed later that day). Either publish the app
-      (unverified is fine for the operator's own account; about 5 min in Google's console, then re-sign once),
-      or re-sign all three credentials weekly. Until then case 3 stops when they lapse.
-      check: n8n editor, Credentials; the Drive trigger's state at `/rest/active-workflows` (infra/n8n/README.md).
-- [ ] **X3 maintenance window**: the section below (update, GPU memory, reboot). Planned for this week.
+Open decision for the operator, to be discussed next:
+
+- [ ] **Secrets management: [RFC-0006](../rfc/RFC-0006-self-hosted-infisical-engineering-secrets.md) (self-hosted
+      Infisical) or [RFC-0007](../rfc/RFC-0007-sops-age-engineering-secrets.md) (SOPS with age).** Not decided; no
+      work starts until the operator picks.
+
+Carried from the 2026-12-12 handover (closed 2026-12-19):
+
+- [ ] **The triage shadow's `GITHUB_READ_TOKEN` is the live write PAT** (open since 2026-12-16, operator: "only (a)
+      for now"). `~/signal-fleet/fleet-read.env` on the mini holds the same fine-grained PAT as the live
+      `GITHUB_TOKEN` (same sha256, both expire 2027-01-25), so the shadow holds a write-capable token under a read
+      name; flotilla's filing code uses it only for GETs. Fix: a separate PAT, Issues read and Metadata read on the
+      repos triage files into (now including `closelistening-player`, `-common`, `-studio` and `-integration`),
+      swapped into `fleet-read.env` and proven by reads. check: compare the two files' token hashes.
+- [ ] **Merge branch `optiplex-provision`** (on origin, unmerged; OptiPlex scripts for ci-1 and svc-1, not yet run on
+      a box): merge it in the rollout session ([optiplex-rollout](optiplex-rollout.md)). It had one trivial conflict
+      in `infra/README.md` (as of 2026-12-12) and changes the X3's live CI-runner scripts, so not blind.
+- [ ] **DGX driver memory:** 5.7-9.1 GiB held with nothing on the GPU, unexplained (`memory <stage>:` lines in the
+      swap log). Robotics mode stops the speech services and drops the page cache (0b7d797).
+- [ ] **`archive.ubuntu.com` / `security.ubuntu.com` time out from the LAN** (X3 and mini); the CI runner image uses
+      `nl.archive.ubuntu.com` (image 2.338.2-5, fa8fdc6). Switch back when they answer. Not re-checked 2026-12-19.
+- [ ] **Auto-compact at 300,000 tokens:** the 2026-12-05 follow-up was not done: run
+      `python3 docs/wip/ctx_sizes.py 2026-12-01T12:00:00`, explain peaks over 300,000, count compactions. (With
+      lean-ctx now hooks-only, the numbers differ from the period the script was written for.)
+- [ ] **evh-serve:** from the mini, `podcast-evals.tail6d0ed4.ts.net` answered 000 while the X3 got 302
+      (2026-12-12); not looked into.
+- [ ] **Waiting on others:** Orrery Web Vitals band on the Hub (after Orrery 0.9.12); Player's cache-warmer
+      statements out of "Slowest SQL" (after its release); hardware purchase (RFC-0011 B2, RFC-0012; the OptiPlexes
+      arrived 2026-12-07); backups steps 4-7 (below); the dead-call alert's collector (Observability).
+- [ ] **Translation:** everything lives in [chipi/translation-service](https://github.com/chipi/translation-service)
+      (its PRD roadmap: evaluation as eval-harness goal 3 with a Langfuse trace per job, consistency checks after
+      translation, transcripts, then the podcast pipeline moving onto the service). Waiting on traffic: the first FP8
+      nightly checked against D42a's figures, and a document over 240 s through Open WebUI's Translate model.
 
 Small:
 
 - [ ] **Hook tests on the laptop**: the Maintenance item "Test secrets-guard.sh on a Mac (bash 3.2)" below.
       (command-ask-guard's tests already pass on the mini's bash 3.2, 2026-11-23.)
-- [ ] **Vendor balances on the Hub**: built 2026-11-29, not yet seen live. Checked against the vendors' docs:
+- [ ] **Vendor balances on the Hub**: built 2026-11-29 (edd4658); the live look on the mini is not done. Checked against the vendors' docs:
       DeepSeek (`GET /user/balance`) and Kimi (`GET /v1/users/me/balance`) take the API key we hold, so
       `infra/mini-metrics/vendor-balance.py` (run by `openrouter-spend.sh`, keys from `infra/litellm/.env`)
       pushes `vendor_balance_amount` and the Spend tab has a "Direct vendor credit left" card. Z.ai documents no
@@ -66,10 +100,11 @@ Parked: the provider bake-off (on hold); the operator's thinking on the Sites ta
 
 ## Decisions waiting on the operator
 
-### X3 maintenance window (reboot + updates), planned for early in the week of 2026-11-23, added 2026-11-21
+### X3 maintenance window (reboot + updates), open, added 2026-11-21, refreshed 2026-12-19
 
-The operator is travelling; the X3 is not rebooted before then. Until the window, **no `docker commit` /
-`docker build` that writes large new layers on the X3** (robotics-lab is on hold for its commits).
+The "planned for the week of 2026-11-23" date passed with no window; the GPU failed 2026-12-07, so the GPU-memory
+step is gone. The rest stands, and now matters more: the X3 hosts the 16 CI runners. Until the window, **no
+`docker commit` / `docker build` that writes large new layers on the X3**.
 
 Why: the kernel's fs-verity check refuses corrupted reads of freshly written containerd content-store blobs
 ("fs-verity ... FILE CORRUPTED!", blocks reading back as zeros or other data; `input/output error` to Docker).
@@ -78,13 +113,13 @@ Why: the kernel's fs-verity check refuses corrupted reads of freshly written con
 2026-11-21: btrfs device stats all 0; NVMe SMART: no critical warning, 0 media errors, 0 error-log entries).
 The same block read twice gave two different answers (01:38:44), which points at a read-path fault in the
 kernel (btrfs with zstd compression + fs-verity), not the stored data. Not proven. The X3 has run kernel
-7.2.5-3-omarchy, containerd 2.3.5 and docker 29.7.2 since they were installed 2026-09-30, up since 2026-10-02.
+7.2.5-3-omarchy, containerd 2.3.5 and docker 29.7.2 since they were installed 2026-09-30. Not re-checked
+2026-12-19 (needs the live host).
 
 - [ ] **In the window, in this order:**
-  1. stop or let finish whatever runs on the X3 (bake-off smokes, flotilla's remote containers, robotics-lab);
+  1. stop or let finish whatever runs on the X3 (CI runners, flotilla's remote containers, robotics-lab);
   2. system update (`sudo pacman -Syu`: kernel, containerd, docker, btrfs-progs), read what moved;
-  3. the GPU-memory change below (it needs a restart anyway);
-  4. reboot.
+  3. reboot.
 - [ ] **After the reboot:** watch the kernel log for a while. check: `journalctl -k --since "-1 hour" | grep -c
       "FILE CORRUPTED"` = 0. (The planned retry of robotics-lab's `docker commit rl-hostsetup-proof` is moot: the
       operator chose to delete that container, removed 2026-11-28.)
@@ -96,13 +131,12 @@ kernel (btrfs with zstd compression + fs-verity), not the stored data. Not prove
 
 ### From the X3 assistant work (RFC-0008), added 2026-11-04
 
-- [ ] **Pick the chat UI: LibreChat or Open WebUI.** The operator tests both over the coming weeks
-      (`https://omarchy.tail6d0ed4.ts.net:8443` / `:8444`). Evidence so far: H4/H5 39/39 vs 32/39 over
-      three runs; new-errors 6/6 both. After the pick: a decision record, tear down
+- [ ] **Pick the chat UI: LibreChat or Open WebUI.** The operator tests both (`https://omarchy.tail6d0ed4.ts.net:8443`
+      / `:8444`). Evidence so far: H4/H5 39/39 vs 32/39 over three runs; new-errors 6/6 both. Still open, but paused
+      as measured: the UIs now run on the DGX-backed `assistant` (the X3 serves no models since 2026-12-07), so the
+      H-set numbers above are X3-era; re-measure before deciding. After the pick: a decision record, tear down
       `infra/x3/assistant-ui-eval/` (the operator runs `tailscale serve --https=8443 off` and `8444 off`),
       revoke key `assistant-ui-eval`, set the winner up on the mini (plan phase 6).
-- [ ] **X3 GPU memory to 128 GB** (plan 0.4, a restart): GTT and `ttm.pages_limit`. Still 62 GiB.
-      check: `cat /sys/class/drm/card*/device/mem_info_gtt_total` on the X3.
 - [x] ~~**H6 needs a GitHub read-only token**~~ — *done 2026-11-04: fine-grained, Issues read on the five repos
       the fleet files into (eval-harness and the private humancopilot.eu added to the first list), on the mini as
       `~/assistant-github-readonly.env`; proven 200 on all five, 404 outside, 403 on write.*
@@ -110,6 +144,8 @@ kernel (btrfs with zstd compression + fs-verity), not the stored data. Not prove
       extend it in place). check: `curl -sI -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/rate_limit | grep -i expiration`
       on the mini, after `set -a; . ~/assistant-github-readonly.env; set +a`.
 - [ ] **The evaluation session with eval-harness** (goals G1-G8 in [the X3 chat model reference](../reference/x3-chat-model.md)).
+      Paused (2026-12-19): the goals were written for the X3-served assistant; the X3 serves no models, so redefine
+      them against the DGX route before running.
 
 - [ ] **Operator-preference conflicts** found when the 2026-07-24 preferences review was closed:
   - `make`: global rule 16 says foreground; podcast_scraper's memory says background
@@ -208,8 +244,9 @@ gateway (`proj-podcast-dev`, the DGX model).
 
 - [ ] **Research bench, remaining pieces** (bench built 2026-10-30: collectors on the DGX, X3 and
       MacBook, board `research-bench`): run start/end marks on the board from eval-harness's run
-      ids; MacBook GPU utilisation (only via root `powermetrics`); a loaded-model metric on X3 and
-      the MacBook (the `ollama-metrics` sidecar is a container; neither runs Docker). check:
+      ids; MacBook GPU utilisation (only via root `powermetrics`); a loaded-model metric on the
+      MacBook (the `ollama-metrics` sidecar is a container; it does not run Docker). The X3 part is moot: it
+      runs no models since 2026-12-07. check:
       `count({instance=~"x3|macbook"})` in VictoriaMetrics, and the board's host selector.
 - [x] ~~**Unexplained delivery timeouts, 2026-10-28 16:15–16:30Z**~~ — *not unexplained: homelab
       #118 (opened 10-28 16:36Z) has the cause. lima usernet (gvisor-tap-vsock v0.8.9) admits 10
@@ -235,11 +272,15 @@ gateway (`proj-podcast-dev`, the DGX model).
 
 ## X3 assistant (RFC-0008), known gaps (recorded 2026-11-04)
 
-- [ ] **A hung X3 costs ~31 s on every call.** LiteLLM's assistant has one deployment, so it never cools down: each
+- [x] ~~**A hung X3 costs ~31 s on every call.** LiteLLM's assistant has one deployment, so it never cools down: each
       call waits the 30 s timeout, then fails over (measured 2026-11-03; a stopped X3 fails over in 2.7 s). Options: a
-      health check that takes the deployment out, or a shorter connect timeout. (Back from the fleet notes, 2026-12-12.)
+      health check that takes the deployment out, or a shorter connect timeout. (Back from the fleet notes, 2026-12-12.)~~
+      — *obsolete 2026-12-19: the X3's Ollama left the route on 2026-12-07 (`infra/litellm/config.yaml`, comment
+      above `model_name: assistant`); the same hung-backend cost would apply to the DGX deployment, which is not
+      measured.*
 - [ ] **The 30 s timeout is short for long answers** (H7 timelines take up to ~90 s in the UIs end to end; a single
-      slow generation can hit the timeout and fail over mid-answer). Not measured per call.
+      slow generation can hit the timeout and fail over mid-answer). Not measured per call. Reframed 2026-12-19: the
+      30 s now applies to the DGX's vLLM deployment (then the cloud), not the X3.
 - [ ] **Rebuild-test the Langfuse judge scripts** (`infra/langfuse/judge/`) on a throwaway Langfuse, or after the next
       Langfuse upgrade: the tRPC payloads were last run on 3.225.11.
 - [ ] **Re-measure H6** after the open-only count (6a59983; the last run was on the 9-item count), and more rounds of
@@ -307,10 +348,11 @@ gateway (`proj-podcast-dev`, the DGX model).
 ## DGX and hardware, carried from the 2026-12-08 DGX plan (2026-12-12)
 
 - [ ] **Run B:** the X3's own Q4_K_M file on the DGX's `research-ollama`. It stops prod-vllm, translate and vision, so
-      it needs a window that ends before the 00:00Z nightly; note the 32768 vs 65536 context difference.
+      it needs a window that ends before the 00:00Z nightly; note the 32768 vs 65536 context difference. Blocked
+      (2026-12-19) on the X3 GPU decision below: run B only has a point if the X3 comes back as a model host.
 - [ ] **RFC-0014:** add the held-out results, the X3's loss and the X3-vs-DGX comparison; decide on the X3's half-done
       WildBench.
-- [ ] **The X3 GPU decision** (failed 2026-12-07): a newer kernel and firmware, a GMKtec warranty claim, or an OCuLink
+- [ ] **The X3 GPU decision** (failed 2026-12-07; still the operator's call, 2026-12-19): a newer kernel and firmware, a GMKtec warranty claim, or an OCuLink
       eGPU; and whether to persist `nomodeset`.
 - [ ] **An ADR for the two OptiPlex 7010s** (roles ci-1 and svc-1; [optiplex-rollout](optiplex-rollout.md)).
 - [ ] The `subagent-model-guard` vs opencode question; the laptop's `.omo/` folder.
@@ -341,7 +383,8 @@ adopts a piece, delete homelab's copy in the same change (dashboards share uids)
 ## X3 (operator picks the window; layout codified 2026-10-16)
 
 - [x] **Self-hosted Actions runners, next repos** ([ADR-0015](../adr/ADR-0015-x3-github-actions-runners.md)).
-      Done by 2026-11-28: studio, common, player, integration and infra run on 16 X3 runners, with metrics,
+      Done by 2026-11-28: studio, common, player, integration and infra run on 16 X3 runners (infra's deploys,
+      backups and drills stay on GitHub-hosted runners: ADR-0015 rule 5, jobs that hold production credentials), with metrics,
       alerts and the Hub's CI tab ([RFC-0011](../rfc/RFC-0011-ci-runner-fleet.md), phase A done 2026-11-29).
       Still open there: ephemeral registration (RFC-0011 open question 5) and the CI box (phase B).
 
@@ -419,7 +462,7 @@ adopts a piece, delete homelab's copy in the same change (dashboards share uids)
       project-specific content in each.
 - [ ] **Decide a Python standard, then move the mini off 3.9.** Every Python script that runs on the
       mini's host uses macOS's system Python 3.9.6 (Xcode's, `/usr/bin/python3`): the triage
-      fleet (fleetd's `python3 orchestrator.py`), hetzner-status, cloudflare-edge, ci-ops-poller,
+      fleet (flotilla's `signal-fleet/mvp` cycle; fleetd was retired 2026-11-16), hetzner-status, cloudflare-edge, ci-ops-poller,
       the backups, host-run's `.py` scripts. Python 3.9 has been end-of-life since October 2025.
       On 2026-10-30 it broke the dataset builder (3.9's `fromisoformat` rejects 9-digit fractions,
       21bc902). What the rest uses (checked 2026-10-30): podcast_scraper `.python-version`
@@ -435,7 +478,7 @@ adopts a piece, delete homelab's copy in the same change (dashboards share uids)
       verified against python.org. Homelab's suggestion: 3.12.
       Then: write it down (global AGENTS.md); install it on the mini (Homebrew or uv-managed; a
       shared-environment install, so the operator's go first); point the launchd plists,
-      fleetd's `cycle_cmd` and host-run at it; run every gate on it before switching. Not checked: the prod box's host Python (prod's lane; its
+      flotilla's triage cycle command and host-run at it; run every gate on it before switching. Not checked: the prod box's host Python (prod's lane; its
       apps run in 3.12 containers).
 
 ## Deferred (intentional)
@@ -474,6 +517,20 @@ Per ADR-0001 — for context if anyone asks why something isn't here.
 ## Done (paper trail)
 
 Struck items, kept verbatim as they were written.
+
+- [x] ~~**Google sign-ins for n8n expire about 2026-11-30.** The OAuth app is in Testing, where a sign-in lasts
+      7 days (Docs and Tasks signed early 2026-11-23, Drive re-signed later that day). Either publish the app
+      (unverified is fine for the operator's own account; about 5 min in Google's console, then re-sign once),
+      or re-sign all three credentials weekly. Until then case 3 stops when they lapse.~~ — *superseded 2026-12-19:
+      the sign-in died 2026-12-04 (not on 11-30), and the operator declined publishing the app on 2026-12-07
+      (`infra/n8n/README.md`, 7d2fd5f). What is left is the reconnect item in the X3 assistant section.*
+- [x] ~~**X3 maintenance window**: the section below (update, GPU memory, reboot). Planned for this week.~~ — *the
+      planned week (2026-11-23) passed with no window; the GPU failed 2026-12-07 (6de62d4), which drops the
+      GPU-memory step. The update-and-reboot part stays open in "X3 maintenance window", Decisions waiting on the
+      operator (2026-12-19).*
+- [x] ~~**X3 GPU memory to 128 GB** (plan 0.4, a restart): GTT and `ttm.pages_limit`. Still 62 GiB.~~ — *obsolete
+      2026-12-19: the X3's GPU failed 2026-12-07 and it serves no models; the GPU's future is the "X3 GPU decision"
+      item (DGX and hardware section).*
 
 - [x] ~~**Case 3 end-to-end test.** Blocked on the operator: set `plumbing.create_tasks` and
       `plumbing.post_decisions` to `propose` on the mini (flotilla UI, or a go to the flotilla session). The

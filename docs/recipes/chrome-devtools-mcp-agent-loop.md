@@ -173,7 +173,7 @@ Agent runs:
 
 ```
 1. Edit  src/lib/components/Nav.svelte.
-2. ctx_shell: pnpm dev          (or rely on existing dev server)
+2. Bash: pnpm dev             (or rely on existing dev server)
 3. navigate_page("<dev-server-url>")
 4. evaluate_script: window.scrollTo(0, 500)
 5. take_screenshot               → confirm Nav still pinned
@@ -370,8 +370,9 @@ Guidelines:
 - **`list_console_messages` is cheap** — read it often, costs little.
 
 This composes well with [`token-management-lean-ctx-rtk.md`](token-management-lean-ctx-rtk.md)
-— lean-ctx doesn't touch MCP traffic, so Chrome DevTools is the
-domain where the agent's own discipline matters most.
+— in Claude Code, lean-ctx's governor hooks only watch Bash, Read, Grep and Glob
+(since 2026-12-19; no lean-ctx MCP server), so they never see MCP traffic and
+Chrome DevTools is the domain where the agent's own discipline matters most.
 
 ---
 
@@ -396,7 +397,7 @@ domain where the agent's own discipline matters most.
 
 - chrome-devtools-mcp on npm:
   <https://www.npmjs.com/package/chrome-devtools-mcp>
-- Companion recipe (token discipline):
+- Companion recipe (token discipline, lean-ctx governor hooks):
   [`token-management-lean-ctx-rtk.md`](token-management-lean-ctx-rtk.md)
 - AGENTS.md pattern for "definition of done" — see global rules
   ([`AGENTS.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/AGENTS.md)

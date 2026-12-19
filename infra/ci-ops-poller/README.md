@@ -86,14 +86,13 @@ curl -sG "http://homelab:9428/select/logsql/query" \
   --data-urlencode 'query=schema:ops_event/v1 event_type:(ci_run OR drift OR drill) _time:1h | stats by (event_type) count()'
 ```
 
-## Relation to `fleetd`
+## Why a plain launchd loop
 
 Deliberately standalone, matching the mini's other launchd loops
 ([`../mini-metrics/`](../mini-metrics/README.md),
-[`../dgx-scrape/`](../dgx-scrape/README.md)) — it does not touch the `fleetd`
-package. If you later prefer to run it under `fleetd`, it already honors that
-cycle contract: `poll.py --once` is idempotent (the cursor owns dedup) and exits
-0, so it drops in as a `cycle_cmd` with no code change.
+[`../dgx-scrape/`](../dgx-scrape/README.md)). `poll.py --once` is idempotent (the cursor
+owns dedup), so any scheduler can run it. (`fleetd`, once named here as an alternative, was
+retired on 2026-11-16.)
 
 ## Related
 

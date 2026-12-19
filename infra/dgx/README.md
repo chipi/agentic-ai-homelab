@@ -22,8 +22,8 @@ the Mac mini over the LAN (see [dgx-scrape](../dgx-scrape/README.md)).
 
 ## Services on the DGX (as monitored)
 
-The mini's [dgx-scrape](../dgx-scrape/README.md) TCP-health-checks these and
-scrapes the exporters over the LAN:
+The mini's [dgx-scrape](../dgx-scrape/README.md) TCP-health-checks these over the tailnet
+(`dgx_service_up`); the DGX's own Alloy ships their metrics and logs:
 
 | Service | Port | Notes |
 |---|---|---|
@@ -34,19 +34,24 @@ scrapes the exporters over the LAN:
 | MOSS | 8004 | exposes Prometheus `/metrics` (→ `job=moss-app`); saturates under load |
 | cAdvisor | 8080 | container metrics (names absent, GH #1272) |
 | DCGM | 9400 | GPU metrics |
-| vLLM (coder / autoresearch) | 8003 / 9000 | GPU-mode gated — see [vllm](../vllm/README.md) |
+| vLLM :8003 | 8003 | prod-vllm in mode `prod`; autoresearch or a judge in `research-vllm` / `judging` |
+| translate | 8005 | the translation model; up in `prod` and `ollama` modes |
+| vision (llama-vision) | 8006 | the chat route's image reader; `prod` mode only |
+| vLLM coder-next | 9000 | mode `code` — see [vllm](../vllm/README.md) |
 
 ## Usage — GPU mode coordination
 
-One DGX GPU can't host the coder-next vLLM and the autoresearch vLLM at once
-(both want ~90% VRAM → OOM). Coordinate with `gpu-mode-swap.sh` **before** hitting
-any local vLLM endpoint:
+One GPU, one owner: the big models each want most of the unified memory. Coordinate with
+`gpu-mode-swap.sh` **before** hitting any local model endpoint. Modes (the script's header is
+the source): `prod`, `ollama`, `research-vllm`, `research-ollama`, `code`, `judging {a|b|n|x}`,
+`robotics`, `free`, and `status` (read-only, the default).
 
 ```bash
-~/bin/gpu-mode-swap.sh --mode-only     # → code | research | idle | BROKEN-BOTH
-~/bin/gpu-mode-swap.sh code --json     # bring coder-next up
-~/bin/gpu-mode-swap.sh research-vllm --json # bring autoresearch up
-~/bin/gpu-mode-swap.sh idle --json     # both down
+~/bin/gpu-mode-swap.sh --mode-only            # which mode owns the GPU now
+~/bin/gpu-mode-swap.sh code --json            # coder-next vLLM on :9000
+~/bin/gpu-mode-swap.sh research-vllm --json   # autoresearch vLLM on :8003
+~/bin/gpu-mode-swap.sh prod --json            # production serving (prod-vllm, translate, vision)
+~/bin/gpu-mode-swap.sh free --json            # everything down
 ```
 
 Always call by **absolute path** (the `gpu-mode` alias doesn't load in
@@ -69,3 +74,11 @@ sudo, failure modes): [`bin/README.md`](bin/README.md).
 - GPU dashboards: `../observability/backend/grafana/dashboards/Homelab/` (GPU —
   DCGM, DGX — Services)
 - Systems index: [`infra/README.md`](../README.md)
+
+## GPU memory per process
+
+The GB10 is unified memory, so DCGM cannot report framebuffer use and `nvidia-smi` shows N/A
+for device memory. [`bin/gpu-process-metrics.sh`](bin/gpu-process-metrics.sh) (systemd
+`gpu-process-metrics.timer`, every 30 s) reads `nvidia-smi --query-compute-apps`, maps each
+PID to its container, and pushes `dgx_gpu_process_memory_bytes{container,process}` to
+VictoriaMetrics: the only source for "which service is using the GPU" on this box.

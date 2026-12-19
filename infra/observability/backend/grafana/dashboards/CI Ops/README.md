@@ -38,7 +38,7 @@ One JSON object per event, `POST http://homelab:9428/insert/jsonline`
 
 Tier-2 (`ci_run` / `drift` / `drill`, pulled from the GitHub Actions API by the
 homelab DORA poller) feed the same schema and land here too — see
-[`../../../../ci-ops-poller/README.md`](../../../../ci-ops-poller/README.md).
+[`../../../../ci-ops-poller/README.md`](../../../../../ci-ops-poller/README.md).
 
 ## Notes
 

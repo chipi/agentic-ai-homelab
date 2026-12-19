@@ -1,119 +1,423 @@
 {
   "uid": "bugfix-fleet-work",
-  "description": "What the bug-fix fleet (Fleet 1) delivered: chains shipped, stuck or waiting on the operator, fix episodes, spend and tokens, reporter questions answered, and over time the chains' end states, spend, scope hits and tickets in flight.",
-  "title": "Fleet Workforce — Bug-fix (Fleet 1)",
-  "tags": ["bugfix-fleet", "fleet", "operations", "workforce"],
+  "description": "What the bug-fix routines in flotilla did (stopped since 2026-11-16): runs by routine and status, run duration, spend per day. The old bugfix_fleet_* series came from the retired fleetd.",
+  "title": "Fleet Workforce \u2014 Bug-fix (Fleet 1)",
+  "tags": [
+    "bugfix-fleet",
+    "fleet",
+    "operations",
+    "workforce",
+    "flotilla"
+  ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
-  "time": { "from": "now-7d", "to": "now" },
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
   "refresh": "5m",
-  "templating": { "list": [] },
-  "annotations": { "list": [] },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
   "panels": [
     {
-      "id": 1, "title": "Chains shipped", "description": "Shows the total number of chains shipped by the fleet over the selected time range. A higher value indicates more chains have been successfully shipped.", "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 0 },
-      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" } }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["sum"] }, "colorMode": "value", "graphMode": "area" },
-      "targets": [{ "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-        "expr": "sum(count_over_time(bugfix_fleet_flow{state=\"shipped\"}[$__range])) or vector(0)", "instant": true }]
+      "id": 1,
+      "type": "text",
+      "title": "Where the bug-fix fleet runs now",
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "The bug-fix routines run in [flotilla](https://github.com/chipi/flotilla): `bugfix/intake`, `bugfix/intake-podcast`, `bugfix/fix`, `bugfix/fix-podcast`, `bugfix/open-pr`, `bugfix/pr-check`. They have been **stopped since 2026-11-16** (last ok runs that day), so the panels below show history and then go flat. The old `bugfix_fleet_*` series came from the retired fleetd and the bugfix-metrics job (both retired 2026-11-16); they no longer exist. Widen the time range to see the last runs."
+      }
     },
     {
-      "id": 2, "title": "Chains stuck / needs-info (operator)", "description": "Shows the total number of chains currently in 'stuck' or 'needs-info' state. A higher number indicates more chains requiring operator attention.", "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 4, "x": 4, "y": 0 },
-      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 1 } ] } }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["sum"] }, "colorMode": "background", "graphMode": "none" },
-      "targets": [{ "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-        "expr": "sum(count_over_time(bugfix_fleet_flow{state=~\"stuck|needs-info\"}[$__range])) or vector(0)", "instant": true }]
-    },
-    {
-      "id": 3, "title": "Fix episodes (production; bake-off pass/fail)", "description": "Shows the total number of bug-fix episodes in production during the selected time range, broken down into passed and failed episodes. A higher number of failed episodes indicates more issues resolved unsuccessfully, while a rising trend in failures may suggest declining reliability.", "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 4, "x": 8, "y": 0 },
-      "fieldConfig": { "defaults": {}, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["sum"] }, "colorMode": "value", "graphMode": "none", "textMode": "value_and_name" },
+      "id": 2,
+      "type": "stat",
+      "title": "Runs ok",
+      "description": "Bug-fix routine runs with status ok in the time range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 4
+      },
       "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "expr": "sum(count_over_time(bugfix_fleet_cost_usd[$__range])) or vector(0)", "legendFormat": "production", "instant": true },
-        { "refId": "C", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "expr": "sum(count_over_time(bugfix_fleet_episode{verdict=\"pass\"}[$__range])) or vector(0)", "legendFormat": "bake-off pass", "instant": true },
-        { "refId": "B", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "expr": "sum(count_over_time(bugfix_fleet_episode{verdict=\"fail\"}[$__range])) or vector(0)", "legendFormat": "bake-off fail", "instant": true }
-      ]
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum(count_over_time(flotilla_run{routine=~\"bugfix/.*\",status=\"ok\"}[$__range])) or vector(0)",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      }
     },
     {
-      "id": 4, "title": "Spend ($; bake-off est upper bound)", "description": "Shows the total cost in US dollars for the bug-fix fleet, including both actual and estimated upper-bound costs. A higher value indicates greater spending, while a decreasing value suggests cost efficiency or reduced usage.", "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 4, "x": 12, "y": 0 },
-      "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 2 }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["sum"] }, "colorMode": "value", "graphMode": "area", "textMode": "value_and_name" },
+      "id": 3,
+      "type": "stat",
+      "title": "Runs not ok (operator)",
+      "description": "Runs with a status other than ok or skipped (error, timeout, interrupted).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 4
+      },
       "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "expr": "sum(sum_over_time(bugfix_fleet_cost_usd[$__range])) or vector(0)", "legendFormat": "production", "instant": true },
-        { "refId": "B", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "expr": "sum(sum_over_time(bugfix_fleet_cost_est_usd[$__range])) or vector(0)", "legendFormat": "bake-off est", "instant": true }
-      ]
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum(count_over_time(flotilla_run{routine=~\"bugfix/.*\",status!~\"ok|skipped\"}[$__range])) or vector(0)",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "red"
+          }
+        },
+        "overrides": []
+      }
     },
     {
-      "id": 5, "title": "Tokens", "description": "Shows the total number of tokens used by the bug-fix fleet over the selected time range. A higher value indicates increased token usage, while a decreasing value suggests reduced activity.", "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 4, "x": 16, "y": 0 },
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["sum"] }, "colorMode": "value", "graphMode": "area" },
-      "targets": [{ "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-        "expr": "sum(sum_over_time(bugfix_fleet_tokens[$__range])) or vector(0)", "instant": true }]
-    },
-    {
-      "id": 6, "title": "Reporter asks answered", "description": "Shows the total number of times a reporter was asked during the selected time range. A higher number indicates more requests to reporters, suggesting increased activity or potential delays in responses.", "type": "stat",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 5, "w": 4, "x": 20, "y": 0 },
-      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
-      "options": { "reduceOptions": { "calcs": ["sum"] }, "colorMode": "value", "graphMode": "none" },
-      "targets": [{ "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-        "expr": "sum(count_over_time(bugfix_fleet_flow{state=\"asking-reporter\"}[$__range])) or vector(0)", "instant": true }]
-    },
-    {
-      "id": 7, "title": "Chain terminal states over time", "description": "The panel shows the number of chain terminals in each state—shipped, stuck, needs-info, or rejected—over time. A rising count in stuck, needs-info, or rejected states indicates growing bottlenecks or delays in the workflow.", "type": "timeseries",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 16, "x": 0, "y": 5 },
-      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" } } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
-      "targets": [{ "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-        "expr": "sum by (state) (count_over_time(bugfix_fleet_flow{state=~\"shipped|stuck|needs-info|rejected\"}[$__interval]))", "legendFormat": "{{state}}" }]
-    },
-    {
-      "id": 8, "title": "Spend over time ($)", "description": "This panel shows the total cost of bug-fix operations in USD over time, including both actual and estimated costs. A rising trend indicates increasing spending, while a stable or declining trend suggests costs are holding steady or decreasing.", "type": "timeseries",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 5 },
-      "fieldConfig": { "defaults": { "unit": "currencyUSD", "custom": { "drawStyle": "bars" } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "id": 4,
+      "type": "stat",
+      "title": "Peak day spend ($, sum of per-routine peaks)",
+      "description": "Per routine the highest flotilla_spend_day_usd in the range, summed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 4
+      },
       "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "expr": "sum(sum_over_time(bugfix_fleet_cost_usd[$__interval]))", "legendFormat": "production" },
-        { "refId": "B", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-          "expr": "sum(sum_over_time(bugfix_fleet_cost_est_usd[$__interval]))", "legendFormat": "bake-off est" }
-      ]
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum(max by (routine) (max_over_time(flotilla_spend_day_usd{routine=~\"bugfix/.*\"}[$__range]))) or vector(0)",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      }
     },
     {
-      "id": 9, "title": "Episodes: scope-hit vs miss (localization health)", "description": "This panel shows the number of bug-fix episodes categorized by whether they were within scope or missed scope, based on localization efforts. A higher proportion of \"scope-hit\" episodes indicates better alignment with localization goals, while a rising \"miss\" count suggests increasing misalignment.", "type": "piechart",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 13 },
-      "fieldConfig": { "defaults": {}, "overrides": [] },
-      "options": { "legend": { "displayMode": "list", "placement": "right" }, "reduceOptions": { "calcs": ["sum"] } },
-      "targets": [{ "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-        "expr": "sum by (scope) (count_over_time(bugfix_fleet_episode[$__range]))", "legendFormat": "scope={{scope}}", "instant": true }]
+      "id": 5,
+      "type": "stat",
+      "title": "Slowest run (s)",
+      "description": "Longest flotilla_run_seconds in the range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "max(max_over_time(flotilla_run_seconds{routine=~\"bugfix/.*\"}[$__range])) or vector(0)",
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      }
     },
     {
-      "id": 10, "title": "Tickets worked (flow activity)", "description": "Shows the number of tickets currently being worked on in the fixing state, updated over time. A rising number indicates more tickets are being actively worked on, while a steady or falling number suggests fewer tickets are in progress.", "type": "timeseries",
-      "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-      "gridPos": { "h": 8, "w": 16, "x": 8, "y": 13 },
-      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" } } }, "overrides": [] },
-      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
-      "targets": [{ "refId": "A", "datasource": { "type": "prometheus", "uid": "victoriametrics" },
-        "expr": "sum by (ticket) (count_over_time(bugfix_fleet_flow{state=\"fixing\"}[$__interval]))", "legendFormat": "{{ticket}}" }]
+      "id": 6,
+      "type": "timeseries",
+      "title": "Runs by routine and status",
+      "description": "One sample per run, bucketed by the dashboard interval.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 0,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum by (routine, status) (count_over_time(flotilla_run{routine=~\"bugfix/.*\"}[$__interval]))",
+          "legendFormat": "{{routine}} {{status}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Spend per day, by routine ($)",
+      "description": "flotilla_spend_day_usd: the routine's spend for the current day.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "max by (routine) (flotilla_spend_day_usd{routine=~\"bugfix/.*\"})",
+          "legendFormat": "{{routine}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Run duration, by routine (s)",
+      "description": "flotilla_run_seconds: the duration of each run.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 17
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "max by (routine) (flotilla_run_seconds{routine=~\"bugfix/.*\"})",
+          "legendFormat": "{{routine}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "Time since last ok run, per bug-fix routine",
+      "description": "time() minus flotilla_routine_last_success_timestamp_seconds per routine. The routines are stopped, so these grow every day since 2026-11-16.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 17
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "time() - max by (routine) (last_over_time(flotilla_routine_last_success_timestamp_seconds{routine=~\"bugfix/.*\"}[90d]))",
+          "legendFormat": "{{routine}}",
+          "instant": true
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 86400
+              },
+              {
+                "color": "red",
+                "value": 604800
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }

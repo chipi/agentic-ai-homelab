@@ -158,7 +158,6 @@ nav:
     - Overview: wip/README.md
     - Next steps: wip/NEXT_STEPS.md
     - OptiPlex rollout: wip/optiplex-rollout.md
-    - Homelab handover 2026-12-12: wip/homelab-handover-2026-12-12.md
     - "lean-ctx: still useful? (2026-12-19)": wip/lean-ctx-usefulness-2026-12-19.md
   - History:
     - Overview: history/README.md
@@ -171,6 +170,7 @@ nav:
     - "0008 — App move closed, research bench": history/0008-app-move-and-research-bench.md
     - "0011 — Ten wip notes folded into docs": history/0011-wip-notes-folded.md
     - "0012 — The last fleet docs moved out": history/0012-fleet-docs-to-flotilla.md
+    - "0013 — The 2026-12-12 handover closed": history/0013-homelab-handover-closed.md
 
 extra:
   social:

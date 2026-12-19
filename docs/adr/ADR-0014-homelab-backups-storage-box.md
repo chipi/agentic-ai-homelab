@@ -1,6 +1,6 @@
 # ADR-0014 — Homelab backups go to the Hetzner Storage Box, with restic, one sub-account per host
 
-**Status:** Accepted (2026-11-24, operator); not built yet. The plan and its order are below.
+**Status:** Accepted (2026-11-24, operator); **in progress**. *Status note, 2026-12-19: the mini's backups to the Storage Box are built (2026-11-29: `infra/backup/restic-backup.sh`, `offsite.sh`); the X3 and DGX steps are open. The plan and its order are below.*
 **Date:** 2026-11-24
 
 ## Context

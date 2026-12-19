@@ -1,7 +1,7 @@
 # ADR-0007 — Consolidate analytics on self-hosted Umami (over PostHog)
 
 **Status:** Accepted. Umami stack **stood up** on the mini 2026-07-22; public
-ingress + orrery cutover pending (issue #8).
+ingress + orrery cutover were pending issue #8. *Status note, 2026-12-19: issue #8 is closed (2026-10-01).*
 **Date:** 2026-07-22
 **ctx src:** this session. Operator drivers: one tool not two, own-the-stack,
 low maintenance, fits the mini. Relates to [ADR-0005](ADR-0005-langfuse-glitchtip-self-host.md)

@@ -8,7 +8,8 @@ config is layered on top via env vars.
 
 | Script | What it does | Recipe |
 |---|---|---|
-| `gpu-mode-swap.sh` | Toggle which vLLM owns the single GPU (`code` / `research` / `prod` / `ollama` / `free`) | [`docs/recipes/gpu-mode-swap.md`](../../../docs/recipes/gpu-mode-swap.md) |
+| `gpu-mode-swap.sh` | Toggle which model stack owns the single GPU (`prod`, `ollama`, `research-vllm`, `research-ollama`, `code`, `judging`, `robotics`, `free`, `status`) | [`docs/recipes/gpu-mode-swap.md`](../../../docs/recipes/gpu-mode-swap.md) |
+| `gpu-process-metrics.sh` (+ `.service`, `.timer`) | Every 30 s: per-process GPU memory with container names → `dgx_gpu_process_memory_bytes` (unified memory hides it from DCGM) | [`../README.md`](../README.md#gpu-memory-per-process) |
 
 ---
 

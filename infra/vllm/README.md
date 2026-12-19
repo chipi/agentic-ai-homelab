@@ -13,9 +13,15 @@ infra/vllm/
 │                image-bump sibling per the documented dance.
 ├── openwebui/   alt path: Qwen 2.5-7B served via vLLM behind Open WebUI
 │                on port 3000. Mutex with coder-next at runtime (same GPU).
-└── vision/      the chat route's image reader (2026-12-07): gemma4:12b on
-                 llama.cpp's llama-server (NOT vLLM) on port 8006, ~10 GiB.
-                 Runs beside prod-vllm in GPU mode `prod` only.
+├── vision/      the chat route's image reader (2026-12-07): gemma4:12b on
+│                llama.cpp's llama-server (NOT vLLM) on port 8006, ~10 GiB.
+│                Runs beside prod-vllm in GPU mode `prod` only.
+├── judge-a/         autoresearch multi-judge sweep, judge A (Qwen3-30B-A3B), :8003
+├── judge-b/         judge B (Llama-3.3-70B-Instruct, NVFP4), :8003
+├── judge-nemotron/  round 2 cross-vendor judge (Nemotron-3-Super-120B-A12B, NVFP4), :8003
+└── judge-qwen-next/ round 3 successor to judge A (Qwen3-Next-80B-A3B, NVFP4), :8003
+                     The judges share :8003 and run one at a time
+                     (GPU mode `judging {a|b|n|x}`).
 ```
 
 `vision/` is a deliberate exception to "vLLM only": llama.cpp has the smaller

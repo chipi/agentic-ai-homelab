@@ -142,7 +142,7 @@ actually does on each".
 ```bash
 cd provider-bakeoff
 cp .env.example .env       # fill in whichever keys you have
-make bakeoff               # ~$0.50-$2 for a full sweep
+make bakeoff               # ~$2-5 for a full sweep
 ```
 
 Designed to lift into its own GitHub project later — see

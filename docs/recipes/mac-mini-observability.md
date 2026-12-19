@@ -1,15 +1,14 @@
 # Runbook — empty Mac mini → running observability platform
 
 Provision a fresh Mac mini as the permanent observability host (VictoriaMetrics/
-Logs/Traces + Grafana + GlitchTip + Langfuse), replacing the DGX stopgap.
+Logs/Traces + Grafana + GlitchTip + Langfuse), replacing the DGX stopgap (done: the mini has been the observability host since the cutover; the sections below are kept as the rebuild runbook). For what every system emits and where it lands, see the [observability guide](../observability-guide.md).
 Decision + rationale: [ADR-0006](../adr/ADR-0006-mac-mini-observability-provisioning.md).
 
 **What runs here:** the backend + GlitchTip + Langfuse.
-**What does NOT:** the Alloy collector (Linux/GPU-specific — stays on the DGX).
+**What does NOT:** the DGX's Alloy collector (Linux/GPU-specific — stays on the DGX). The mini runs its own Alloy for its host and containers (`infra/observability/hosts/homelab/`).
 **Data:** fresh start (no migration).
 
-> ⚠️ **Mac-specific bits to validate on first boot** (untested until the mini
-> exists): publishing container ports to the `utun` tailnet IP — if a port is
+> **Mac-specific bits, from the first boot** (the mini exists and runs the stack): publishing container ports to the `utun` tailnet IP — if a port is
 > healthy locally but tailnet peers time out, re-run bootstrap with
 > **`BIND=0.0.0.0 ./infra/observability/bootstrap.sh`** (binds all interfaces —
 > also LAN-exposed; rely on macOS firewall + the tailnet ACL). Also confirm
@@ -79,6 +78,8 @@ In the Tailscale admin console, grant to this host's tag:
 
 ## 5. Cutover senders DGX → mini
 
+*Done (historical): the DGX → mini cutover is complete.*
+
 Repoint everything that sends at the mini's IP (or flip the MagicDNS `homelab` name):
 
 | Sender | Change |
@@ -92,6 +93,8 @@ Adopting a stable MagicDNS `homelab` name up front collapses this to "give the m
 the `homelab` name" — senders that target `homelab.<tailnet>.ts.net` don't change.
 
 ## 6. Decommission the DGX backend (once the mini is verified)
+
+*Done (historical): the DGX backend was decommissioned after the cutover.*
 
 On the DGX: `docker compose -f infra/observability/backend/... down`, same for
 glitchtip + langfuse. Keep the DGX **collector** running. The DGX is then

@@ -7,7 +7,7 @@ same rules and conventions as this repo.
 
 - `AGENTS.md` — the 34-rule global agent rules. Same file as the repo
   root `AGENTS.md`. Loaded by opencode on every session, every directory.
-- `rules/lean-ctx.md` — lean-ctx MCP usage rules. Loaded the same way.
+- `rules/lean-ctx.md` — lean-ctx MCP usage rules for opencode (Claude Code does not use them). Loaded the same way.
 - `opencode.json.example` — provider + MCP config template.
 
 ## Quick start
@@ -39,6 +39,11 @@ globals. Project rules take precedence when they contradict the globals
 overrides this file").
 
 ## Lean-ctx MCP setup
+
+This applies to opencode only. Claude Code runs lean-ctx as hooks, with no MCP server and
+native tools, since 2026-12-19 (the governor setup,
+[`workstation/config/lean-ctx/README.md`](../../workstation/config/lean-ctx/README.md));
+opencode kept the MCP server, where the `ctx_*` tools are optional.
 
 `rules/lean-ctx.md` assumes the lean-ctx MCP server is installed at
 `/opt/homebrew/bin/lean-ctx`. The `mcp` block in `opencode.json.example`

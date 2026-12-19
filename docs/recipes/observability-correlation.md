@@ -129,12 +129,14 @@ Check against live data, not the config.
 | VictoriaTraces crash-loops after a flag change | a duration written `3d` (not a Go duration) crash-looped v0.12.0 for about 2 minutes | write `72h` (`--search.fieldsLookbehind`; fixed in bd4dc79) |
 | Spans dropped from a remote sender | the mini's raw published ports are lima's ssh forwarder: 7 of 300 probes from prod hung 12 s | use the TLS node `vtraces.` (0 of 180 lost) |
 
-## Open gaps (as of 2026-10-14)
+## Open gaps (as of 2026-10-14, not re-checked since)
+
+None of the items below was re-verified when this page was last edited (2026-12-19); check each against the repo and `NEXT_STEPS.md` before relying on it.
 
 Tracking: `docs/wip/NEXT_STEPS.md`, "Telemetry pipeline, remaining steps".
 
 - **ADR-0010 phases B and C:** identity from compose labels and one Alloy rule per box; consumers
-  switch to the new keys (13 dashboard and alert files, signal-fleet `correlate.py`, the podcast_obs
+  switch to the new keys (13 dashboard and alert files, `signal-fleet/mvp/correlate.py` (in [chipi/flotilla](https://github.com/chipi/flotilla) since 2026-11-16), the podcast_obs
   MCP, the o11y-prod skill, smoke workflows); the old `app`/`surface`/`env` labels drop 30 days after.
 - **Prod deploy pending:** the new trace regex on prod's four Alloy files (0 matches on the box),
   the `service` and `environment` labels, `deployment.environment` on player and operator, trace

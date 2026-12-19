@@ -60,7 +60,7 @@ even while perfectly healthy. `NO RESOLVE` on the mini is not evidence.
 ls docs/recipes/
 ```
 
-Ten recipes exist. The 2026-09-03 failure was fully documented — mechanism,
+The recipes in `docs/recipes/` are written the same way. The 2026-09-03 failure was fully documented — mechanism,
 symptom table, recovery, and prior incident — and was still rediscovered from
 scratch.
 

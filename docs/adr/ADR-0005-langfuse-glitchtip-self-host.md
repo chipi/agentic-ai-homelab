@@ -1,7 +1,9 @@
 # ADR-0005 — Self-hosted observability platform: metrics/logs, LLM tracing, error tracking
 
-**Status:** Accepted. Metrics + logs **implemented** 2026-07-19; Langfuse +
-GlitchTip **build pending** per-stack bring-up approval.
+**Status:** Accepted, **implemented**. Metrics + logs 2026-07-19; Langfuse +
+GlitchTip built since (`infra/langfuse`, `infra/glitchtip`) and running on the
+mini. *Status note, 2026-12-19: the "pending" rows in the stacks table below
+were true when written.*
 **Date:** 2026-07-20 (metrics/logs recorded retrospectively)
 **ctx src:** this session + the 2026-07-19 observability build
 (`infra/observability/`). Operator drivers: cost/limits, data-local,
@@ -68,8 +70,8 @@ harness traffic through a new proxy is its **own** change + approval.
 |---|---|---|---|
 | **Metrics/logs/traces backend** | 4 | VictoriaMetrics, VictoriaLogs, VictoriaTraces, Grafana | **live** |
 | **Collector** (per host) | 4 | Alloy, dcgm-exporter, cAdvisor, ollama-metrics | **live** |
-| **Langfuse v3** | ~6 | postgres, clickhouse, redis, minio (S3), web, worker | pending |
-| **GlitchTip** | ~4 | web, worker (celery), postgres, redis | pending |
+| **Langfuse v3** | ~6 | postgres, clickhouse, redis, minio (S3), web, worker | pending (built since) |
+| **GlitchTip** | ~4 | web, worker (celery), postgres, redis | pending (built since) |
 | ~~Full Sentry~~ | ~40 | Kafka, Snuba, Relay, ClickHouse, symbolicator, workers | **rejected** |
 
 Only web UIs / ingest publish host ports; datastores stay on the internal

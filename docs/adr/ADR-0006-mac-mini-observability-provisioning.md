@@ -1,6 +1,6 @@
 # ADR-0006 — Mac mini as the observability host: fresh-start migration + bootstrap/sops provisioning
 
-**Status:** Accepted (pending the physical Mac mini to execute + validate)
+**Status:** Accepted, **implemented**: the observability backend runs on the mini (2026-10). *Status note, 2026-12-19: "pending the physical Mac mini" was true on 2026-07-20.*
 **Date:** 2026-07-20
 **Relates to:** ADR-0005 (the platform). The DGX has been the *stopgap*
 observability host; the Mac mini is the intended permanent home.

@@ -18,7 +18,7 @@ rot:
 1. **Rules duplicate.** The same "never push without approval" rule
    ends up restated four times in four config files, slightly
    differently. Drift kills the value.
-2. **MCP servers fragment.** lean-ctx in one harness, chrome-devtools
+2. **MCP servers fragment.** lean-ctx MCP in one harness, chrome-devtools
    in another, no registry of what's installed where. Adding a new
    server becomes a quarter-hour of "where do I put this again?"
 3. **Provider keys leak.** Every harness wants `apiKey`. Without a
@@ -45,19 +45,19 @@ for the install walkthrough.
 | File | Purpose |
 |---|---|
 | `AGENTS.md` | 34-rule operator-global agent rules. **This is the canonical copy** — drops into `~/.config/opencode/`. The repo root `AGENTS.md` is now a separate repo-scoped layer that builds on top. |
-| `rules/lean-ctx.md` | lean-ctx MCP usage rules (tool preference, read modes). |
+| `rules/lean-ctx.md` | lean-ctx MCP usage rules (tool preference, read modes). Applies to opencode only: Claude Code has run lean-ctx as hooks, with no MCP tools, since 2026-12-19. |
 | `opencode.json.example` | Provider + MCP config — local vLLM live, Anthropic/OpenAI/Google add-on snippets in README. |
 
 ### `templates/claude-code/` *(deferred)*
 
-The operator's Claude Code config (`~/.claude/`) carries the lean-ctx MCP wiring, a per-project permission allowlist, and an
+The operator's Claude Code config (`~/.claude/`) carries the lean-ctx hooks (governor mode since 2026-12-19: no MCP entry in `~/.claude.json`), a per-project permission allowlist, and an
 extensively-tuned hooks block. Templating the *shape* is doable; the
 sanitization cost is high (127K of `~/.claude/settings.json` with
 project-specific permissions). Deferred until a clean minimum-viable
 extraction can be authored — until then, the operative pieces live in:
 
 - [`recipes/token-management-lean-ctx-rtk.md`](recipes/token-management-lean-ctx-rtk.md)
-  — lean-ctx MCP setup (RTK hook retired, D-0010)
+  — lean-ctx setup (RTK hook retired, D-0010; the recipe's Claude Code part is the hooks-only governor since 2026-12-19, MCP for opencode and Codex)
 - [`recipes/chrome-devtools-mcp-agent-loop.md`](recipes/chrome-devtools-mcp-agent-loop.md)
   — chrome-devtools MCP per-project install
 
@@ -93,7 +93,7 @@ The pattern for keeping MCP servers organized as they accumulate.
 
 | Scope | Where it lives | When to use |
 |---|---|---|
-| **Global** (every session, every project) | Top-level `mcpServers` in `~/.claude.json` (Claude Code) or `mcp` block in `~/.config/opencode/opencode.json` (opencode) | Tools that are useful in any project: lean-ctx, generic search MCPs, GitHub MCP |
+| **Global** (every session, every project) | Top-level `mcpServers` in `~/.claude.json` (Claude Code) or `mcp` block in `~/.config/opencode/opencode.json` (opencode) | Tools that are useful in any project: lean-ctx (opencode), generic search MCPs, GitHub MCP |
 | **Per-project** | `.mcp.json` at project root, or `projects.<path>.mcpServers` block in `~/.claude.json` | Tools tied to one project's surface: chrome-devtools for a web app, a project-specific FastMCP, etc. |
 
 Rule of thumb: **start per-project, promote to global only when you've
@@ -102,14 +102,15 @@ time even when unused, so don't pollute the global namespace casually.
 
 ### What's globally registered today
 
-In `~/.claude.json` top-level `mcpServers`:
+In `~/.claude.json` top-level `mcpServers`: nothing for lean-ctx. Since 2026-12-19 Claude Code runs lean-ctx
+(3.12.24) as hooks only (rewrite-enforce allowlist, write-guard, govern, observe), with the native
+Read, Bash, Grep and Glob. See
+[`recipes/token-management-lean-ctx-rtk.md`](recipes/token-management-lean-ctx-rtk.md).
 
-- **lean-ctx** — context compression for every read/shell/grep. See
-  [`recipes/token-management-lean-ctx-rtk.md`](recipes/token-management-lean-ctx-rtk.md).
+In `~/.config/opencode/opencode.json` `mcp` block (and Codex):
 
-In `~/.config/opencode/opencode.json` `mcp` block:
-
-- **lean-ctx** — same binary, same purpose, opencode-side.
+- **lean-ctx** — context compression for every read/shell/grep, as an MCP server, with `rules/lean-ctx.md`
+  for opencode.
 
 That's it globally. Everything else is per-project.
 

@@ -1,10 +1,8 @@
 # Observability dependency & blast-radius map
 
-> **2026-12-19:** the system-by-system view (what each system emits, where it lands, how to look, what alerts, what
-> breaks) is now the [observability guide](observability-guide.md); this page stays the credential and blast-radius
-> map. The fleet paths below (`signal-fleet/…`, `fleetd`) are in the [flotilla](https://github.com/chipi/flotilla)
-> repo since 2026-11-16, where the triage fleet runs as `triage/cycle`; its env files are still `~/signal-fleet/*.env`
-> on the mini.
+> **2026-12-19:** the system-by-system view is the [observability guide](observability-guide.md); this page stays the
+> credential and blast-radius map. The triage fleet's code is in [flotilla](https://github.com/chipi/flotilla) (since
+> 2026-11-16; it runs as `triage/cycle`); its env files are still `~/signal-fleet/*.env` on the mini.
 
 **Why this exists:** on 2026-08-16/17 a chain of "obvious" changes cascaded into
 hidden breakage we only found by practice — and failed a few times first:
@@ -28,15 +26,15 @@ the table below to size the blast radius. Keep this doc current when couplings c
 
 | If you change… | Also breaks / must re-check | Where |
 |---|---|---|
-| **Reprovision Grafana** (fresh volume) | fleet's `GRAFANA_TOKEN` (SA token wiped → 401) · hub alert banner (`GTOK`) · any provisioned SA tokens | `signal-fleet/fleet-gateway.env`, `homelab-home/gen.sh:15` |
-| **Reprovision GlitchTip** | ALL projects + DSN keys + API tokens gone → prod player/viewer/orrery DSNs, moss/pyannote/delivery DSNs, fleet `GLITCHTIP_TOKEN` read, fleet project 10 | apps' DSNs, `signal-fleet`, `dgx ~/.env` |
+| **Reprovision Grafana** (fresh volume) | fleet's `GRAFANA_TOKEN` (SA token wiped → 401) · hub alert banner (`GTOK`) · any provisioned SA tokens | `~/signal-fleet/fleet-gateway.env` (mini), `homelab-home/gen.sh:15` |
+| **Reprovision GlitchTip** | ALL projects + DSN keys + API tokens gone → prod player/viewer/orrery DSNs, moss/pyannote/delivery DSNs, fleet `GLITCHTIP_TOKEN` read, fleet project 10 | apps' DSNs, `~/signal-fleet/fleet-read.env` (mini; flotilla `triage/cycle` reads it), `dgx ~/.env` |
 | **Reprovision Umami** | ALL websites + tracking UUIDs gone → deployed site scripts post to nothing · **the `.env` (DB pw + APP_SECRET) if it wasn't restored** → crash-loop on recreate | deployed HTML, `infra/umami/.env` |
 | **Reprovision Langfuse** | projects reseed to `agents` only via INIT env → LiteLLM keys drift → **silent 401 trace loss** | `infra/litellm/.env` ↔ `infra/langfuse/.env` |
 | **Close a raw port** (`*_LISTEN=127.0.0.1`) | any consumer using `homelab:<port>` / the tailnet IP (colima: `host.docker.internal`=bridge-gw, NOT loopback) → local pushers via that path break | fleet `SF_HOST`, litellm→langfuse `host.docker.internal:4000`, gha-deployer→`:9428` |
-| **Rotate/revoke a Grafana token** | fleet triage source · hub alert banner (both read the SAME token from `fleet-gateway.env`) | `signal-fleet/fleet-gateway.env` → both consumers |
-| **Rotate the GlitchTip API token** | fleet's issue-read correlation (`GLITCHTIP_TOKEN`) | `signal-fleet/mvp/correlate.py` |
+| **Rotate/revoke a Grafana token** | fleet triage source · hub alert banner (both read the SAME token from `fleet-gateway.env`) | `~/signal-fleet/fleet-gateway.env` (mini) → both consumers |
+| **Rotate the GlitchTip API token** | fleet's issue-read correlation (`GLITCHTIP_TOKEN`) | `~/signal-fleet/fleet-read.env` (mini); the reader is flotilla `triage/cycle` (code in flotilla) |
 | **Change LiteLLM or Langfuse project keys** | they MUST stay equal or LiteLLM 401s on export with **zero logs** (dead-man alert `langfuse-export-down` is the only signal) | `litellm/.env` `LANGFUSE_*` == `langfuse/.env` `LANGFUSE_INIT_PROJECT_*` |
-| **Move a service to a new node / retire a serve port** | hub page links (`gen.sh` MINILINK + rows), the service READMEs, `docs/recipes/observability-endpoints.md`, `infra/README.md` all hardcode URLs | see "Known stale docs" below |
+| **Move a service to a new node / retire a serve port** | hub page links (`gen.sh` MINILINK + rows), the service READMEs, `docs/recipes/observability-endpoints.md`, `infra/README.md` all hardcode URLs | the files named in the first column |
 | **Restart/reprovision the mini `alloy`** | metrics + logs stop for the mini (and DGX is pulled by `dgx-scrape`, separate) | `infra/observability/hosts/homelab/` |
 | **Revoke the caddy-tailscale `TS_AUTHKEY`** | nothing immediately (nodes keep enrolled state) — but no NEW node can be added | `infra/reverse-proxy/.env` |
 | **Regenerate a converge-managed DGX compose** | hand-edits to `/opt/<svc>/docker-compose.yml` are overwritten — durable change is in `podcast_scraper` `infra/dgx/converge/deploy.py` | cross-repo |
@@ -49,29 +47,29 @@ Legend — **P**roducers (write to it) · **C**onsumers (read it) · **I**ntegra
 
 ### Grafana  (`grafana.tail6d0ed4.ts.net`, internal `:3000`)
 - **P:** provisioning YAML (datasources/alerts/dashboards); operators.
-- **C:** hub page alert banner (`gen.sh` → `/grafana/api/alertmanager/…`, bearer `GTOK`); **signal-fleet triage** (`config.py` `GRAFANA_URL/TOKEN`, `sources.py`); reverse-proxy node.
+- **C:** hub page alert banner (`gen.sh` → `/grafana/api/alertmanager/…`, bearer `GTOK`); **flotilla `triage/cycle`** (code in flotilla; `GRAFANA_URL/TOKEN` from `~/signal-fleet/fleet-gateway.env`); reverse-proxy node.
 - **I:** admin pw (`observability/backend/.env`); **the viewer SA token is shared** — `fleet-gateway.env:GRAFANA_TOKEN` powers BOTH the fleet and the hub banner (`gen.sh:15`). Alert→GlitchTip webhook (`ALERT_GLITCHTIP_WEBHOOK_URL`).
 
 ### VictoriaMetrics  (`vm.tail6d0ed4.ts.net`, internal `:8428`)
-- **P:** mini `alloy` remote_write; DGX `alloy` (→ vm node); `mini-metrics/push.sh` + `dgx-scrape/push.sh` (service_up, container_uptime_seconds); **fleetd/signal-fleet** (`fleetd_cycle`, `signal_fleet_*`); openrouter-spend collector.
-- **C:** Grafana dashboards + alert rules; **hub page** (`/vm/api/v1/query`, same-origin via nginx); **signal-fleet** correlation (`VM_URL`); reverse-proxy node.
+- **P:** mini `alloy` remote_write; DGX `alloy` (→ vm node); `mini-metrics/push.sh` + `dgx-scrape/push.sh` (service_up, container_uptime_seconds); **flotilla** (`flotilla_run`, `flotilla_run_seconds`, `flotilla_spend_day_usd`, `flotilla_routine_last_success_timestamp_seconds`, `signal_fleet_*`); openrouter-spend collector.
+- **C:** Grafana dashboards + alert rules; **hub page** (`/vm/api/v1/query`, same-origin via nginx); **flotilla `triage/cycle`** correlation (`VM_URL`); reverse-proxy node.
 - **I:** push `…:8428/api/v1/import/prometheus` (no auth, tailnet); `SF_VM_URL`; `REMOTE_WRITE_URL` in `config.alloy`.
 
 ### VictoriaLogs  (`vlogs.tail6d0ed4.ts.net`, internal `:9428`)
 - **P:** mini + DGX `alloy` (`loki.source.docker`); **gha-deployer CI ops events** (raw `:9428`, ADR-119 — still needs the raw grant).
-- **C:** Grafana alert rules (SSH-fail, fail2ban, orrery-refresh LogsQL); **signal-fleet** (`VL_URL`, correlate.py); reverse-proxy node.
+- **C:** Grafana alert rules (SSH-fail, fail2ban, orrery-refresh LogsQL); **flotilla `triage/cycle`** (`VL_URL`); reverse-proxy node.
 - **I:** `LOGS_WRITE_URL`; `SF_VL_URL`.
 
 ### VictoriaTraces  (`vtraces.tail6d0ed4.ts.net`, internal `:10428`)
-- **P:** OTEL exporters (stub, not widely wired). **C:** VLogs→traces click-through; **signal-fleet** `vt_trace()`; Grafana. **I:** `SF_VT_URL`.
+- **P:** OTEL exporters (stub, not widely wired). **C:** VLogs→traces click-through; **flotilla `triage/cycle`** trace lookups; Grafana. **I:** `SF_VT_URL`.
 
 ### GlitchTip  (`glitchtip.tail6d0ed4.ts.net`, internal loopback `:8090`)
 - **P:** prod player/viewer/orrery apps (DSNs via prod Caddy); **moss (proj 14) + pyannote(→sentry.io removed)**; delivery (proj 13); Grafana critical-alert webhook; LiteLLM SENTRY_DSN.
-- **C:** **signal-fleet triage** reads issues (`GLITCHTIP_URL/TOKEN`, correlate.py); hub page link.
+- **C:** **flotilla `triage/cycle`** reads issues (`GLITCHTIP_URL/TOKEN`); hub page link.
 - **I:** per-project DSNs (`<key>@host/<id>`); fleet read token; `GLITCHTIP_DOMAIN`+CSRF; superuser. **Project registry:** 1 gi-kg-viewer/orrery, 5 player, 6 orrery, 13 delivery, 14 moss, 15 pyannote, 16 podcast-pipeline, 17 podcast-api.
 
 ### Langfuse  (`langfuse.tail6d0ed4.ts.net`, internal `:4000`)
-- **P:** LiteLLM callback (every LLM call); bugfix-fleet. **C:** operators (UI). **I:** **`LANGFUSE_INIT_PROJECT_*` == litellm `LANGFUSE_*` (hard coupling)**; litellm reaches it via `host.docker.internal:4000`; `langfuse-check` daemon probes both gateways.
+- **P:** LiteLLM callback (every LLM call). **C:** operators (UI). **I:** **`LANGFUSE_INIT_PROJECT_*` == litellm `LANGFUSE_*` (hard coupling)**; litellm reaches it via `host.docker.internal:4000`; `langfuse-check` daemon probes both gateways.
 
 ### Umami  (`umami.tail6d0ed4.ts.net`, internal loopback `:3001`)
 - **P:** deployed site trackers (`data-website-id=<uuid>`). **C:** operators (UI); hub page link. **I:** `UMAMI_DB_PASSWORD` + `UMAMI_APP_SECRET` (`infra/umami/.env` — **was a reprovision casualty**); website UUIDs: player `cd384a3e…`, viewer `a5a60c25…`, orrery `4a25d8da…`.
@@ -94,9 +92,4 @@ For GlitchTip/Umami/Langfuse (the nightly `infra/backup/` pg_dump now makes this
 3. **Langfuse:** confirm `LANGFUSE_INIT_PROJECT_*` == litellm keys.
 4. **Grafana:** mint a new Viewer SA token → `fleet-gateway.env:GRAFANA_TOKEN` → regenerate the hub page.
 
-## Known stale docs (2026-08-17 audit — to sweep)
-These still describe the pre-migration exposure (serve ports `:8443/:8444/:8445/:10000`,
-`homelab:8888`, raw `:8090/:3001` as tailnet-reachable, OrbStack). Fix or banner them:
-`docs/recipes/observability-endpoints.md` (full rewrite) · (`infra/homelab-serve/` was deleted 2026-10-29)
-· `infra/README.md` · `infra/{glitchtip,umami,langfuse,homelab-home}/README.md` ·
-`docs/adr/ADR-0006-*` (OrbStack→colima) · `docs/recipes/mac-mini-observability.md`.
+The 2026-12-19 docs review swept the stale docs the 2026-08-17 audit listed (`infra/homelab-serve/` was deleted 2026-10-29).

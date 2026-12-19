@@ -1,15 +1,17 @@
 # The X3 chat model: what runs, who uses it
 
+> **2026-12-19:** the X3's GPU failed on 2026-12-07 and the X3 serves no models; its Ollama is stopped and disabled. `assistant` and `second-brain` now go to vLLM on the DGX (:8003), then the cloud (`assistant-cloud`, Qwen3.8-Flash), per [`infra/litellm/config.yaml`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/litellm/config.yaml). "The model", "How it is reached", "One route", "The runtime as an axis" and "Stages" below are historical, as of 2026-12-04. The use cases, goals and bake-off design still stand ([RFC-0013](../rfc/RFC-0013-chat-model-bakeoff.md)).
+
 **As of 2026-12-04**, read from the live X3 and this repo. This is the starting point for the chat
 bake-off (stages below). The design is [RFC-0008](../rfc/RFC-0008-x3-local-assistant.md); what to
 evaluate was first listed on 2026-11-04 as goals G1-G8 (below).
 
-## The model
+## The model (historical, as of 2026-12-04)
 
 | | |
 |---|---|
 | Model | `qwen3:30b-a3b-instruct-2507-q4_K_M` (Qwen3-30B-A3B Instruct 2507, MoE, 3B active, 4-bit) |
-| Server | Ollama 0.40.13, user unit [`infra/x3/ollama.service`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/ollama.service), `100.92.54.65:11435` (tailnet only) |
+| Server | Ollama 0.40.13, user unit [`infra/x3/ollama.service`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/ollama.service) (stopped and disabled since 2026-12-07), `100.92.54.65:11435` (tailnet only) |
 | Settings | context 65536 (Home Assistant asks for the same, or Ollama reloads), `KEEP_ALIVE=-1`, one model loaded, preloaded at start |
 | Footprint | 25 GB of the X3's 124 GB unified memory (Strix Halo, Radeon 8060S), measured 2026-12-04 with `/api/ps` |
 | Speed (RFC-0008) | 3.3k-token prompt: 2.2 s to first token, 61 tok/s; 16.4k-token prompt: 15.9 s, 47 tok/s |
@@ -20,16 +22,16 @@ qwen3.8:27b, gpt-oss 20b and 120b, gemma4 12b and 31b, nemotron-3.5 bolt, lightn
 mistral-medium-3.5, llama4:scout, phi4:14b, ministral-3:14b and llama3.1:8b. Only one runs at a time.
 Testing a model over ~35 GB is the operator's call ([`infra/x3/AGENTS.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/AGENTS.md)).
 
-## How it is reached
+## How it is reached (historical, as of 2026-12-04)
 
-LiteLLM on the mini ([`infra/litellm/config.yaml`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/litellm/config.yaml)) has three
-aliases on the same X3 copy. All go to Ollama's OpenAI-compatible `/v1` except the bake-off alias:
+LiteLLM on the mini ([`infra/litellm/config.yaml`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/litellm/config.yaml)) had three
+aliases on the same X3 copy (to 2026-12-07). All went to Ollama's OpenAI-compatible `/v1` except the bake-off alias. Today:
 
 | Alias | Timeout | Fallback | Used by |
 |---|---|---|---|
-| `assistant` | 30 s, no retries | `assistant-cloud` (Qwen3.8-Flash on the Alibaba token plan) | Hub briefing, Grafana LLM app, Langfuse judge, the chat UIs |
-| `second-brain` | 120 s, no retries | none (operator, 2026-11-26): the agent says the X3 is down | n8n second brain agent |
-| `bakeoff-x3-qwen3-30b` | 600 s | none | coding-harness bake-off (Anthropic-style endpoint) |
+| `assistant` | 30 s, no retries; vLLM on the DGX (:8003) | `assistant-cloud` (Qwen3.8-Flash on the Alibaba token plan) | Hub briefing, Grafana LLM app, Langfuse judge, the chat UIs |
+| `second-brain` | 120 s, no retries; vLLM on the DGX (:8003) | `assistant-cloud` (operator, 2026-12-04, replacing 2026-11-26's none) | n8n second brain agent |
+| `bakeoff-x3-qwen3-30b` | 600 s; still points at the X3's Ollama (:11435), which is stopped, so it has no live backend | none | coding-harness bake-off (Anthropic-style endpoint) |
 
 Home Assistant talks to Ollama directly (its Ollama integration), so its calls skip LiteLLM: no
 failover, no Langfuse trace.
@@ -232,7 +234,9 @@ question; how that model does on the X3 against its hosted copy is another.
 - **Hosted arms are judged on quality and latency only:** memory has no meaning for them. Their cost per
   run is reported.
 
-## One route for every use case (operator, 2026-12-04)
+## One route for every use case (operator, 2026-12-04; historical: the X3 steps left the route 2026-12-07)
+
+Today the route is the DGX, then the cloud.
 
 Every caller goes to LiteLLM on the mini, through one model group with the same rules:
 
@@ -261,7 +265,7 @@ bake-off candidate window Ollama is stopped (one model on the X3 at a time, oper
   U8, a different case, stays local only.
 - **Home Assistant joins last, as its own item.** Its Ollama integration cannot point at LiteLLM.
 
-## The runtime as an axis (operator, 2026-12-04)
+## The runtime as an axis (operator, 2026-12-04; historical, no X3 to run it on)
 
 - **Today:** Ollama serves the X3 chat model; vLLM serves the DGX's models.
 - **The candidate (operator, 2026-12-04):** llama.cpp 1.0 (`llama-server`), released 2026-11-13 by
@@ -280,7 +284,7 @@ bake-off candidate window Ollama is stopped (one model on the X3 at a time, oper
     `second-brain` for that time. `assistant` fails over to the cloud; `second-brain` does not.
 - **vLLM is out of scope:** the DGX's vLLM is a different box with a different job.
 
-## Stages (operator, 2026-12-04)
+## Stages (operator, 2026-12-04; historical)
 
 1. **Lay out what we have.** This page.
 2. **Solidify the use cases:** done above (U1, U2 and C1–C5 primary; U3–U6 secondary). The

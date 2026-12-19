@@ -15,23 +15,43 @@ alone is never auto-loaded, so that pointer is what makes any of this discoverab
 | `subagent-model-guard.sh` | PreToolUse, SubagentStop | No subagent on Opus; fable for the advisor only (operator, 2026-11-19). Denies on `Agent`/`Task`: a fork (it always runs on the main model, Opus), a call that names no `model` (it would run on the fallback: `CLAUDE_CODE_SUBAGENT_MODEL`, else the main model), and a model naming `opus` or `fable` (any case, full ids, `opusplan`) unless `subagent_type` is `advisor`. On `Workflow` it reads the script (inline, `scriptPath`, or a saved workflow by `name`) and denies an `opus`/`fable` model literal or a fork; a model name built at runtime is not seen. `SUBAGENT_MODEL_GUARD=off` passes everything; it is the operator's only, agents never set it unless the operator explicitly says so (AGENTS.md). Fail-open on its own errors. Also a per-session ledger (`${XDG_CACHE_HOME:-~/.cache}/subagent-model-guard/<session_id>`, written only for allowed launches): one `advisor` at a time (operator, 2026-11-26): an `advisor` launch is denied while another is open in the session, from its launch until the same hook on `SubagentStop` records its end (`agent_type` `advisor`), or 30 minutes at most when that end never arrives (a crash); a worker or auditor runs on sonnet, and an `Agent`/`Task` launch is denied once 4 agents of any type ran in the last 10 minutes (state the count and cost to the operator and ask first). `Workflow` calls are not counted. No `session_id`: counted in one shared bucket (six advisors passed without one before). An unwritable ledger: allowed. Tests: `bash subagent-model-guard.test.sh` (79; `SUBAGENT_GUARD_LEDGER_DIR`/`SUBAGENT_GUARD_NOW` are for the tests only). |
 | `prod-docker-guard.sh` | PreToolUse | Mini only (Darwin with `devengine` installed; exits 0 on the X3 and the laptop). Denies, never asks (B5, operator 2026-11-29), a Bash/`ctx_shell` command that reaches the mini's production Docker engine: a `docker`/`docker compose`/`docker-compose` command that names no engine (reads too), or any command naming `/var/run/docker.sock` (`-v`, `curl --unix-socket`, `DOCKER_HOST=unix://...`) other than a text reader such as grep or git. An engine is named by `--context`/`-c`, `-H`/`--host`, a `DOCKER_CONTEXT=`/`DOCKER_HOST=` prefix or an earlier `export`. `--context default` is allowed: it is the deliberate production form. `PROD_DOCKER_GUARD=off` is the operator's. Fail-open. Tests: `bash prod-docker-guard.test.sh` (114; `PROD_DOCKER_GUARD_HOST=mini\|other` is for the tests only). Limits: ↓ 2026-11-29. |
 | `email-egress-guard.py` | PreToolUse | Denies a tool call that would send the operator's personal email address over the network (operator, 2026-11-26: an agent put it in a User-Agent header to Wikimedia). Covers a shell command holding the address and a network call (curl, wget, `fetch(`, urllib, a User-Agent header, ssh, ...), a script the command runs that holds both, a Write/Edit that puts the address into a file that makes network calls, and WebFetch/WebSearch with it anywhere. The addresses live outside the repo: one per line in `~/.config/egress-guard/protected.txt`, plus `git config --global user.email`. Fail-open on its own errors. Tests: `bash email-egress-guard.test.sh` (13, a throwaway HOME with a fake address). In the repo since 2026-11-30; from 11-26 it lived only on the X3. |
-| `lean-ctx-*`             | Pre/Post    | lean-ctx tool redirect/rewrite shims. |
+| `command-ask-guard.sh` | PreToolUse | Asks the operator (`permissionDecision: "ask"`) before the few actions that leave the machine or can't be undone: a force or delete push, `gh issue create`, a docker prune or volume removal, `compose down -v`, `terraform apply/destroy`. Plain pushes are allowed (2026-11-26). |
+| `skill-nudge.py` | PreToolUse, UserPromptSubmit | Adds a short context note naming a skill that matches what is happening; never a permission decision. |
+| `session-tmpdir.sh` | SessionStart | Gives each session its own `TMPDIR` under `~/.cache/agent-tmp/<session id>`, off the `/tmp` tmpfs (↓ documented in full). |
+| `tmp-sweep.sh` | SessionEnd (via `session-reap.sh`), daily timer | Removes what agents and tests leave in `/tmp` and the per-session `TMPDIR`s (↓ documented in full). |
 
 ## Wiring into settings.json
 
 `install.sh` only symlinks these scripts; Claude Code runs them only once
 `~/.claude/settings.json` references them. The entries are defined once, in
-`workstation/claude/settings.json.example`:
+`workstation/claude/settings.json.example` (this table is generated from it). The `lean-ctx hook …`
+entries are lean-ctx 3.12's governor hooks (2026-12-19; see
+[`../../config/lean-ctx/README.md`](../../config/lean-ctx/README.md)); the
+`mcp__lean-ctx__*` names in some matchers are inert for Claude Code since then (no lean-ctx MCP
+server) and harmless to keep:
 
 | Event | Matcher | Hook | Timeout |
 |---|---|---|---|
 | `PreToolUse` | `Bash\|bash\|mcp__lean-ctx__ctx_shell\|mcp__lean-ctx__shell\|mcp__lean-ctx__ctx_execute\|Write\|Edit\|WebFetch\|WebSearch` | `$HOME/.claude/hooks/email-egress-guard.py` | default (600 s) |
-| `PreToolUse` | `Bash\|bash` | `$HOME/.claude/hooks/secrets-guard.sh` | default (600 s) |
-| `PreToolUse` | `Bash\|bash\|mcp__lean-ctx__ctx_shell\|mcp__lean-ctx__shell\|mcp__lean-ctx__ctx_execute` | `$HOME/.claude/hooks/prod-docker-guard.sh` | 10 s |
+| `PreToolUse` | `Bash\|bash\|mcp__lean-ctx__ctx_shell\|mcp__lean-ctx__shell\|mcp__lean-ctx__ctx_execute` | `$HOME/.claude/hooks/secrets-guard.sh` | default (600 s) |
+| `PreToolUse` | `Bash\|bash` | `$HOME/.claude/hooks/skill-nudge.py` | 5 s |
 | `PreToolUse` | `Agent\|Task\|Workflow` | `$HOME/.claude/hooks/subagent-model-guard.sh` | 5 s |
-| `SubagentStop` | `.*` | `$HOME/.claude/hooks/subagent-model-guard.sh` | 5 s |
+| `PreToolUse` | `Bash\|bash\|mcp__lean-ctx__ctx_shell\|mcp__lean-ctx__shell\|mcp__lean-ctx__ctx_execute` | `$HOME/.claude/hooks/command-ask-guard.sh` | 10 s |
+| `PreToolUse` | `Bash\|bash\|mcp__lean-ctx__ctx_shell\|mcp__lean-ctx__shell\|mcp__lean-ctx__ctx_execute` | `$HOME/.claude/hooks/prod-docker-guard.sh` | 10 s |
+| `PreToolUse` | `Bash\|Read\|Grep\|Glob` | `lean-ctx hook rewrite-enforce` | default (600 s) |
+| `PreToolUse` | `Write\|Edit\|MultiEdit\|NotebookEdit` | `lean-ctx hook write-guard` | default (600 s) |
+| `PostToolUse` | `Read\|Bash\|Grep\|Edit\|Write\|MultiEdit\|NotebookEdit\|REPL\|Poll\|mcp__lean-ctx__ctx_read\|mcp__lean_ctx__ctx_read` | `lean-ctx hook govern` | 5 s |
+| `PostToolUse` | `SendMessage` | `lean-ctx hook observe` | 5 s |
+| `UserPromptSubmit` | `.*` | `$HOME/.claude/hooks/skill-nudge.py` | 5 s |
+| `PreCompact` | `.*` | `lean-ctx hook govern` | 5 s |
+| `SessionStart` | `.*` | `lean-ctx hook govern` | 5 s |
 | `SessionStart` | `.*` | `$HOME/.claude/hooks/session-orphan-report.sh` | 20 s |
+| `SessionStart` | `.*` | `$HOME/.claude/hooks/session-tmpdir.sh` | 10 s |
+| `SessionStart` | `(all)` | `command -v lavish-axi >/dev/null 2>&1 && lavish-axi \|\| true` | 10 s |
+| `SessionEnd` | `.*` | `lean-ctx hook observe` | 5 s |
 | `SessionEnd` | `.*` | `$HOME/.claude/hooks/session-reap.sh` | 30 s |
+| `SubagentStop` | `.*` | `$HOME/.claude/hooks/subagent-model-guard.sh` | 5 s |
+| `PostCompact` | `.*` | `lean-ctx hook govern` | 5 s |
 
 `SessionEnd` hooks share a 1.5-second budget unless a hook sets a longer
 `timeout` (Claude Code raises the budget to match, up to 60 s), so

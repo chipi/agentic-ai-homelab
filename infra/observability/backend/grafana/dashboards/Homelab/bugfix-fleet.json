@@ -1,16 +1,17 @@
 {
   "uid": "bugfix-fleet",
-  "description": "The bug-fix fleet's issue pipeline: total, shipped, stuck (needs a human) and untriaged issues, issues per flow state, bugs by area, and the states over time.",
+  "description": "The bug-fix routines in flotilla (stopped since 2026-11-16): runs by status, time since each routine's last ok run, and runs over time. The old bugfix_fleet_* series came from the retired fleetd.",
   "title": "Bug-fix Fleet",
   "tags": [
     "bugfix-fleet",
-    "fleet"
+    "fleet",
+    "flotilla"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "time": {
-    "from": "now-6h",
+    "from": "now-90d",
     "to": "now"
   },
   "refresh": "1m",
@@ -23,18 +24,33 @@
   "panels": [
     {
       "id": 1,
-      "title": "Total bugs",
-      "description": "Shows the total number of bugs reported in the fleet. A higher value indicates more unresolved issues.",
+      "type": "text",
+      "title": "Where the bug-fix fleet runs now",
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "The bug-fix routines run in [flotilla](https://github.com/chipi/flotilla): `bugfix/intake`, `bugfix/intake-podcast`, `bugfix/fix`, `bugfix/fix-podcast`, `bugfix/open-pr`, `bugfix/pr-check`. They have been **stopped since 2026-11-16** (last ok runs that day), so the panels below show history and then go flat. The old `bugfix_fleet_*` series came from the retired fleetd and the bugfix-metrics job (both retired 2026-11-16); they no longer exist. Widen the time range to see the last runs."
+      }
+    },
+    {
+      "id": 2,
       "type": "stat",
+      "title": "Runs",
+      "description": "Bug-fix routine runs in the time range (flotilla_run, one sample per run).",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "h": 4,
-        "w": 5,
+        "w": 6,
         "x": 0,
-        "y": 0
+        "y": 4
       },
       "targets": [
         {
@@ -43,7 +59,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "bugfix_fleet_issues_total",
+          "expr": "sum(count_over_time(flotilla_run{routine=~\"bugfix/.*\"}[$__range])) or vector(0)",
           "instant": true
         }
       ],
@@ -71,19 +87,19 @@
       }
     },
     {
-      "id": 2,
-      "title": "Shipped",
-      "description": "Number of issues the bug-fix fleet has shipped (fixed and merged). A rising number means the fleet is closing bugs.",
+      "id": 3,
       "type": "stat",
+      "title": "Runs ok",
+      "description": "Runs with status ok.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "h": 4,
-        "w": 5,
-        "x": 5,
-        "y": 0
+        "w": 6,
+        "x": 6,
+        "y": 4
       },
       "targets": [
         {
@@ -92,7 +108,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "bugfix_fleet_issues{flow=\"shipped\"}",
+          "expr": "sum(count_over_time(flotilla_run{routine=~\"bugfix/.*\",status=\"ok\"}[$__range])) or vector(0)",
           "instant": true
         }
       ],
@@ -120,19 +136,19 @@
       }
     },
     {
-      "id": 3,
-      "title": "Stuck (need human)",
-      "description": "Shows the number of issues currently stuck and requiring human intervention. A higher number indicates more unresolved issues needing attention.",
+      "id": 4,
       "type": "stat",
+      "title": "Runs not ok",
+      "description": "Runs with a status other than ok or skipped (error, timeout, interrupted).",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "h": 4,
-        "w": 5,
-        "x": 10,
-        "y": 0
+        "w": 6,
+        "x": 12,
+        "y": 4
       },
       "targets": [
         {
@@ -141,7 +157,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "bugfix_fleet_issues{flow=\"stuck\"}",
+          "expr": "sum(count_over_time(flotilla_run{routine=~\"bugfix/.*\",status!~\"ok|skipped\"}[$__range])) or vector(0)",
           "instant": true
         }
       ],
@@ -169,19 +185,19 @@
       }
     },
     {
-      "id": 4,
-      "title": "Untriaged",
-      "description": "Shows the number of untriaged issues in the bug-fix fleet. A higher number means more issues awaiting initial review.",
+      "id": 5,
       "type": "stat",
+      "title": "Runs skipped",
+      "description": "Runs skipped by STOP, pause or budget.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "h": 4,
-        "w": 5,
-        "x": 15,
-        "y": 0
+        "w": 6,
+        "x": 18,
+        "y": 4
       },
       "targets": [
         {
@@ -190,7 +206,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "bugfix_fleet_issues{flow=\"untriaged\"}",
+          "expr": "sum(count_over_time(flotilla_run{routine=~\"bugfix/.*\",status=\"skipped\"}[$__range])) or vector(0)",
           "instant": true
         }
       ],
@@ -211,17 +227,17 @@
           "unit": "short",
           "color": {
             "mode": "fixed",
-            "fixedColor": "purple"
+            "fixedColor": "orange"
           }
         },
         "overrides": []
       }
     },
     {
-      "id": 5,
-      "title": "Pipeline funnel (issues per flow state)",
-      "description": "Number of issues in each flow state of the bug-fix pipeline (untriaged excluded). A state that keeps a high count is where issues pile up.",
+      "id": 6,
       "type": "bargauge",
+      "title": "Time since last ok run, per bug-fix routine",
+      "description": "time() minus flotilla_routine_last_success_timestamp_seconds per routine. The routines are stopped, so these grow every day since 2026-11-16.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -230,7 +246,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 4
+        "y": 8
       },
       "targets": [
         {
@@ -239,13 +255,14 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "bugfix_fleet_issues{flow!=\"untriaged\"}",
-          "legendFormat": "{{flow}}"
+          "expr": "time() - max by (routine) (last_over_time(flotilla_routine_last_success_timestamp_seconds{routine=~\"bugfix/.*\"}[90d]))",
+          "legendFormat": "{{routine}}",
+          "instant": true
         }
       ],
       "options": {
         "orientation": "horizontal",
-        "displayMode": "gradient",
+        "displayMode": "basic",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -254,19 +271,34 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "continuous-BlPu"
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 86400
+              },
+              {
+                "color": "red",
+                "value": 604800
+              }
+            ]
           }
         },
         "overrides": []
       }
     },
     {
-      "id": 6,
-      "title": "Bugs by area",
-      "description": "Shows the distribution of bugs across different areas of the fleet, with each slice representing the count of bugs in that area. A larger slice indicates a higher number of bugs in that area, suggesting it may need more attention.",
+      "id": 7,
       "type": "piechart",
+      "title": "Runs by routine and status",
+      "description": "count_over_time(flotilla_run) by routine and status over the time range.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -275,7 +307,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 4
+        "y": 8
       },
       "targets": [
         {
@@ -284,36 +316,27 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "bugfix_fleet_issues_by_area",
-          "legendFormat": "{{area}}"
+          "expr": "sum by (routine, status) (count_over_time(flotilla_run{routine=~\"bugfix/.*\"}[$__range]))",
+          "legendFormat": "{{routine}} {{status}}",
+          "instant": true
         }
       ],
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
         "legend": {
           "displayMode": "table",
-          "placement": "right",
-          "values": [
-            "value"
-          ]
+          "placement": "right"
         }
       },
       "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
+        "defaults": {},
         "overrides": []
       }
     },
     {
-      "id": 7,
-      "title": "Pipeline states over time",
-      "description": "Shows the number of active issues in the bug-fix pipeline, grouped by flow, over time. A rising number indicates more issues being added than resolved, while a stable or falling number suggests progress in fixing them.",
+      "id": 8,
       "type": "timeseries",
+      "title": "Runs over time, by routine and status",
+      "description": "One sample per run, bucketed by the dashboard interval.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -322,7 +345,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 17
       },
       "targets": [
         {
@@ -331,33 +354,24 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "bugfix_fleet_issues{flow!=\"untriaged\"}",
-          "legendFormat": "{{flow}}"
+          "expr": "sum by (routine, status) (count_over_time(flotilla_run{routine=~\"bugfix/.*\"}[$__interval]))",
+          "legendFormat": "{{routine}} {{status}}"
         }
       ],
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi"
+          "displayMode": "list",
+          "placement": "bottom"
         }
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
           "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 15,
-            "lineWidth": 2,
+            "drawStyle": "bars",
             "stacking": {
-              "mode": "none"
-            }
+              "mode": "normal"
+            },
+            "fillOpacity": 60
           }
         },
         "overrides": []

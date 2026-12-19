@@ -41,7 +41,7 @@ curl -fsS http://localhost:9000/v1/models -H "Authorization: Bearer $(grep VLLM_
 
 > **Pre-flight tip.** Don't boot this while the autoresearch vLLM or
 > Ollama is actively serving — see GPU contention notes below. Run
-> [`recipes/gpu-mode-swap.md`](../../docs/recipes/gpu-mode-swap.md)
+> [`recipes/gpu-mode-swap.md`](../../../docs/recipes/gpu-mode-swap.md)
 > `gpu-mode idle` first to clear the GPU.
 
 ## Model selection
@@ -114,7 +114,7 @@ gpu-mode idle         # both down
 ```
 
 Recipe + script template:
-[`docs/recipes/gpu-mode-swap.md`](../../docs/recipes/gpu-mode-swap.md).
+[`docs/recipes/gpu-mode-swap.md`](../../../docs/recipes/gpu-mode-swap.md).
 
 ## Image-bump dance
 

@@ -1,411 +1,143 @@
 # Token management — lean-ctx
 
-**Date:** 2026-06-12 (updated 2026-07-01)
-**Status:** v0.2 — lean-ctx live daily; RTK retired from the Claude Code path
+**Date:** 2026-06-12 (rewritten 2026-12-19)
+**Status:** v0.3 — lean-ctx 3.12.24 in governor mode for Claude Code; RTK manual only
 **Reach:** local — runs on the operator's machine; no remote calls
 
-!!! warning "RTK hook retired from Claude Code (2026-07-01)"
-    This recipe originally paired lean-ctx with an **RTK** Bash hook. That hook
-    was **removed** — it competed with lean-ctx's own Bash rewrite (both rewrote
-    the same command; see decision **D-0010**). **lean-ctx now owns Bash
-    rewriting as well as Read/MCP compression.** RTK is kept only as a manual
-    terminal tool (`rtk git …`, `rtk gain`); nothing in the agent loop invokes
-    it. The RTK-hook sections below are retained for historical context and for
-    use in other harnesses.
-
-How I keep token spend bounded across many sessions a day without thinking
-about it. Two complementary tools, both Mac-installed via Homebrew, both
-mostly invisible once configured.
-
-| Tool | What it compresses | How |
-|---|---|---|
-| **lean-ctx** | File reads, shell command output, MCP tool output, directory listings | MCP server registered in Claude. Auto-selected via tool-preference rules in global CLAUDE.md (`ctx_read` over `Read`, `ctx_shell` over `Bash`, etc.). Caches file content per-project in `.lean-ctx/graph.db` — re-reads cost ~13 tokens instead of full content. |
-| **RTK** *(retired from Claude; manual only)* | Bash / shell command output | Rust CLI proxy. **Previously** a Claude Code hook that rewrote commands transparently; that hook is removed (D-0010). Now invoked by hand (`rtk git status`) when you want its per-tool output. |
-
-Reported savings: 60-90% on dev operations (per RTK's `rtk gain`),
-60-99% on file reads (per lean-ctx's per-call savings stat).
-
-> **Placeholder legend.**
->
-> | Placeholder | What it stands for |
-> |---|---|
-> | `<project-dir>` | Directory of a project you want lean-ctx active in |
+!!! note "Rewritten for the governor setup (2026-12-19)"
+    Until 2026-12-19 this recipe described lean-ctx as an MCP server plus a Bash
+    rewrite hook. A measurement of three months of transcripts found that setup saved
+    nothing measurable, so Claude Code now runs lean-ctx through hooks only. The old
+    setup is summarised at the end ([Before 2026-12-19](#before-2026-12-19)).
 
 ---
 
 ## Why this exists
 
-A typical agent session opens 30-100 files, runs dozens of bash commands,
-and inspects directory trees repeatedly. Without compression:
+A typical agent session opens 30-100 files, runs dozens of shell commands and
+re-reads the same files. Re-reads of an unchanged file and repeated large command
+output are the waste worth cutting. lean-ctx also enforces a shell policy (a command
+allowlist, no reads of secret paths) that is worth keeping for its own sake.
 
-- A 500-line file = ~6k tokens, re-read = another ~6k tokens.
-- `git status` on a busy repo = ~500 tokens per call.
-- `ls -la` on a node_modules dir = thousands of tokens for paths you'll
-  ignore.
-
-Across a workday's worth of sessions that's tens of thousands of
-unnecessary tokens. The lean-ctx + RTK pair shifts that to a small
-fixed-cost cache hit + heavily-filtered output, without changing how the
-agent (or operator) actually invokes commands.
+What it does not do any more: rewrite what an agent runs, or replace its tools.
 
 ---
 
-## Architecture
+## What runs today (Claude Code)
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│ Claude Code session                                         │
-│                                                             │
-│   Tool call: Read(file.py)                                  │
-│        │                                                    │
-│        │  Tool preference rules (global CLAUDE.md)          │
-│        ▼                                                    │
-│   ctx_read(file.py, mode=auto)  ← lean-ctx MCP              │
-│        │                                                    │
-│        │  Hit cache?  → ~13 tok response                    │
-│        │  Miss?       → compress + cache, return            │
-│        ▼                                                    │
-│   Compressed file contents                                  │
-│                                                             │
-│                                                             │
-│   Tool call: Bash("git status")                             │
-│        │                                                    │
-│        │  Pre-tool hook: "rtk hook claude"                  │
-│        ▼                                                    │
-│   rtk git status  ← Rust binary                             │
-│        │                                                    │
-│        │  Run real git status, apply 95+ patterns           │
-│        ▼                                                    │
-│   Compressed output (60-90% smaller)                        │
-└─────────────────────────────────────────────────────────────┘
-```
+Set up by `lean-ctx init --agent claude --mode governor --no-shell-hook`, pinned by
+`[governor.pinned]` in `workstation/config/lean-ctx/config.toml`. Agents use the
+native Read, Bash, Grep and Glob. lean-ctx works through four hooks:
 
-Originally the two were orthogonal — lean-ctx covered Read/MCP, RTK covered
-Bash. As of 2026-07-01 (**D-0010**) lean-ctx covers Bash too (its `hook rewrite`
-wraps commands, and `ctx_shell` compresses directly), so the RTK hook was
-dropped to stop two rewriters competing. The `rtk hook claude` step in the
-diagram above no longer runs.
+| Hook | Fires on | Does |
+|---|---|---|
+| `lean-ctx hook rewrite-enforce` | PreToolUse: Bash, Read, Grep, Glob | The shell allowlist and the secret-path refusals. Rewrites nothing: `cat`, `grep` and `rg` return what they would without lean-ctx. |
+| `lean-ctx hook write-guard` | PreToolUse: Write, Edit | Refuses an agent's edit of lean-ctx's config or state and of `~/.claude/settings.json`. No switch turns it off. |
+| `lean-ctx hook govern` | PostToolUse, SessionStart, compaction | An identical re-read of an unchanged file becomes an `[unchanged]` stub; large repeated Bash output is collapsed, the full output archived. |
+| `lean-ctx hook observe` | SessionEnd, SendMessage | Records the session. |
 
----
+There is no MCP server for Claude Code, no `ctx_*` tools, no per-prompt policy text
+and no Bash rewriting.
 
-## Installation
+### A refused command
 
-### 1. Install both binaries
+A refusal such as "not in the shell allowlist" is permanent for the agent. The
+operator adds the executable to `shell_allowlist_extra` in
+`workstation/config/lean-ctx/config.toml` and commits it; `install.sh` links that file
+to `~/.config/lean-ctx/config.toml`. `lean-ctx allow` cannot write through the symlink.
+The setup command, `lean-ctx telemetry` and `systemctl` are also refused from an agent
+shell ("can change lean-ctx's own settings"): the operator runs them in their own
+terminal.
 
-```bash
-brew install lean-ctx rtk
-```
+### Settings that matter
 
-Verify:
+- `shell_allow_inline_scripts = true`: heredocs and `-c`/`-e`/`-p` inline code are
+  allowed. They were about 2,800 of 3,954 refusals in three months (operator's choice,
+  2026-12-19).
+- `shell_timeout_secs = 7200`: 3.12 kills a wrapped command after 2 minutes by default;
+  the cap sits at Claude Code's own 2 h bound for background jobs.
+- `[telemetry]` is explicitly disabled. 3.12 defaults telemetry on and resets an old
+  opt-out unless the preference is explicit.
 
-```bash
-which lean-ctx                 # → /opt/homebrew/bin/lean-ctx
-which rtk                      # → /opt/homebrew/bin/rtk
-rtk --version                  # → rtk X.Y.Z   (any non-empty line)
-```
+### Rollback
 
-> ⚠ **Name collision watch.** A different tool called `rtk` exists
-> (reachingforthejack/rtk — Rust Type Kit). If `rtk gain` errors with
-> "command not found" or unrelated help, you've got the wrong binary.
-> Resolve by re-installing from the correct tap or installing directly
-> from the source repo.
-
-### 2. Register lean-ctx as a global MCP server
-
-Edit `~/.claude.json` (top-level, not under `projects`):
-
-```json
-{
-  "mcpServers": {
-    "lean-ctx": {
-      "command": "/opt/homebrew/bin/lean-ctx",
-      "env": {
-        "LEAN_CTX_DATA_DIR": "/Users/<operator>/.config/lean-ctx"
-      }
-    }
-  }
-}
-```
-
-Then in any Claude Code session:
-
-```
-/mcp
-```
-
-Should list `lean-ctx` as connected. If it isn't, check
-`~/.config/lean-ctx/` exists and is writeable.
-
-### 3. Register the RTK hook
-
-!!! note "Superseded (2026-07-01)"
-    No longer used in Claude Code — the RTK hook was removed (D-0010); lean-ctx
-    owns Bash rewriting. Keep this only for RTK use in a *different* harness.
-
-In `~/.claude/settings.json` add a hook that runs `rtk hook claude`
-before bash invocations. Exact JSON shape varies by Claude Code version,
-but the entry looks like:
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "rtk hook claude"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-(See [Claude Code hooks docs](https://docs.claude.com/en/docs/claude-code/hooks)
-for the current schema.)
-
-Also add `Bash(rtk grep *)`, `Bash(rtk git *)`, etc. to your `permissions.allow`
-list so the RTK-rewritten commands don't trigger an approval prompt every
-time.
-
-### 4. Wire global tool preference
-
-In `~/.claude/CLAUDE.md` (the global memory file Claude Code reads on every
-session), reference the lean-ctx rules:
-
-```markdown
-## lean-ctx — Context Runtime
-
-Always prefer lean-ctx MCP tools over native equivalents:
-- `ctx_read` instead of `Read` / `cat` (cached, 10 modes, re-reads ~13 tokens)
-- `ctx_shell` instead of `bash` / `Shell` (95+ compression patterns)
-- `ctx_search` instead of `Grep` / `rg` (compact results)
-- `ctx_tree` instead of `ls` / `find` (compact directory maps)
-
-Full rules: @rules/lean-ctx.md
-```
-
-That `@rules/lean-ctx.md` import is the long-form rule file with all 10
-read modes documented. Both files live in this repo at
-`templates/opencode/rules/lean-ctx.md` (drop-in for opencode) and
-analogously at `~/.claude/rules/lean-ctx.md` for Claude Code.
+`~/.local/bin/lean-ctx-3.10.5` (the old binary) and
+`~/.claude/settings.json.bak-lc-20261219` (the old hook wiring) restore the hybrid
+setup. The root-isolation fix in `workstation/config/lean-ctx/README.md` applies to
+that setup only.
 
 ---
 
-## Daily commands
+## opencode and Codex
 
-### `rtk gain` — see how much you've saved
+They still have the lean-ctx MCP server (the hybrid setup) and were not changed on
+2026-12-19. `ctx_*` tools are available there but optional. The per-tool rules in
+`templates/opencode/rules/lean-ctx.md` apply to those harnesses, not to Claude Code.
 
-```bash
-rtk gain                         # summary for the current day
-rtk gain --history               # day-by-day breakdown with usage history
-```
+---
 
-Output is a small table: commands × tokens-saved × percent-saved. Look at
-this once a week to confirm RTK is actually engaged and to spot commands
-that *aren't* being compressed (candidates for adding to RTK's pattern
-list).
+## RTK
 
-### `rtk discover` — find missed opportunities
-
-```bash
-rtk discover
-```
-
-Scans your Claude Code session transcripts for bash commands that ran
-without RTK compression but matched no pattern. Output is a prioritized
-list of "patterns I could be writing for you." Run when you notice your
-`rtk gain` percentage is lower than expected.
-
-### `rtk proxy <cmd>` — bypass RTK for debugging
-
-```bash
-rtk proxy git log -10            # run raw git log, no compression
-```
-
-Use when you need to see the unfiltered output of a command (verifying
-that RTK's compression isn't dropping something important).
-
-### lean-ctx mode selection (per-call)
-
-```python
-ctx_read("path/to/file.py", mode="auto")        # default — auto-select
-ctx_read("path/to/file.py", mode="full")        # files you'll edit
-ctx_read("path/to/file.py", mode="map")         # deps + exports only
-ctx_read("path/to/file.py", mode="signatures")  # API surface only
-ctx_read("path/to/file.py", mode="lines:50-100") # specific range
-```
-
-Rule of thumb (from `rules/lean-ctx.md`):
-- Editing the file? → `full` first, then `diff` for re-reads.
-- Need API surface only? → `map` or `signatures`.
-- Large file, context only? → `entropy` or `aggressive`.
+RTK is a Rust CLI that filters shell output. Its Claude Code hook was removed on
+2026-07-01 (decision **D-0010**: it competed with lean-ctx's Bash rewrite), and
+nothing in the agent loop invokes it. It stays an optional manual tool
+(`brew install rtk`; `rtk git status`, `rtk gain`, `rtk proxy <cmd>` for unfiltered
+output); see `workstation/setup-new-computer.md`. A different tool also called `rtk`
+(Rust Type Kit) exists: if `rtk gain` errors or prints unrelated help, you have the
+wrong binary.
 
 ---
 
 ## Verification
 
-After ~1 day of normal use:
-
 ```bash
-rtk gain
+lean-ctx --version     # 3.12.24
 ```
 
-Expect: at least 50% aggregate savings on bash commands you ran a lot
-(`git status`, `git diff`, `npm run`, `ls`). If under 30%: the hook may
-not be active.
+In `~/.claude/settings.json` the lean-ctx entries are the four hooks above (`init` writes
+them with the binary's absolute path, e.g. `/home/marko/.local/bin/lean-ctx hook govern`)
+plus `lean-ctx statusline`, and `~/.claude.json` has no `mcpServers` entry named `lean-ctx`
+(both checked on the X3, 2026-12-19). In a session, a
+second identical `Read` of an unchanged file returns an `[unchanged]` stub.
 
-For lean-ctx, look at any `ctx_*` tool output — every call includes a
-trailing line like:
-
-```
-[2764 tok saved (100%)]
-```
-
-That's per-call. The 100% is for cached re-reads. If you never see
-"100%" cache hits, lean-ctx isn't caching (data dir issue — see
-troubleshooting).
-
----
-
-## Per-project (optional)
-
-Both tools work zero-config per-project. The only project-side artifact
-is lean-ctx's cache:
-
-```
-<project-dir>/.lean-ctx/graph.db        # SQLite-ish, typically 50-200K
-```
-
-Always add this to `.gitignore`:
+Add the per-project cache to `.gitignore` if a project has one:
 
 ```
 .lean-ctx/
 ```
 
-The cache rebuilds automatically when missing. Committing it would
-pollute history without benefit (it's machine-local state).
-
 ---
 
-## Troubleshooting
+## Before 2026-12-19
 
-### `rtk gain` says "command not found"
+Claude Code ran lean-ctx 3.10.5 in a hybrid setup: the `ctx_*` MCP tools (`ctx_read`,
+`ctx_shell`, `ctx_search`) pushed by per-prompt policy text, and a `hook rewrite`
+PreToolUse hook that wrapped Bash commands in `lean-ctx -c` and turned `cat`, `head`,
+`tail`, `sed -n` and `grep`/`rg` into `lean-ctx read` and `lean-ctx grep`. A worktree
+gate (`lean-ctx-rewrite-gate.sh`) and a `LEAN-CTX.md` rule file went with it; both are
+deleted.
 
-Either RTK isn't installed, or you've got the *other* `rtk` (Rust Type
-Kit). Verify:
-
-```bash
-which rtk
-rtk --version | head -1
-```
-
-The right RTK prints `rtk X.Y.Z`. The wrong one prints something Rust
-Type Kit-ish.
-
-### RTK shows 0% savings
-
-Hook isn't running. Check:
-1. `~/.claude/settings.json` has the `PreToolUse Bash` hook with
-   `rtk hook claude` as the command.
-2. Restart Claude Code (hooks load at session start, not on edit).
-3. Run a bash command and check `rtk gain` — it should show at least one
-   entry.
-
-### lean-ctx not connecting (`/mcp` lists it as failed)
-
-```bash
-ls ~/.config/lean-ctx/                       # should exist, be writeable
-/opt/homebrew/bin/lean-ctx --version         # should run cleanly
-```
-
-If the binary works standalone but `/mcp` shows it failed: the
-`~/.claude.json` entry's `command` path may be wrong (must be absolute),
-or the `LEAN_CTX_DATA_DIR` env var points somewhere unwritable.
-
-### Cache misses on every read (no `100%` saved)
-
-Data dir is being recreated each session (permissions, or `LEAN_CTX_DATA_DIR`
-points into a tempdir). Verify:
-
-```bash
-ls -la ~/.config/lean-ctx/
-# Should show a stable .db file growing across sessions.
-```
-
-### RTK ate output I needed
-
-Use `rtk proxy <cmd>` for the unfiltered version, or pipe through
-`tee /tmp/raw.log` and read the raw log.
-
-### Big project, lean-ctx feels slow on first read
-
-Initial cache population on a 500-file project takes a few seconds. After
-that, re-reads are near-instant. To pre-warm:
-
-```bash
-# In Claude Code:
-ctx_overview              # builds the project graph
-ctx_preload <key-paths>   # pre-caches files you'll touch
-```
-
-(Or just let the cache fill organically as you work.)
+Why it changed (`docs/wip/lean-ctx-usefulness-2026-12-19.md`): lean-ctx's own savings
+figure (495M tokens) was 93% one counter measuring against whole files the commands
+never read; the rewritten commands returned identical output except `cat` (lossy) and
+`grep`/`rg` (capped at 20 matches); agents used the MCP tools for about 4% of what
+entered their context; and 3,954 Bash calls were refused.
 
 ---
 
 ## What's NOT covered
 
-- **Prompt caching at the API layer** — Anthropic's prompt-cache feature
-  is a separate mechanism (see Pillar 3 / `cloud-ai-workflow.md` once
-  filled in). lean-ctx and RTK reduce *what you send*; prompt caching
-  reduces *what you pay to re-send*. They compose, but they're different
-  layers.
-- **Context compaction** — when a session approaches its context window
-  limit, Claude Code auto-compacts old turns. That's a Claude Code feature,
-  not RTK / lean-ctx.
-
----
-
-## Future improvements (not done)
-
-- **Cross-project lean-ctx cache** — currently each project has its own
-  `.lean-ctx/graph.db`. A shared cache for files outside any single
-  project (e.g. dotfiles, system configs) would close a small leak.
-- **RTK pattern contributions** — running `rtk discover` regularly across
-  several projects builds up a list of missed-compression candidates.
-  Contributing those upstream benefits everyone using the same toolchains.
-- **`rtk gain` dashboard** — daily savings as a Grafana metric pushed
-  alongside the observability stack (Pillar 2). Would let you see token
-  spend trends without running the CLI.
-- **Auto-CLAUDE.md baseline** — the `rules/lean-ctx.md` import pattern
-  should be the default in every new project. Could be added to
-  `templates/new-project/AGENTS.md` once a clean version is ready.
+- Prompt caching at the API layer is a separate mechanism; it composes with this.
+- Context compaction is a Claude Code feature; the `govern` hook only adds to it.
+- Model quality with and without lean-ctx was not measured (see the usefulness note).
 
 ---
 
 ## References
 
-- Operator's global tool-preference rule:
-  [`templates/opencode/rules/lean-ctx.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/templates/opencode/rules/lean-ctx.md)
-  in this repo.
-- RTK CLAUDE.md reference (the operator's private global instructions
-  document RTK's full command set — not in this public repo).
-- Both tools' source repos are linked from their `--help` output.
-
----
-
-## Quick reference card
-
-```
-Install:           brew install lean-ctx rtk
-Verify lean-ctx:   /mcp                       (in Claude Code)
-Verify RTK:        rtk gain                   (after some bash use)
-Daily check:       rtk gain --history
-Missed patterns:   rtk discover
-Bypass RTK:        rtk proxy <cmd>
-Force lean-ctx mode: ctx_read(path, mode="full")
-Re-read cached:    ctx_read(path, fresh=true) (force disk re-read)
-```
+- [`workstation/config/lean-ctx/README.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/workstation/config/lean-ctx/README.md),
+  section "Setup since 2026-12-19".
+- [`docs/wip/lean-ctx-usefulness-2026-12-19.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/docs/wip/lean-ctx-usefulness-2026-12-19.md):
+  the measurement behind the switch.
+- [`templates/opencode/rules/lean-ctx.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/templates/opencode/rules/lean-ctx.md):
+  tool-preference rules for the harnesses that still have the MCP server.

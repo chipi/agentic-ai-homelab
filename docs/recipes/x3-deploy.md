@@ -14,11 +14,11 @@ services are systemd **user** units, linked from a deploy checkout on `main`, so
 
 | What | Command (on the X3) |
 |---|---|
-| deploy a change | `git -C ~/deploy/agentic-ai-homelab pull --ff-only && systemctl --user daemon-reload && systemctl --user restart ollama llama-server llama-vision alloy-research` (`x3-host` needs no restart: the timer runs the script fresh each minute) |
-| status | `systemctl --user status ollama llama-server llama-vision alloy-research x3-host.timer dir-usage.timer` |
+| deploy a change | `git -C ~/deploy/agentic-ai-homelab pull --ff-only && systemctl --user daemon-reload && systemctl --user restart llama-server alloy-research` (add `ollama llama-vision` once the GPU is back; `x3-host` needs no restart: the timer runs the script fresh each minute) |
+| status | `systemctl --user status llama-server alloy-research x3-host.timer dir-usage.timer` (plus `ollama llama-vision` once the GPU is back) |
 | flotilla's host agent | a system unit, not ours: `systemctl status flotilla-host`; see [flotilla host agents](https://github.com/chipi/flotilla-fleets/blob/main/docs/host-agents.md) (flotilla-fleets) |
-| what is loaded | `curl -s http://100.92.54.65:11435/api/ps`; llama-server: `curl -s http://100.92.54.65:11436/v1/models` |
-| logs | `tail -f ~/.local/state/ollama/ollama.log`; in VictoriaLogs `instance:x3 service:ollama` (`service:assistant` before 2026-11-19) |
+| what is loaded | applies once the GPU is back: `curl -s http://100.92.54.65:11435/api/ps`; llama-server: `curl -s http://100.92.54.65:11436/v1/models` |
+| logs | once the GPU is back: `tail -f ~/.local/state/ollama/ollama.log` (not shipped to VictoriaLogs since 2026-12-07; it was `instance:x3 service:ollama`, `service:assistant` before 2026-11-19) |
 | a test of a model over ~35 GB | the operator's call (it swaps out the assistant's model; GPU memory rule in `infra/x3/AGENTS.md`) |
 
 ## One-time setup
@@ -66,12 +66,14 @@ The Tailscale ACL (chipi/infra `tailscale/policy.hujson`) lets `tag:homelab-host
 
 ## Verification
 
+The Ollama checks below apply once the GPU is back; until then nothing listens on `:11435`.
+
 - From the mini: `curl -s http://100.92.54.65:11435/api/version` answers; another X3 port does not.
 - `curl -s http://100.92.54.65:11435/api/ps` lists `qwen3:30b-a3b-instruct-2507-q4_K_M` with
   `size_vram` equal to its size (on the GPU).
 - Nothing listens on `127.0.0.1:11434` (`ss -tln`): the `ollama` unit is the only Ollama.
-- The hub: Hosts → X3 lamp green, with service cards (Ollama, Assistant eval UIs, X3 collectors); the
-  `x3-ollama-down` alert is not firing.
+- The hub: Hosts → X3 lamp green, with service cards for the Assistant eval UIs and the X3 collectors
+  (the Ollama card and the `x3-ollama-down` alert went with the GPU, 2026-12-07).
 - `x3-host`: `container_uptime_seconds{box="x3"}` and `service_up{box="x3"}` in VictoriaMetrics, and
   `x3_host_last_push_timestamp` under a minute old.
 - `dir-usage`: `last_over_time(host_dir_scan_complete{box="x3"}[2h])` is 1 for both roots and

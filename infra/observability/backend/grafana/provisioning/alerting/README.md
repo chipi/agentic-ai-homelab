@@ -70,17 +70,17 @@ Routing model: **route by severity, not by channel**. The tree stays stable as c
 - **Plumbing states** (`DatasourceNoData`, `DatasourceError`, `Watchdog`): muted. They are wiring problems, not incidents; still visible in Grafana and on the hub banner.
 - **Good to know** (9 rules by exact title, list in `policies.yaml`): muted, see "Severity" above. The hub shows them on a grey "Good to know (not sent)" line, not the amber bar; its copy of the list (`infra/homelab-home/hub-status.js` `MUTED`) is held equal by `test_status.js`.
 - **`severity: critical`** → contact point `critical` (email + Slack #ops-critical), group wait 30s. Matched before the meta route, so a critical substrate alert still pushes. Warnings never reach Slack: email only, and the hub's amber bar. (The #ops-daily morning summary is parked, never built: `docs/recipes/slack-ops.md`.)
-- **`meta: "true"`** (fleetd, the VM, Grafana's own health): non-critical ones matched next, email only, never to the triage fleet.
+- **`meta: "true"`** (flotilla's own health, the VM, Grafana's own health; fleetd's rules went with it on 2026-11-16): non-critical ones matched next, email only, never to the triage fleet.
 - **No GlitchTip route.** The old `severity=critical → glitchtip` route was removed on 2026-08-05: a matched child route stops the fall-back to the root receiver, so every critical was swallowed, and GlitchTip is a triage-fleet source, so bridging alerts into it would ingest each event twice. The `glitchtip` contact point still exists with a placeholder value; no route uses it.
 - **What is critical:** 16 rules since the 2026-12-03 review ("Severity" above). The 2026-11-01 review (30 days of firings) had demoted `infra-target-down` (59 firings, mostly flapping exporters) and `sec-fail2ban-ban` (routine) to warning.
 
-**Who acts on a firing alert.** The triage fleet (signal-fleet) reads every firing Grafana alert, not a list. When you add a rule:
+**Who acts on a firing alert.** The triage fleet (flotilla's `triage/cycle` routine, code in [flotilla](https://github.com/chipi/flotilla) `signal-fleet/mvp/`) reads every firing Grafana alert, not a list. When you add a rule:
 
 | You want | You do |
 |---|---|
 | the fleet triages it | nothing: it is in by default. Give it a stable `alertname`, `service` and `instance` labels, a symptom `summary`, and a probe hint |
 | only the operator sees it (substrate) | label `meta: "true"` |
-| a new box's issues land in its own repo | add one line to `INSTANCE_REPO_MAP` in `signal-fleet/mvp/filing.py` (today `prod-podcast` → podcast_scraper, everything else → this repo) |
+| a new box's issues land in its own repo | add it to `instance_repo_map` in flotilla's triage installation config (read by `signal-fleet/mvp/filing.py` in flotilla; unmapped instances go to this repo) |
 | never | let NoData or an absent series impersonate an incident: for pushed metrics use `noDataState: OK` plus a paired dead-man rule; for scraped metrics fix the scrape |
 
 `kind=` is a hint for the triager, never a gate; a new `kind` needs no fleet change.
@@ -99,11 +99,11 @@ querying a label slice that only appears after the first bad event ever (`status
 `outcome="error"`, …) gets NoData on a *healthy* system, and Grafana's default `noDataState`
 turns that good news into a permanent `DatasourceNoData` plumbing alert. Set
 `noDataState: OK` on such rules. Rules of record: `fleetd-cycle-failing` (2026-08-02, 6 days
-false-firing) and `delivery-high-bounce`/`delivery-dead-letter` (2026-08-14→30, 16 days).
+false-firing; retired with fleetd 2026-11-16) and `delivery-high-bounce`/`delivery-dead-letter` (2026-08-14→30, 16 days).
 The reverse also matters: for dead-man rules watching a series that SHOULD always exist
 (`prod-ops-health-stale`, `delivery-scheduler-silent`), absence is the incident —
 `noDataState: Alerting` is correct there. Decide which case a new rule is; don't inherit the default.
 
 The strict Grafana provisioning loader validates schema on startup; invalid YAML blocks the container. Check container logs (`docker logs grafana`) if provisioning fails.
 
-Link back to dashboards and observability setup: [../../dashboards/README.md](../../dashboards/README.md) · [../../README.md](../../README.md)
+Link back to dashboards and observability setup: [../../dashboards/README.md](../../dashboards/README.md) · [../../../README.md](../../../README.md)

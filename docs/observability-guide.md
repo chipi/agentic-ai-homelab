@@ -209,7 +209,7 @@ with host metrics including PSI and the `node_drm_*` GPU series, `assistant-*` c
 (`job="ci-runner-sync"`) and LibreChat and mcp-grafana metrics; an `x3-host` timer pushes the container inventory and
 `service_up{box="x3"}` every minute, `dir-usage` pushes directory sizes hourly ([`infra/x3/README.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/x3/README.md)).
 
-**Alerts.** `x3-silent`, `x3-host-stale`, `x3-storage-errors`, `x3-gpu-memory-full`, `infra-inodes-low` (its `/tmp`
+**Alerts.** `x3-silent`, `x3-host-stale`, `x3-storage-errors`, `x3-gpu-memory-full` (dormant since the GPU failure), `infra-inodes-low` (its `/tmp`
 tmpfs ran out of inodes on 2026-12-14), and the CI runner set (`x3-ci-*`, `gh-runner-offline`,
 `gh-runner-version-behind`, `gh-job-queued-long`).
 
