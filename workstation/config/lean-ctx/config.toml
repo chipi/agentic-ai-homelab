@@ -101,6 +101,7 @@ shell_allowlist_extra = [
     "bsdtar",
     "taskset",
     "nice",
+    "age",  # decrypting backups for restores, without the operator's terminal (operator, 2026-12-19)
 ]
 
 [cloud]
