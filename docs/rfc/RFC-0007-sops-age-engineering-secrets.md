@@ -1,11 +1,63 @@
 # RFC-0007 — Engineering secrets in sops + age, per project and environment
 
-**Status:** Proposed (2026-10-17, revised the same day after an independent review)
+**Status:** Accepted (2026-10-17, operator; recorded in RFC-0006's Discussion), **not built**: no rollout step
+had started by 2026-12-19. Prod's part is reconciled with chipi/infra below ("Where things stand").
 **Counter-proposal to:** [RFC-0006](RFC-0006-self-hosted-infisical-engineering-secrets.md)
 (self-hosted Infisical). Same goals, no server.
 **Relates to:** ADR-0006 (decided sops + age for the mini, never implemented), ADR-0010
 (environment names), the [agent access handbook](../recipes/agent-access.md).
-**First projects:** podcast_scraper and orrery.
+**First projects:** podcast_scraper (prod's secrets now in chipi/infra) and orrery.
+
+## Where things stand (2026-12-19)
+
+Checked against this repo, the mini, and chipi/infra (the infra session read `gh secret list` and its
+code on `batch-3/infra`; names and counts only).
+
+**Nothing of the rollout exists.** No `~/secrets.git`, no `bin/secrets`, no sops or age on the mini (the X3 has
+both), no keys generated. The repo's `.sops.yaml` is ADR-0006's unused placeholder. The mini holds about 66
+plaintext `*.env` files in its home (three levels deep, backups and examples excluded), more than the ~20 counted
+in §7.
+
+**Prod moved since this RFC was written.** Its premise "prod's GitHub secrets are in podcast_scraper" is stale:
+
+| Repo | Secrets (2026-12-19) |
+|---|---|
+| chipi/infra | 45 repo-level + 13 in environment `prod` (database role passwords, provider keys, the app's gateway key, a release token). Repo-level: cloud and tailnet credentials, the tofu-state and pg-backup age keys, app runtime secrets (player, operator, jobs), the prod gateway's master key and provider key, backup and storage passwords, observability tokens, registry and cross-repo read tokens |
+| orrery | 1 repo-level + 12 in environment `prod` |
+| podcast_scraper | 4, none of them prod runtime (CI tokens) |
+| closelistening-common / -player / -studio / -integration | 1-2 each, CI read tokens |
+
+How prod works today, and stays (this RFC does not change it):
+
+- **Set by hand:** `gh secret set --repo chipi/infra …`, values pasted from the password manager
+  (chipi/infra `PROD_RUNBOOK.md`). This copy-paste is what `secrets set` + `secrets push` replace.
+- **Delivered:** every surface deploy runs chipi/infra's `stage-prod-secrets` action, writing them to tmpfs
+  files on the VPS that the containers mount (ADR-115's Option A). `restage-prod-secrets.yml` re-stages after
+  a reboot. Rotation today: `gh secret set` + redeploy.
+- **sops in chipi/infra** is used only for the OpenTofu state (ADR-080). ADR-115's sops-in-git path
+  (`prod.enc.yaml`, the VPS age key) was designed and is not in use. chipi/infra has no secrets IADR that
+  this RFC contradicts.
+
+**What this means for the design** (points 2-5 from infra's review, 2026-12-19; point 1 is a recommendation awaiting the operator):
+
+1. **Recommended, not yet decided: prod's source of truth is `<project>/prod.env` in `~/secrets.git`, GitHub secrets stay the transport.**
+   `targets.yaml` maps to chipi/infra and orrery, not podcast_scraper. The alternative is ADR-115's original
+   `prod.enc.yaml` in chipi/infra (private now), decrypted on the box; it puts a decryption key on the VPS and
+   changes a delivery path that works. Infra found nothing in point 1 that breaks its workflows.
+2. **`targets.yaml` must carry the environment split** (`github:env:prod:NAME` versus `github:repo:NAME`).
+   A secret pushed to the wrong level reads as empty, and `stage-prod-secrets` treats most keys as optional,
+   so the deploy would fail late and quietly. `secrets check` compares names, levels and `updated_at` (the
+   API never returns values).
+3. **The app's prod gateway key has two copies that diverge:** a chipi/infra workflow mints the
+   key on the box and writes it to the app's `.env`, and the next deploy reverts it to the stale GitHub
+   copy. Decide which copy is the source before `secrets push` may touch it; until then it is excluded
+   from `targets.yaml`.
+4. **Unrecoverable decryption keys** (the tofu-state and database-backup age keys) keep an escrow copy outside
+   any sops file (the password manager, as today): a sops file is itself encrypted under another age key.
+5. **The VPS-local secrets** (the prod gateway's and Postgres's env files) stay as chipi/infra
+   stages them from GitHub secrets; only their source moves.
+
+The rollout below still applies, with step 4 reading "podcast (chipi/infra)".
 
 ## Why not RFC-0006 as written
 

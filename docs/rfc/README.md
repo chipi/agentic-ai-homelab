@@ -39,8 +39,8 @@ landed on an answer.
 - [RFC-0003 — Signal-to-action fleet (o11y triage: dismiss / file / escalate)](https://github.com/chipi/flotilla/blob/main/docs/history/origin/RFC-0003-signal-to-action-fleet.md) — *moved to flotilla 2026-11-17 (its history)*
 - [RFC-0004 — fleetd: the fleet supervisor daemon](https://github.com/chipi/flotilla/blob/main/docs/history/origin/RFC-0004-fleetd-supervisor.md) — *moved to flotilla 2026-11-17 (its history)*
 - [RFC-0005 — Fleet 3 v1: unattended recovery of prod after a reboot](https://github.com/chipi/flotilla/blob/main/docs/history/origin/RFC-0005-remediation-fleet-post-reboot-recovery.md) — *moved to flotilla 2026-11-17 (its history)*
-- [RFC-0006 — Self-hosted Infisical on the Mac mini for engineering secrets](RFC-0006-self-hosted-infisical-engineering-secrets.md) — *Proposed*
-- [RFC-0007 — Engineering secrets in sops + age, per project and environment](RFC-0007-sops-age-engineering-secrets.md) — *Proposed* (counter-proposal to RFC-0006)
+- [RFC-0006 — Self-hosted Infisical on the Mac mini for engineering secrets](RFC-0006-self-hosted-infisical-engineering-secrets.md) — *Rejected 2026-10-17* (RFC-0007 chosen)
+- [RFC-0007 — Engineering secrets in sops + age, per project and environment](RFC-0007-sops-age-engineering-secrets.md) — *Accepted 2026-10-17, not built*; prod part reconciled with chipi/infra 2026-12-19
 - [RFC-0008 — A local assistant on the X3, and the X3 as a deployment surface](RFC-0008-x3-local-assistant.md) — *Accepted*; steps 1 and 2 built, step 3 not started; the X3's GPU failed 2026-12-07 and the assistant runs on the DGX
 - [RFC-0009 — Service levels: SLIs and SLOs for every service, shown on the Hub](RFC-0009-service-slos.md) — *Accepted*, built (2026-11-16)
 - [RFC-0010 — What n8n is for on the homelab, and which flows to build](RFC-0010-n8n-flows.md) — *Accepted*

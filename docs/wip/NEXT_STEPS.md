@@ -25,11 +25,12 @@ Main is at `ff03493` plus this review's commit. What changed since the last refr
   (`infra/n8n/README.md`, 7d2fd5f); reconnecting is its own item (X3 assistant section).
 - **Hub:** vendor balances are built (edd4658); the live look on the mini is still to do (Small, below).
 
-Open decision for the operator, to be discussed next:
+Open decision for the operator:
 
-- [ ] **Secrets management: [RFC-0006](../rfc/RFC-0006-self-hosted-infisical-engineering-secrets.md) (self-hosted
-      Infisical) or [RFC-0007](../rfc/RFC-0007-sops-age-engineering-secrets.md) (SOPS with age).** Not decided; no
-      work starts until the operator picks.
+- [ ] **Secrets: build [RFC-0007](../rfc/RFC-0007-sops-age-engineering-secrets.md) (sops + age).** Chosen
+      2026-10-17 over RFC-0006 (status lines corrected 2026-12-19), never built. Open: confirm prod's source of
+      truth (RFC-0007 "Where things stand", point 1), which copy of the app's prod gateway key is the source (point 3), then the
+      rollout from step 1 (installing sops + age on the mini is a new dependency: operator's go).
 
 Carried from the 2026-12-12 handover (closed 2026-12-19):
 

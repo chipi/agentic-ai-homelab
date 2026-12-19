@@ -1,6 +1,6 @@
 # RFC-0006 — Self-hosted Infisical on the Mac mini for engineering secrets
 
-**Status:** Proposed (2026-10-17)
+**Status:** Rejected (2026-10-17, operator: the server-less [RFC-0007](RFC-0007-sops-age-engineering-secrets.md) was chosen instead; see Discussion). Status line corrected 2026-12-19.
 **Runs on:** the `homelab` Mac mini, as a production stack (not the dev engine, ADR-0009).
 **Serves:** the operator's Mac laptop, the Mac mini, the Linux dev workstation, and the agents
 running on them.
@@ -224,3 +224,5 @@ Design questions for the operator and the homelab agent:
   identities and custom (environment/folder-scoped) roles need a licence when self-hosted, and the
   CLI caches fetched secrets for offline use (storage undocumented). The operator chose the
   server-less counter-proposal, [RFC-0007](RFC-0007-sops-age-engineering-secrets.md) (sops + age).
+- 2026-12-19 — Status line corrected to Rejected: the choice above was recorded here but the status had stayed
+  "Proposed" for two months.
