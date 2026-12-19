@@ -10,6 +10,8 @@ here is tracked in git, so it's findable and diffable.
   next, gotchas.
 - `optiplex-rollout.md` — bringing up the two OptiPlexes (2026-12-07); the provisioning is on branch
   `optiplex-provision`.
+- `lean-ctx-usefulness-2026-12-19.md` — whether lean-ctx still earns its place: what it really does to the
+  agents' context (transcripts and a with/without run), what it costs, and options.
 - `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (see the handover).
 
 Ten notes were folded into the docs on 2026-12-12 ([history 0011](../history/0011-wip-notes-folded.md)); the
