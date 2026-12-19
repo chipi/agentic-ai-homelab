@@ -93,6 +93,7 @@ nav:
     - Slack for operations: recipes/slack-ops.md
     - Observability endpoints (obs name): recipes/observability-endpoints.md
     - Observability correlation (walking one request): recipes/observability-correlation.md
+    - "Observability guide: every system": observability-guide.md
     - Observability dependency & blast-radius map: observability-dependency-map.md
     - Consuming homelab services (${VAR} substitution): recipes/consuming-homelab-services.md
     - Token management (lean-ctx): recipes/token-management-lean-ctx-rtk.md

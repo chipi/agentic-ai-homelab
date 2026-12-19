@@ -1,5 +1,11 @@
 # Observability dependency & blast-radius map
 
+> **2026-12-19:** the system-by-system view (what each system emits, where it lands, how to look, what alerts, what
+> breaks) is now the [observability guide](observability-guide.md); this page stays the credential and blast-radius
+> map. The fleet paths below (`signal-fleet/…`, `fleetd`) are in the [flotilla](https://github.com/chipi/flotilla)
+> repo since 2026-11-16, where the triage fleet runs as `triage/cycle`; its env files are still `~/signal-fleet/*.env`
+> on the mini.
+
 **Why this exists:** on 2026-08-16/17 a chain of "obvious" changes cascaded into
 hidden breakage we only found by practice — and failed a few times first:
 
