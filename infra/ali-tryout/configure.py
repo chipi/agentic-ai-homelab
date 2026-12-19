@@ -104,7 +104,10 @@ tiers = {t: tier_alias(t) for t in ("opus", "haiku", "fable")}
 # moves it. 983,616 today, against the 131,072 every model used to share.
 GW_CONTEXT = min(ctx_of(m) for m in models)
 (DIR / "env").write_text(f"base_url={BASE}\ndefault={default}\nopus={tiers['opus']}\nhaiku={tiers['haiku']}\nfable={tiers['fable']}\nmax_context={GW_CONTEXT}\n")
-write_json(DIR / "claude-gw-settings.json", {"modelPicker": {"replaceBuiltInOptions": True, "options": [
+# The fable tier as a setting of this launch, not only an export of the wrapper: user settings env outranks a process
+# export, and ~/.claude/settings.json pins fable to Anthropic for plain `claude` (2026-12-19), so the gateway mapping
+# must come from --settings, which outranks user settings.
+write_json(DIR / "claude-gw-settings.json", {"env": {"ANTHROPIC_DEFAULT_FABLE_MODEL": tiers["fable"]}, "modelPicker": {"replaceBuiltInOptions": True, "options": [
     {"model": m["alias"], "label": m["label"], "description": "Alibaba token plan, via the homelab LiteLLM"}
     for m in models]}})
 CLAUDE_TOOLS = {"read": ["Read"], "grep": ["Grep"], "glob": ["Glob"], "bash": ["Bash"], "edit": ["Edit"],

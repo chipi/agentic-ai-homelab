@@ -228,6 +228,7 @@
   "skipWorkflowUsageWarning": true,
   "env": {
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
-    "CLAUDE_CODE_TMPDIR": "$HOME/.cache/claude-tmp"
+    "CLAUDE_CODE_TMPDIR": "$HOME/.cache/claude-tmp",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL": "claude-fable-5-1"
   }
 }
