@@ -29,8 +29,9 @@ Open decision for the operator:
 
 - [ ] **Secrets: build [RFC-0007](../rfc/RFC-0007-sops-age-engineering-secrets.md) (sops + age).** Chosen
       2026-10-17 over RFC-0006, never built. Prod design confirmed 2026-12-19 (encrypted files on the mini, pushed
-      to chipi/infra's GitHub secrets). Waiting on: infra's proposal for the app's prod gateway key (two copies,
-      RFC-0007 point 3), and the operator's go to install sops + age on the mini (rollout step 1; "install later",
+      to chipi/infra's GitHub secrets). Waiting on: the prod session (offline 2026-12-19) to carry out the approved
+      gateway-key proposal and the read-only key-list check (RFC-0007 point 3; only the prod session works on
+      prod), and the operator's go to install sops + age on the mini (rollout step 1; "install later",
       2026-12-19).
 
 Carried from the 2026-12-12 handover (closed 2026-12-19):
