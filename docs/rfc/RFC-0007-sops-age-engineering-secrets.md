@@ -66,8 +66,12 @@ How prod works today, and stays (this RFC does not change it):
      deploys stage it, and only then revoke the old key (an opt-in step deleting the alias's other keys), so
      there is no 401 window;
    - a read-only drift check: the box's gateway answers 200 to the GitHub value.
-   Not verified yet: whether the live gateway still holds an older key from the August mint (a read-only
-   prod check; the operator's go 2026-12-19, for the prod session).
+   **Correction (infra, 2026-12-19, from the prod session's read of the key list):** the divergence is real, not
+   latent. Prod's gateway holds two podcast keys from August: the one matching the GitHub secret has no spend,
+   and the other carries the app's spend (about $10). So the apps appear to use a key that is not the GitHub
+   secret. The prod session is checking which key the app containers hold. Until that is answered nothing is
+   revoked and the "revoke the other keys" step must not run. The proposal stands, but the first rotation starts
+   from the key the apps really use.
 4. **Unrecoverable decryption keys** (the tofu-state and database-backup age keys) keep an escrow copy outside
    any sops file (the password manager, as today): a sops file is itself encrypted under another age key.
 5. **The VPS-local secrets** (the prod gateway's and Postgres's env files) stay as chipi/infra
