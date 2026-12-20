@@ -1,5 +1,10 @@
 # The X3 staging engine (robotics-lab)
 
+!!! note "Cut-over withdrawn (2026-12-20)"
+    robotics-lab will not move to this engine: its stack moves to the new OptiPlex machines instead
+    ([optiplex rollout](../wip/optiplex-rollout.md)). The engine stays documented until the operator decides
+    whether to retire it (ADR-0013).
+
 robotics-lab's staging stack runs on its own Docker engine on the X3: its own containerd and
 dockerd, a socket only the service user `robotics` can open, and one sudoers-allowed deploy
 script. Why: [ADR-0013](../adr/ADR-0013-x3-staging-docker-engine.md).

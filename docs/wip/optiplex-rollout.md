@@ -36,6 +36,13 @@ run on a real box yet.
 5. **`svc-1` prepared for what step 4 moves**: storage layout, backups (ADR-0014), routing. Then the moves,
    one service at a time.
 
+**Waiting tenants** (tell each one when its box is ready: the host name, how agents reach it, which Docker engine
+or context, and where data and state live):
+
+- **robotics-lab** (session "robotics lab", 2026-12-20): its stack, Mission Control and the Observatory (compose
+  project `robotics-lab`, today on the X3's shared `default` engine), moves to the new machines instead of the X3's
+  `staging` engine; its X3 staging cut-over is withdrawn.
+
 ## Hardware
 
 - **RAM.** Both boxes go to 32 GB (operator, 2026-12-07):
