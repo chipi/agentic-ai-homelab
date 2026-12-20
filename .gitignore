@@ -58,6 +58,8 @@ site/
 
 # lean-ctx runtime cache
 .lean-ctx/
+# lean-ctx's config-migration receipts, written next to the linked config.toml
+workstation/config/lean-ctx/*.v4-migration*.json
 
 # workstation/ — never commit filled secret config, only *.example
 workstation/claude/settings.json

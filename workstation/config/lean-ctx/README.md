@@ -7,6 +7,13 @@ one install serves every project and every agent, so no project may become its
 
 ## Setup since 2026-12-19: 3.12.24, governor
 
+**Versions and the v4 config (2026-12-20):** the X3 runs 3.12.24 (release binary), the MBP 3.12.25 (Homebrew; it
+has no 3.12.24, and 3.12.20 or later has everything below). `config.toml` is in lean-ctx's v4 form: the legacy keys
+its migration drops (`ultra_compact`, `output_density`, `terse_agent`, `[cloud]`, several `[autonomy]` and
+`[memory.gotcha]` keys) are gone and its `[governor]` defaults are written out, copied from the MBP's migration
+output. Without that, lean-ctx rewrote the file through the symlink on the MBP (whose checkout is under `$HOME`) and
+left `*.v4-migration*.json` receipts beside it; those are git-ignored now.
+
 Claude Code runs lean-ctx's **governor setup** (`lean-ctx init --agent claude --mode governor --no-shell-hook`, pinned
 by `[governor.pinned]` here): agents keep the native Read, Bash, Grep and Glob, and lean-ctx works through hooks only.
 

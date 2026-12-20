@@ -1,6 +1,4 @@
-ultra_compact = false
 tee_mode = "failures"
-output_density = "normal"
 checkpoint_interval = 15
 excluded_commands = []
 passthrough_urls = []
@@ -11,7 +9,6 @@ buddy_enabled = true
 redirect_exclude = []
 disabled_tools = []
 extra_ignore_patterns = []
-terse_agent = "off"
 compression_level = "off"
 allow_paths = []
 content_defined_chunking = false
@@ -104,17 +101,9 @@ shell_allowlist_extra = [
     "age",  # decrypting backups for restores, without the operator's terminal (operator, 2026-12-19)
 ]
 
-[cloud]
-contribute_enabled = false
-
 [autonomy]
 enabled = true
-auto_preload = true
-auto_dedup = true
-auto_related = true
 auto_consolidate = true
-silent_preload = true
-dedup_threshold = 8
 consolidate_every_calls = 25
 consolidate_cooldown_secs = 120
 
@@ -165,10 +154,6 @@ max_facts = 2000
 
 [memory.gotcha]
 max_gotchas_per_project = 100
-retrieval_budget_per_room = 10
-default_decay_rate = 0.03
-
-[memory.gotcha.category_decay_overrides]
 
 [updates]
 auto_update = false  # the MBP self-updated outside Homebrew on 2026-11-20; upgrades are deliberate
@@ -177,6 +162,15 @@ auto_update = false  # the MBP self-updated outside Homebrew on 2026-11-20; upgr
 # 3.12 defaults telemetry on and resets an old opt-out unless the preference is explicit
 enabled = false
 preference = "explicitly_disabled"
+
+[governor]
+r1_read = "on"
+r1_bash = "on"
+r2 = "on"
+r3 = "shadow"
+r4 = "on"
+r5 = "on"
+r6 = "on"
 
 [governor.pinned]
 claude = "governor"  # the governor setup (native tools + lean-ctx hook govern); no lean-ctx update moves it back to hybrid
