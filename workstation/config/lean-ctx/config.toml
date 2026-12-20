@@ -28,6 +28,7 @@ shell_allowlist_extra = [
     "chromium",
     "claude",
     "evh",
+    "skillevaluator",  # NVIDIA SkillEvaluator CLI (uv tool), keyless Tier 1 scans of our skills (operator, 2026-12-20)
     "gitleaks",
     "docker",
     "python3.12",
