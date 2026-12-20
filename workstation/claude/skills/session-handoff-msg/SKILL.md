@@ -1,6 +1,6 @@
 ---
 name: session-handoff-msg
-description: Check a message to another Claude session (ingestion, mobile, homelab, orrery, a subagent) before sending it — refuses leftover placeholders (<ids>, {x}, $VAR, TODO, a bare ALL_CAPS_TOKEN) and any state claim (held, deployed, applied, pushed, approved, verified, green, done …) that has no proof command passing right now. Use before every SendMessage that asks another session to confirm, decide or act, or that tells it what state prod or a job is in.
+description: Check a message to another Claude session (ingestion, mobile, homelab, orrery, a subagent) before sending it — refuses leftover placeholders ({ids}, {x}, $VAR, TODO, a bare ALL_CAPS_TOKEN) and any state claim (held, deployed, applied, pushed, approved, verified, green, done …) that has no proof command passing right now. Use before every SendMessage that asks another session to confirm, decide or act, or that tells it what state prod or a job is in.
 ---
 
 # session-handoff-msg
