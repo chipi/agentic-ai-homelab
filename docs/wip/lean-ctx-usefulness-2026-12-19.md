@@ -112,3 +112,37 @@ Method: scripts in the session scratchpad (`lc_transcripts.py`, `lc_inject.py`, 
 The operator chose to upgrade and switch: lean-ctx 3.12.24, the governor setup, `shell_allow_inline_scripts = true`,
 telemetry explicitly off. What changed and how to roll back: `workstation/config/lean-ctx/README.md`. opencode and
 Codex still have the lean-ctx MCP tools (hybrid); not changed.
+
+## Re-measurement (yardstick fixed 2026-12-20, before any governor data)
+
+Script: [`lean_ctx_measure.py`](https://github.com/chipi/agentic-ai-homelab/blob/main/docs/wip/lean_ctx_measure.py), one
+method for every window. A session counts by when it **started** (it keeps the hooks it started with; a subagent is
+dated by its parent). On 2026-12-20 no session had started since the switch: all 17 active X3 sessions predate it,
+so there was no governor data yet.
+
+Baseline, the X3, sessions started 2026-09-19 to 2026-12-19 07:14Z (`--since 2026-09-19T07:14 --until 2026-12-19T07:14`):
+
+| Measure | Baseline |
+|---|---|
+| sessions (main) / active days | 3,582 (237) / 70 |
+| refused by lean-ctx | 4,747: 67.8 per active day, 0.83% of tool results |
+| killed by lean-ctx | 11 |
+| unchanged stubs | 441, covering 65,254 file lines not re-sent |
+| median peak context, main sessions with >=20 tool calls (54) | 467,352 tokens |
+| median tokens per tool result, same sessions | 244 |
+
+(Friday's 3,954 refusals came from narrower patterns and window; this table is the baseline from here on.)
+
+**When:** two weeks of work after the operator restarts the sessions (planned 2026-12-20/21), so on or after
+**2027-01-04**, and only with at least 20 main sessions of >=20 tool calls in the window
+(`--since <restart time>`). The MBP is measured the same way in its own session once it runs the governor setup.
+
+**Reading, proposed before the data** (the operator decides):
+
+- Friction: refusals per active day should fall well below 67.8 (inline scripts are allowed now); kills should be 0.
+- Value: what the `govern` hook saves (unchanged stubs and outlines, in file lines) against the window's tool-result
+  volume, and whether median peak context moves from 467k.
+- If friction falls and the saving is real, keep the governor setup. If the saving stays near zero, lean-ctx is
+  worth only its shell policy, and option 2 above (policy only) or option 1 (remove) comes back.
+
+Not covered by this method: answer quality, the prompt cache (chars/4 overstates cost), and other harnesses.

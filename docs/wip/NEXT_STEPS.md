@@ -34,6 +34,11 @@ Open decision for the operator:
       prod), and the operator's go to install sops + age on the mini (rollout step 1; "install later",
       2026-12-19).
 
+- [ ] **lean-ctx governor: measure it on or after 2027-01-04** (two weeks after the session restarts), with
+      `python3 docs/wip/lean_ctx_measure.py --since <restart time>` against the baseline in
+      [the usefulness note](lean-ctx-usefulness-2026-12-19.md#re-measurement-yardstick-fixed-2026-12-20-before-any-governor-data);
+      needs >=20 main sessions of >=20 tool calls. The MBP the same way, in its own session.
+
 Carried from the 2026-12-12 handover (closed 2026-12-19):
 
 - [ ] **The triage shadow's `GITHUB_READ_TOKEN` is the live write PAT** (open since 2026-12-16, operator: "only (a)

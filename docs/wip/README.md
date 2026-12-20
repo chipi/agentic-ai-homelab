@@ -10,6 +10,8 @@ here is tracked in git, so it's findable and diffable.
   `optiplex-provision`.
 - `lean-ctx-usefulness-2026-12-19.md` — whether lean-ctx still earns its place: what it really does to the
   agents' context (transcripts and a with/without run), what it costs, and options.
+- `lean_ctx_measure.py` — the lean-ctx numbers for any window of sessions (baseline and the governor re-measurement,
+  due on or after 2027-01-04).
 - `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (open in `NEXT_STEPS.md`).
 
 Ten notes were folded into the docs on 2026-12-12 ([history 0011](../history/0011-wip-notes-folded.md)); the
