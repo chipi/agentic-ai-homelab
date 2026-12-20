@@ -11,7 +11,7 @@ the same box for its own runs.
   --ff-only` + a restart deploys a change. Recipe: `docs/recipes/x3-deploy.md`.
 - **User units only** (`systemctl --user`, linger is on). No root on this box for our services;
   the operator runs the few `sudo` steps (ufw, `tailscale serve`) by hand. **The one exception:
-  robotics-lab's staging engine** (ADR-0013): `containerd-staging` and `docker-staging` system units, the
+  the staging engine** (ADR-0013; built for robotics-lab, now Outpost, whose cut-over was withdrawn 2026-12-20): `containerd-staging` and `docker-staging` system units, the
   `robotics-staging-deploy` script and its sudoers rule, installed by the operator with
   `x3-staging-engine-setup.sh`. Agents reach staging only through `sudo -n robotics-staging-deploy`, and
   `up`/`rollback` only with the operator's go (`docs/recipes/x3-staging-engine.md`).

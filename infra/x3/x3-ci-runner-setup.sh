@@ -2,7 +2,7 @@
 # The X3 — self-hosted GitHub Actions runners for the private repos (ADR-0015): a service user
 # `gh-runner` outside the docker group, and per runner a container on its own rootless Docker engine.
 # Everything gh-runner runs is capped together in its user slice (12 cores, 48 GB), so CI cannot
-# starve the operator's sessions or robotics-lab. The system engine is never touched.
+# starve the operator's sessions or Outpost (was robotics-lab). The system engine is never touched.
 #
 # Idempotent. Run as root from the deploy checkout:
 #   sudo bash ~/deploy/agentic-ai-homelab/infra/x3/x3-ci-runner-setup.sh

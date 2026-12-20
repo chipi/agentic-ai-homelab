@@ -26,7 +26,7 @@ const E = process.env;
 // on the repos that have the X3's (the token holds Administration: Read on those alone).
 const list = (v, d) => (v || d).split(',').map(s => s.trim()).filter(Boolean);
 const RUNNER_REPOS = list(E.HUB_CI_RUNNER_REPOS, 'chipi/closelistening-studio,chipi/closelistening-common,chipi/closelistening-player,chipi/closelistening-integration,chipi/infra');
-const REPOS = list(E.HUB_CI_REPOS, RUNNER_REPOS.join(',') + ',chipi/podcast_scraper,chipi/orrery,chipi/eval-harness,chipi/flotilla,chipi/agentic-ai-homelab,chipi/robotics-lab,chipi/recce,chipi/humancopilot.eu,chipi/home-automation,chipi/eu-tech-reg');
+const REPOS = list(E.HUB_CI_REPOS, RUNNER_REPOS.join(',') + ',chipi/podcast_scraper,chipi/orrery,chipi/eval-harness,chipi/flotilla,chipi/agentic-ai-homelab,chipi/outpost,chipi/recce,chipi/humancopilot.eu,chipi/home-automation,chipi/eu-tech-reg');
 const TOKEN_FILE = E.HUB_CI_TOKEN_FILE || S.FILES.github;
 const OUT = E.HUB_CI_OUT || path.join(__dirname, 'www/ci.json');
 const STATE = path.join(path.dirname(OUT), 'ci-state.json');

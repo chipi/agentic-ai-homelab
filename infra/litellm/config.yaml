@@ -815,7 +815,7 @@ model_list:
       model: openrouter/openai/gpt-5.5
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
 
-  # ── the robot brain (chipi/robotics-lab), phase 1, 2026-11-13 ──────────────────
+  # ── the robot brain (chipi/outpost, was robotics-lab), phase 1, 2026-11-13 ────
   #
   # The brain calls these two aliases, never a provider: robot-vlm for camera frames
   # ("which room, where is the table"), robot-planner for the instruction's tool calls.

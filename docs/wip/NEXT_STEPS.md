@@ -125,7 +125,7 @@ kernel (btrfs with zstd compression + fs-verity), not the stored data. Not prove
 2026-12-19 (needs the live host).
 
 - [ ] **In the window, in this order:**
-  1. stop or let finish whatever runs on the X3 (CI runners, flotilla's remote containers, robotics-lab);
+  1. stop or let finish whatever runs on the X3 (CI runners, flotilla's remote containers, Outpost);
   2. system update (`sudo pacman -Syu`: kernel, containerd, docker, btrfs-progs), read what moved;
   3. reboot.
 - [ ] **After the reboot:** watch the kernel log for a while. check: `journalctl -k --since "-1 hour" | grep -c
@@ -438,7 +438,7 @@ adopts a piece, delete homelab's copy in the same change (dashboards share uids)
      host). GitHub Releases keep running until 14 green nights (from 2026-11-30 04:30 local).
      - restic 0.20 ignores `RESTIC_SFTP_COMMAND` in the environment ("Host key verification failed"): the script
        passes it as `-o sftp.command`. The X3's and DGX's `restic.env` need the same when their steps start.
-  4. X3: robotics-lab after its cut-over, from its keep table: `sqlite3 .backup` of `mission-control.sqlite`;
+  4. X3: robotics-lab after its cut-over (withdrawn 2026-12-20: Outpost, as it is now named, moves to the OptiPlex `svc-1` instead), from its keep table: `sqlite3 .backup` of `mission-control.sqlite`;
      `state/mission-control`, `state/deploy/*.json` + `state/deploy/robotics-lab/`, `data`, `data-archive`.
      Leave out the Observatory index and its backups, `deploy/trees`. Plus the runbook's `.env` files.
      A system timer as `robotics`.
@@ -448,7 +448,7 @@ adopts a piece, delete homelab's copy in the same change (dashboards share uids)
   7. Monthly restore test on the mini, with a metric and an alert.
   - Open: why the mini's 2026-11-21 night failed (`OFFSITE FAIL: no files for stamp 20261121-043004`), and whether
     `homelab-backup-offsite-stale` fired (11-20 03:50Z to 11-22 03:46Z is 48 h).
-  - Open: the box's usage against 1 TB (asked of infra). robotics-lab's data is estimated at 5-10 GB/month in batch weeks.
+  - Open: the box's usage against 1 TB (asked of infra). Outpost's (robotics-lab's) data is estimated at 5-10 GB/month in batch weeks.
   - X3 tools: `sqlite3` present; `age`/`rclone` only as the operator's mise shims; `restic` absent.
 - [ ] **Idea, backlog (operator, 2026-11-24: not now):** take the operator's uid out of the `docker` group,
       as the dev setup tightens. Today any agent can reach root through the system socket (`docker run -v /:/host`),

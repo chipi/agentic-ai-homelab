@@ -1,6 +1,8 @@
 # ADR-0013 — A staging Docker engine on the X3 for robotics-lab, behind its own socket and a sudo-only deploy
 
-**Status:** Accepted (2026-11-24): installed on the X3 by the operator the same day. It was
+**Status:** Accepted (2026-11-24): installed on the X3 by the operator the same day. **Its tenant
+will not use it** (2026-12-20): robotics-lab, renamed Outpost (`chipi/outpost`), moves to the OptiPlex
+`svc-1` instead; whether to retire the engine is the operator's open decision. It was
 written as robotics-lab's *prod* engine and renamed to *staging* the same day (operator): dev
 is the worktrees and the shared engine, staging is this engine, and prod comes later, possibly
 on a Hetzner VPS. The files were tested as a normal user before the install; the setup script

@@ -39,8 +39,8 @@ run on a real box yet.
 **Waiting tenants** (tell each one when its box is ready: the host name, how agents reach it, which Docker engine
 or context, and where data and state live):
 
-- **robotics-lab** (session "robotics lab", 2026-12-20): its stack, Mission Control and the Observatory (compose
-  project `robotics-lab`, today on the X3's shared `default` engine), moves to the new machines instead of the X3's
+- **Outpost** (`chipi/outpost`, was robotics-lab; session "robotics lab", 2026-12-20): its stack, Mission Control and the Observatory (compose
+  project `robotics-lab` as of 2026-12-20, today on the X3's shared `default` engine), moves to the new machines instead of the X3's
   `staging` engine; its X3 staging cut-over is withdrawn.
 
 ## Hardware

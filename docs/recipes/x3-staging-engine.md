@@ -1,7 +1,7 @@
-# The X3 staging engine (robotics-lab)
+# The X3 staging engine (robotics-lab, now Outpost)
 
 !!! note "Cut-over withdrawn (2026-12-20)"
-    robotics-lab will not move to this engine: its stack moves to the new OptiPlex machines instead
+    Outpost (robotics-lab until 2026-12-20) will not move to this engine: its stack moves to the new OptiPlex machines instead
     ([optiplex rollout](../wip/optiplex-rollout.md)). The engine stays documented until the operator decides
     whether to retire it (ADR-0013).
 

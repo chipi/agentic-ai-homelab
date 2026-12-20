@@ -2,7 +2,7 @@
 
 ## Why this exists
 
-The robotics lab (`chipi/robotics-lab`) trains walking policies for Pollen Robotics' Microduck with
+Outpost (`chipi/outpost`, the robotics lab, named robotics-lab until 2026-12-20) trains walking policies for Pollen Robotics' Microduck with
 [`microduck_rl`](https://github.com/pollen-robotics/microduck_rl): mjlab (MuJoCo Warp on CUDA) and rsl_rl
 PPO, Python 3.12 via uv. It needs a CUDA GPU; the DGX's GB10 is the one we have. Training holds the GPU
 for an hour or more, so it is a GPU mode like the vLLM slots: `gpu-mode-swap.sh robotics` brings the
