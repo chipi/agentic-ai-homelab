@@ -75,6 +75,13 @@ sudo, failure modes): [`bin/README.md`](bin/README.md).
   DCGM, DGX — Services)
 - Systems index: [`infra/README.md`](../README.md)
 
+## NVIDIA's DGX Spark skill
+
+The DGX is a DGX Spark Founders Edition (GB10). NVIDIA's `dgx-spark-skills` (identification, known issues, updates,
+recovery, Field Diagnostics, support evidence) is copied into
+[`workstation/claude/skills/dgx-spark-skills/`](../../workstation/claude/skills/dgx-spark-skills/SOURCE.md); its
+`SOURCE.md` shows how to run its helpers against this box from the X3.
+
 ## GPU memory per process
 
 The GB10 is unified memory, so DCGM cannot report framebuffer use and `nvidia-smi` shows N/A
