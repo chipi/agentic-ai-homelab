@@ -13,6 +13,12 @@ RUN sed -i -E 's#http://(archive|security)\.ubuntu\.com/#http://nl.archive.ubunt
 RUN apt-get update \
  && apt-get install -y --no-install-recommends build-essential pkg-config wget zip xz-utils zstd file rsync \
  && rm -rf /var/lib/apt/lists/*
+# ffmpeg and its shared libraries (torchcodec and pyannote import them; Whisper runs the binary): public's
+# install-ffmpeg action installs them in every Common and Player test job, 87 packages that took a 92 s median on
+# the X3 (up to 7 min; 237 runs to 2026-12-21), almost all unpacking. In the image its install is a no-op.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
 # The browsers' system libraries, which GitHub's VMs have (they ship Firefox and Chrome): Playwright's
 # Firefox stopped at "Host system is missing dependencies to run browsers" (integration's stack test,
 # 2026-11-26). The list is the one Playwright printed.
