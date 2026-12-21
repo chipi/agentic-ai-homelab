@@ -14,8 +14,8 @@
 #       docker@<instance>, and delete the runner in the repo's Settings → Actions → Runners; then
 #       loginctl disable-linger gh-runner;
 #       userdel -r gh-runner; remove /etc/systemd/system/user-<uid>.slice.d/50-ci-cap.conf,
-#       /usr/local/bin/dockerd-rootless.sh, /etc/ci-runner, /etc/apparmor.d/usr.bin.rootlesskit
-#       (apparmor_parser -R it first) and the gh-runner lines in /etc/subuid and /etc/subgid;
+#       /usr/local/bin/dockerd-rootless.sh, /etc/ci-runner, /etc/apparmor.d/usr.bin.rootlesskit if this
+#       script wrote it (apparmor_parser -R it first; not the distro's /etc/apparmor.d/rootlesskit) and the gh-runner lines in /etc/subuid and /etc/subgid;
 #       apt-get purge slirp4netns dbus-user-session (docker-ce-rootless-extras stays with bootstrap.sh).
 set -uo pipefail
 
@@ -65,11 +65,20 @@ else
   bad "apt: rootlesskit, newuidmap or slirp4netns missing (run bootstrap.sh ci-1 first, or: apt-get install slirp4netns dbus-user-session docker-ce-rootless-extras uidmap)"
 fi
 
-step "AppArmor: Ubuntu (24.04 and later) denies a user namespace to unconfined programs; rootlesskit gets a profile that allows it"
+step "AppArmor: Ubuntu (24.04 and later) denies a user namespace to unconfined programs; rootlesskit needs a profile that allows it"
+# 26.04's apparmor package ships one (/etc/apparmor.d/rootlesskit). A second profile for the same path makes the two
+# conflict, neither attaches, and rootlesskit fails with "fork/exec /proc/self/exe: operation not permitted"
+# (ci-1, 2026-12-21). So: the distro's profile when there is one, ours only when there is none.
 if RK=$(readlink -f "$(command -v rootlesskit)") && [ -n "$RK" ]; then
-  PROFILE=/etc/apparmor.d/$(echo "${RK#/}" | tr / .)
-  printf 'abi <abi/4.0>,\ninclude <tunables/global>\n\n%s flags=(unconfined) {\n  userns,\n\n  include if exists <local/%s>\n}\n' "$RK" "$(basename "$PROFILE")" > "$PROFILE"
-  apparmor_parser -r "$PROFILE" && ok "$PROFILE (kernel.apparmor_restrict_unprivileged_userns=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent))" || bad "apparmor_parser -r $PROFILE"
+  OURS=/etc/apparmor.d/$(echo "${RK#/}" | tr / .)
+  if [ -f /etc/apparmor.d/rootlesskit ] && grep -q "profile rootlesskit $RK " /etc/apparmor.d/rootlesskit; then
+    if [ -f "$OURS" ]; then apparmor_parser -R "$OURS" >/dev/null 2>&1; rm -f "$OURS"; fi
+    apparmor_parser -r /etc/apparmor.d/rootlesskit && ok "the distro's /etc/apparmor.d/rootlesskit covers $RK" || bad "apparmor_parser -r /etc/apparmor.d/rootlesskit"
+  else
+    printf 'abi <abi/4.0>,\ninclude <tunables/global>\n\n%s flags=(unconfined) {\n  userns,\n\n  include if exists <local/%s>\n}\n' "$RK" "$(basename "$OURS")" > "$OURS"
+    apparmor_parser -r "$OURS" && ok "$OURS" || bad "apparmor_parser -r $OURS"
+  fi
+  echo "      kernel.apparmor_restrict_unprivileged_userns=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
 else
   bad "no rootlesskit, so no AppArmor profile for it"
 fi
@@ -96,8 +105,6 @@ mkdir -p "$d"
 printf '[Slice]\nCPUQuota=%s\nAllowedCPUs=%s\nMemoryMax=%sM\nMemoryHigh=%sM\n' "$CPU_QUOTA" "$CPU_SET" "$MEM_MAX_MB" "$MEM_HIGH_MB" > "$d/50-ci-cap.conf"
 systemctl daemon-reload
 ok "$(systemctl show "user-$UID_R.slice" -p CPUQuotaPerSecUSec -p AllowedCPUs -p MemoryMax | tr '\n' ' ')"
-eff=$(cat "/sys/fs/cgroup/user.slice/user-$UID_R.slice/cpuset.cpus.effective" 2>/dev/null)
-[ "$eff" = "$CPU_SET" ] && ok "cpuset.cpus.effective $eff" || bad "cpuset.cpus.effective is '$eff', not $CPU_SET"
 
 step "this box's runner settings: /etc/ci-runner/host.env (name prefix, label, disk caps), root-owned"
 # The name and label are written whatever the disk says: without the file register.sh would name a runner x3-…
@@ -118,6 +125,9 @@ step "linger: $U's user manager runs without a login"
 loginctl enable-linger "$U"
 for i in $(seq 20); do [ -S "/run/user/$UID_R/bus" ] && break; sleep 0.5; done
 [ -S "/run/user/$UID_R/bus" ] && ok "user manager up" || bad "no user manager for $U"
+# The slice's cgroup exists only once the user manager runs, so the cap's cpuset is checked here, not above
+eff=$(cat "/sys/fs/cgroup/user.slice/user-$UID_R.slice/cpuset.cpus.effective" 2>/dev/null)
+[ "$eff" = "$CPU_SET" ] && ok "cpuset.cpus.effective $eff" || bad "cpuset.cpus.effective is '$eff', not $CPU_SET"
 
 
 step "units and runner files in $HOMEDIR"
