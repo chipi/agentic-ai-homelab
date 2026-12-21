@@ -143,7 +143,7 @@ table.models td{white-space:nowrap}table.models th,table.models td{padding-left:
 .slo-spark polyline{fill:none;stroke:#7aa2ff;stroke-width:1.5;vector-effect:non-scaling-stroke}.slo-spark circle{fill:#7aa2ff}
 .slo-spark line{stroke:#5a5a78;stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .slo-spark.grey polyline{stroke:#7a7a8c}.slo-spark.grey circle{fill:#7a7a8c}
-div.card.ci{flex:0 1 250px;min-width:210px}div.card.ci .subkv b{white-space:nowrap;overflow-wrap:normal}div.card.ci .subkv b a{overflow-wrap:anywhere;white-space:normal}div.card.ci-wide{flex:1 1 100%;min-width:0}
+div.card.ci{flex:0 1 250px;min-width:210px}div.card.ci .subkv span{white-space:nowrap}div.card.ci .subkv b{white-space:normal;overflow-wrap:normal}div.card.ci .subkv b a{overflow-wrap:anywhere;white-space:normal}div.card.ci-wide{flex:1 1 100%;min-width:0}
 .ci-bar{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:13px}.ci-bar select{background:#14141f;color:#e6e6ef;border:1px solid #26263a;border-radius:6px;padding:4px 6px;font:inherit}
 .ci-kv{grid-template-columns:120px 1fr;font-size:13px;overflow-wrap:anywhere}.ci-kv b{text-align:left;color:#e6e6ef}
 .ci-job{margin:0 0 14px;min-width:0}.ci-h4{margin:8px 0 4px;font-size:11px;color:#8888aa;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
@@ -975,7 +975,7 @@ const SVCS={
   ['X3 collectors','Alloy (research)',[],[],'alloy-research']],
  'ci-1':[
   ['Runners','CI runner sync',[],[],'ci-runner-sync'],
-  ['Collectors','Alloy',[],[],'alloy']]};
+  ['Collectors','Alloy',[],[],'alloy-optiplex']]};
 const SVCLAMP={},SVCCTR={};
 function fmtAge(s){s=+s;return s<3600?Math.round(s/60)+'m':(s<48*3600?(s/3600).toFixed(1)+'h':(s/86400).toFixed(1)+'d');}
 const PGS='instance="prod-podcast",job="postgres"',PGD=PGS+',datname="closelistening"';

@@ -3,7 +3,8 @@
 #   sudo bash register.sh <repo> <n> <token-file>
 # <token-file> holds a registration token (one hour, one use): an agent writes it with
 #   gh api -X POST repos/chipi/<repo>/actions/runners/registration-token -q .token
-# The runner is named x3-<repo>-<n> and carries the labels self-hosted, linux, x64, x3 (a box with
+# The runner is named x3-<repo>-<n> and carries the labels self-hosted, linux, x64, x3 and linux-x64 (the
+# capability label every self-hosted job asks for since 2026-12-21, RFC-0011 item 8; a box with
 # /etc/ci-runner/host.env names and labels its own). The token is
 # read from the file, handed to the runner's state volume, used once and deleted there. Registering
 # a name again replaces the old registration (config.sh --replace).
@@ -21,7 +22,7 @@ UC() { systemctl --user -M "$U@" "$@"; }
 # Another box's name prefix, labels and disk caps come from /etc/ci-runner/host.env (root-owned, written by
 # infra/optiplex/ci-runner-setup.sh); without it this is the X3.
 [ -r /etc/ci-runner/host.env ] && . /etc/ci-runner/host.env
-PFX=${CI_RUNNER_PREFIX:-x3}; LABELS=${RUNNER_LABELS:-x3}
+PFX=${CI_RUNNER_PREFIX:-x3}; LABELS=${RUNNER_LABELS:-x3,linux-x64}
 
 { echo "REPO_URL=https://github.com/chipi/$repo"
   echo "RUNNER_NAME=$PFX-$inst"

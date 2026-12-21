@@ -51,6 +51,24 @@ loki.source.journal "host" {
   forward_to    = [loki.write.sink.receiver]
 }
 
+// The CI runners' sync log on a CI box (RFC-0011; infra/x3/ci-runner/sync.sh, written by gh-runner, world-readable),
+// as the X3's collector ships it: one line per runner and action (restarted, FAIL, freed, offline). host = the box,
+// which the CI runners board filters on. On a box without runners the file does not exist and nothing is read.
+local.file_match "ci_runner_sync" {
+  path_targets = [{
+    "__path__" = "/srv/ci-runner-src/log/sync.log",
+    "job"      = "ci-runner-sync",
+    "service"  = "ci-runner-sync",
+    "host"     = sys.env("ALLOY_INSTANCE"),
+  }]
+}
+
+loki.source.file "ci_runner_sync" {
+  targets       = local.file_match.ci_runner_sync.targets
+  tail_from_end = true
+  forward_to    = [loki.write.sink.receiver]
+}
+
 loki.write "sink" {
   endpoint {
     url = "https://vlogs.tail6d0ed4.ts.net/insert/loki/api/v1/push"
