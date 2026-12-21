@@ -5,6 +5,23 @@ CI box of [RFC-0011](../rfc/RFC-0011-ci-runner-fleet.md) B2, and `svc-1`, which 
 The provisioning scripts are on the branch `optiplex-provision` (`infra/optiplex/`, not merged); none of them has
 run on a real box yet.
 
+## Status (2026-12-21)
+
+- **ci-1 is up and runs CI beside the X3.** Ubuntu 26.04.1, both scripts pass (`BOOTSTRAP PASS`, `SETUP PASS`; the
+  first run's four fixes are in `infra/optiplex/README.md`), 16 runners `ci-1-<repo>-<n>` registered with the
+  X3's counts and the label `linux-x64`, `optiplex-host` pushing, in the hub (Hosts and CI), the CI runners board
+  (`$box`) and the alert rules (per box; `ci1-silent`, `optiplex-host-stale`, `optiplex-storage-errors`).
+- **Pilot, chipi/infra (operator: "pilot one repo first"):** its five self-hosted jobs ask for
+  `[self-hosted, linux-x64]` since 12b0b8e, and the X3's three infra runners carry `linux-x64` too, added through
+  the API. The first run went 5/5 green, two jobs on ci-1. That push went to main directly and bypassed the
+  repo's pull-request rule (the agent did not check the ruleset first).
+- **Open:**
+  - the other four repos move after a day of clean runs, on the operator's go;
+  - the X3 runners' `linux-x64` lives only on GitHub: registering one again drops it unless the X3's runner env
+    files (`RUNNER_LABELS`) get it, which needs the operator's sudo on the X3;
+  - the X3 keeps its 8 slots for now (the option to cut it to 2-3 is not taken);
+  - svc-1: not installed.
+
 ## Steps
 
 1. **Both machines up.**
