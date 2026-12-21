@@ -12,7 +12,8 @@
 #
 # Undo: for each instance, systemctl --user -M gh-runner@ disable --now ci-runner@<instance>
 #       docker@<instance>, and delete the runner in the repo's Settings → Actions → Runners; then
-#       loginctl disable-linger gh-runner;
+#       loginctl disable-linger gh-runner; umount /var/lib/gh-runner/ci-runner, its /etc/fstab line and
+#       /srv/ci-runner.xfs (copy the folder back to ext4 first if gh-runner stays);
 #       userdel -r gh-runner; remove /etc/systemd/system/user-<uid>.slice.d/50-ci-cap.conf,
 #       /usr/local/bin/dockerd-rootless.sh, /etc/ci-runner, /etc/apparmor.d/usr.bin.rootlesskit if this
 #       script wrote it (apparmor_parser -R it first; not the distro's /etc/apparmor.d/rootlesskit) and the gh-runner lines in /etc/subuid and /etc/subgid;
@@ -26,6 +27,8 @@ SUBID_START=200000   # the operator holds 100000-165535
 ROOTLESS_SHA=904c9b9e35f6927c0a5e65afb4d35b6bc9eb1278c878044501281fc728c9be46   # moby docker-v29.7.2 contrib/dockerd-rootless.sh
 HOST_CPUS=2          # logical CPUs left to the host: the two highest-numbered, the E-cores of a 13th-gen part
 HOST_MEM_MB=3072
+RFS_IMG=/srv/ci-runner.xfs   # the runner folder's XFS image (reflink for the venv cache); sparse
+RFS_GB=240           # the cache caps (16 x CI_CACHE_GB 12) plus the work folders of 5 jobs
 SLOTS=5              # 8 for a day (2026-12-21) ran ci-1 at its 18-core cap with 4-5 heavy jobs (3 timed out at 45 min) while the X3 idled; the heavy test jobs now run on the X3 (label x3), ci-1 takes the light ones
 LABEL=linux-x64      # RFC-0011 items 7-8: the capability label, not a machine label
 # The disk budget (item 21) is per runner: a cache cap and an engine cap, which entrypoint.sh enforces at every
@@ -134,6 +137,52 @@ eff=$(cat "/sys/fs/cgroup/user.slice/user-$UID_R.slice/cpuset.cpus.effective" 2>
 [ "$eff" = "$CPU_SET" ] && ok "cpuset.cpus.effective $eff" || bad "cpuset.cpus.effective is '$eff', not $CPU_SET"
 
 
+# Never restart a runner that has a job (infra/x3/x3-ci-runner-setup.sh has the incident): a busy runner
+# takes the new files on its own, in the fresh container it starts after the job; only idle runners are
+# restarted here. A job is busy when a Runner.Worker runs under that instance's engine (its containerd-shim
+# names the socket e-<instance>). A job a runner takes between the check and its restart is still lost.
+busy_instances() {
+  local w p a
+  # Not pgrep -u gh-runner: jobs run as runner, uid 201000 (entrypoint.sh).
+  for w in $(pgrep -f 'bin/Runner.Worker'); do
+    p=$w
+    while [ "${p:-1}" -gt 1 ]; do
+      a=$(ps -o args= -p "$p")
+      if [[ $a == *containerd-shim* ]]; then grep -oE "/run/user/$UID_R/e-[A-Za-z0-9_.-]+/" <<<"$a" | head -1 | sed -E 's#.*/e-##; s#/$##'; break; fi
+      p=$(ps -o ppid= -p "$p" | tr -d ' ')
+    done
+  done
+}
+UC() { systemctl --user -M "$U@" "$@"; }
+step "runner folder on XFS with reflink: $HOMEDIR/ci-runner, a loop image $RFS_IMG (${RFS_GB}G, sparse)"
+# Common's python-env keeps a built venv in the cache and gives each job a reflink copy (seconds); without
+# reflink it rebuilds (6 min, CPU the tests need). The X3's home is btrfs; ci-1's / is ext4 over the whole
+# disk, so the cache and the work folders (both under ci-runner/, so a reflink between them works) go on an
+# XFS image file. Moving onto it needs every runner idle: the runners and engines stop, the folder is copied
+# in, and they start again.
+RDIR="$HOMEDIR/ci-runner"
+if [ "$(findmnt -n -o FSTYPE --target "$RDIR" 2>/dev/null)" = xfs ]; then
+  ok "$RDIR is on XFS ($(findmnt -n -o SOURCE --target "$RDIR"))"
+elif [ -n "$(busy_instances)" ]; then
+  bad "runners have jobs ($(busy_instances | tr '\n' ' ')): run again when they are idle"
+else
+  units=$(UC list-units --all --plain --no-legend 'ci-runner@*' 'docker@*' 2>/dev/null | awk '$3=="active"{print $1}')
+  [ -n "$units" ] && UC stop $units
+  [ -f "$RFS_IMG" ] || { truncate -s "${RFS_GB}G" "$RFS_IMG" && mkfs.xfs -q -m reflink=1 "$RFS_IMG"; }
+  install -d -m 755 -o "$U" -g "$U" "$RDIR"
+  mv "$RDIR" "$RDIR.ext4" && install -d -m 755 -o "$U" -g "$U" "$RDIR" \
+    && mount -o loop,noatime "$RFS_IMG" "$RDIR" && chown "$U:$U" "$RDIR" \
+    && cp -a "$RDIR.ext4/." "$RDIR/" && rm -rf "$RDIR.ext4" \
+    && ok "$RDIR moved onto $RFS_IMG" || bad "moving $RDIR onto $RFS_IMG failed; the old folder is $RDIR.ext4"
+  [ -n "$units" ] && UC start $units
+fi
+# Mounted before gh-runner's user manager starts at boot, and it does not start without it
+fst="$RFS_IMG $RDIR xfs loop,noatime,x-systemd.before=user@$UID_R.service,x-systemd.required-by=user@$UID_R.service 0 0"
+grep -qF "$RFS_IMG $RDIR " /etc/fstab || { echo "$fst" >> /etc/fstab && systemctl daemon-reload; }
+grep -qxF "$fst" /etc/fstab && ok "/etc/fstab mounts it at boot" || bad "/etc/fstab has another line for $RFS_IMG"
+[ "$(findmnt -n -o FSTYPE --target "$RDIR")" = xfs ] && cp --reflink=always /etc/hostname "$RDIR/.reflink-test" 2>/dev/null \
+  && rm -f "$RDIR/.reflink-test" && ok "reflink works in $RDIR" || bad "no reflink in $RDIR"
+
 step "units and runner files in $HOMEDIR"
 UD="$HOMEDIR/.config/systemd/user"
 install -d -m 755 -o "$U" -g "$U" "$HOMEDIR/.config" "$HOMEDIR/.config/systemd" "$UD" "$UD/ci-runner@.service.d" "$HOMEDIR/ci-runner" "$HOMEDIR/ci-runner/image"
@@ -172,7 +221,6 @@ install -m 755 -o "$U" -g "$U" "$CR/sync.sh" "$HOMEDIR/ci-runner/sync.sh"
 install -m 644 -o "$U" -g "$U" "$CR/ci-runner-sync.service" "$CR/ci-runner-sync.timer" "$UD/"
 ok "ci-runner-sync.service, ci-runner-sync.timer"
 
-UC() { systemctl --user -M "$U@" "$@"; }
 # AS <instance> <command…>: a command as gh-runner against that instance's engine.
 AS() { local i=$1; shift; sudo -u "$U" env XDG_RUNTIME_DIR="/run/user/$UID_R" DOCKER_HOST="unix:///run/user/$UID_R/e-$i/docker.sock" "$@"; }
 UC daemon-reload
@@ -205,22 +253,6 @@ for i in smoke-a smoke-b; do
   rm -rf "$HOMEDIR/.local/share/docker-$i"
 done
 
-# Never restart a runner that has a job (infra/x3/x3-ci-runner-setup.sh has the incident): a busy runner
-# takes the new files on its own, in the fresh container it starts after the job; only idle runners are
-# restarted here. A job is busy when a Runner.Worker runs under that instance's engine (its containerd-shim
-# names the socket e-<instance>). A job a runner takes between the check and its restart is still lost.
-busy_instances() {
-  local w p a
-  # Not pgrep -u gh-runner: jobs run as runner, uid 201000 (entrypoint.sh).
-  for w in $(pgrep -f 'bin/Runner.Worker'); do
-    p=$w
-    while [ "${p:-1}" -gt 1 ]; do
-      a=$(ps -o args= -p "$p")
-      if [[ $a == *containerd-shim* ]]; then grep -oE "/run/user/$UID_R/e-[A-Za-z0-9_.-]+/" <<<"$a" | head -1 | sed -E 's#.*/e-##; s#/$##'; break; fi
-      p=$(ps -o ppid= -p "$p" | tr -d ' ')
-    done
-  done
-}
 if [ -n "$runner_changed" ]; then
   step "runners: restart the idle ones for their changed files; a busy one takes them after its job"
   busy=" $(busy_instances | tr '\n' ' ') "
