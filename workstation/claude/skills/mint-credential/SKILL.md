@@ -76,8 +76,9 @@ Set the one the workflow actually reads.
 
 ## Not covered
 
-- **Langfuse key pairs:** created in the Langfuse UI (project settings); there's no API for it
-  here.
+- **Langfuse projects and key pairs:** not in `mint.py`; create them the way the UI does (tRPC, logged in as the
+  `LANGFUSE_INIT_USER_*` admin): the recipe is in `docs/recipes/agent-access.md` section 8 (used for `eval-cup`,
+  2026-12-21). Pass the pair's file to `mint.py litellm --langfuse-keys`.
 - **VPS-side LiteLLM keys:** run the same API calls inside the VPS's `litellm` container.
   That's the prod session's lane.
 - **Tailscale or GitHub tokens:** they're minted in those products' consoles.
