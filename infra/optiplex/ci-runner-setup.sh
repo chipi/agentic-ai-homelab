@@ -1,6 +1,6 @@
 #!/bin/bash
 # ci-1 — the CI box of RFC-0011 B2: self-hosted GitHub Actions runners for the private repos, the port of
-# infra/x3/x3-ci-runner-setup.sh to Ubuntu 24.04. A service user `gh-runner` outside the docker group, and per
+# infra/x3/x3-ci-runner-setup.sh to Ubuntu (26.04 on ci-1; 24.04 also). A service user `gh-runner` outside the docker group, and per
 # runner a container on its own rootless Docker engine. The files are the X3's (infra/x3/ci-runner/), used
 # from there. The whole box is for CI, so the cap is the machine minus a reserve for the host: all logical CPUs
 # but 2, all memory but 3 GB. The system engine is never touched.
@@ -65,7 +65,7 @@ else
   bad "apt: rootlesskit, newuidmap or slirp4netns missing (run bootstrap.sh ci-1 first, or: apt-get install slirp4netns dbus-user-session docker-ce-rootless-extras uidmap)"
 fi
 
-step "AppArmor: Ubuntu 24.04 denies a user namespace to unconfined programs; rootlesskit gets a profile that allows it"
+step "AppArmor: Ubuntu (24.04 and later) denies a user namespace to unconfined programs; rootlesskit gets a profile that allows it"
 if RK=$(readlink -f "$(command -v rootlesskit)") && [ -n "$RK" ]; then
   PROFILE=/etc/apparmor.d/$(echo "${RK#/}" | tr / .)
   printf 'abi <abi/4.0>,\ninclude <tunables/global>\n\n%s flags=(unconfined) {\n  userns,\n\n  include if exists <local/%s>\n}\n' "$RK" "$(basename "$PROFILE")" > "$PROFILE"

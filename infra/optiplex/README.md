@@ -1,7 +1,7 @@
 # infra/optiplex — the two OptiPlex boxes
 
 Two Dell OptiPlex Micro 7010 (Intel 13th gen, 512 GB NVMe, 16 GB RAM now and 32 GB in a few days), on
-Ubuntu Server 24.04 LTS:
+Ubuntu Server 26.04 LTS (chosen 2026-12-21; the scripts also accept 24.04):
 
 | Box | For | Gets |
 |---|---|---|
@@ -18,7 +18,7 @@ Ubuntu Server 24.04 LTS:
 | | X3 | ci-1 |
 |---|---|---|
 | Packages | pacman | apt: `rootlesskit` from `docker-ce-rootless-extras`, `uidmap`, `slirp4netns`, `dbus-user-session` |
-| Rootless engines | as is | plus an AppArmor profile for `rootlesskit` (Ubuntu 24.04 denies user namespaces to unconfined programs) |
+| Rootless engines | as is | plus an AppArmor profile for `rootlesskit` (Ubuntu 24.04 and later deny user namespaces to unconfined programs) |
 | Login shell of `gh-runner` | `/usr/bin/nologin` | `/usr/sbin/nologin` |
 | Cap | 20 of 32 CPUs, 48 GB | computed from the machine at each run: all logical CPUs but the 2 highest-numbered (the E-cores), all RAM but 3 GB; `MemoryHigh` 7/8 of `MemoryMax`. **Run `ci-runner-setup.sh` again after the RAM goes to 32 GB.** |
 | Job slots | `CI_SLOTS_TOTAL=8` in `ci-runner@.service` | 5, by a drop-in `~gh-runner/.config/systemd/user/ci-runner@.service.d/50-slots.conf` the setup writes (RFC-0011 B2: the first week's slot waits set the number). To change it, edit the `SLOTS=` line in the script and run it again. |
@@ -34,7 +34,7 @@ register the runners again (or edit `CI_CACHE_GB`/`CI_ENGINE_GB` in `~gh-runner/
 
 1. **BIOS** (F2 at boot): no setup or admin password; storage mode AHCI/NVMe, not RAID/RST (Ubuntu's
    installer does not see a RAID-mode disk); AC recovery: Power On; Secure Boot on (Ubuntu's shim signs).
-2. **Installer**, Ubuntu Server 24.04 LTS: the whole disk, no encryption; **if it offers LVM, give the root
+2. **Installer**, Ubuntu Server 26.04 LTS: the whole disk, no encryption; **if it offers LVM, give the root
    volume the whole disk** (the default is half of it, and `ci-runner-setup.sh` fails the disk check on half);
    OpenSSH server with "import SSH identity from GitHub: `chipi`"; your account, and the hostname `ci-1` or
    `svc-1`.

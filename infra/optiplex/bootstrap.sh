@@ -1,6 +1,6 @@
 #!/bin/bash
 # The two Dell OptiPlex Micro 7010 boxes (ci-1: the CI box of RFC-0011 B2; svc-1: services, which ones is
-# for an ADR to decide): the base both share, on Ubuntu Server 24.04 LTS installed by the operator with
+# for an ADR to decide): the base both share, on Ubuntu Server 26.04 LTS (24.04 also accepted) installed by the operator with
 # OpenSSH and Tailscale. Packages, security-only unattended upgrades with no automatic reboot, UTC,
 # an sshd that takes keys only (when it is safe), Docker Engine from Docker's apt repo, a size-capped
 # journal, the deploy checkout, and Grafana Alloy as a system service.
@@ -16,7 +16,8 @@
 #       /etc/apt/apt.conf.d/52homelab-unattended; apt-get purge docker-ce docker-ce-cli containerd.io
 #       docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras uidmap, then rm
 #       /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.asc; rm -r /srv/deploy/agentic-ai-homelab.
-#       The hostname and the timezone stay (hostnamectl set-hostname, timedatectl set-timezone).
+#       The hostname, the timezone, the grown root volume and the operator's sudoers rule
+#       (/etc/sudoers.d/90-<operator>-nopasswd) stay.
 set -uo pipefail
 
 NAME=${1:-}
@@ -29,7 +30,7 @@ DEPLOY=/srv/deploy/agentic-ai-homelab
 case "$NAME" in ci-1|svc-1) ;; *) echo "!! usage: sudo bash $0 <ci-1|svc-1>"; exit 1 ;; esac
 # shellcheck disable=SC1091
 . /etc/os-release
-{ [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = 24.04 ]; } || { echo "!! Ubuntu 24.04 only (this is ${PRETTY_NAME:-unknown})"; exit 1; }
+{ [ "${ID:-}" = ubuntu ] && case "${VERSION_ID:-}" in 24.04|26.04) true ;; *) false ;; esac; } || { echo "!! Ubuntu 26.04 or 24.04 only (this is ${PRETTY_NAME:-unknown})"; exit 1; }
 OP=${SUDO_USER:-}
 { [ -n "$OP" ] && [ "$OP" != root ]; } || { echo "!! run through sudo from the operator's account, so the deploy checkout and the ssh check know whose they are"; exit 1; }
 
@@ -58,6 +59,38 @@ quiet apt-get update -qq && quiet apt-get -y -qq -o Dpkg::Options::=--force-conf
 
 step "base packages: git curl jq unzip htop ca-certificates gnupg unattended-upgrades"
 quiet apt-get install -y -qq git curl jq unzip htop ca-certificates gnupg unattended-upgrades && ok "installed" || bad "apt install"
+
+step "sudo without a password for $OP (operator, 2026-12-21: agents run root steps over SSH; the SSH key is the gate)"
+# sshd takes keys only (below), so the key that reaches $OP is the one gate to root. The operator writes this file
+# by hand at the console before the first run (README step 4); here it is kept as versioned.
+SUDOERS=/etc/sudoers.d/90-$OP-nopasswd
+printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$OP" > "$SUDOERS.new"
+if visudo -cqf "$SUDOERS.new"; then
+  chmod 440 "$SUDOERS.new" && mv "$SUDOERS.new" "$SUDOERS" && ok "$SUDOERS"
+else
+  rm -f "$SUDOERS.new"; bad "visudo rejected the rule for $OP"
+fi
+
+step "root filesystem: the whole disk (Ubuntu's installer gives the LVM root volume 100 GB and leaves the rest free)"
+ROOTDEV=$(findmnt -no SOURCE /)
+if lvs "$ROOTDEV" >/dev/null 2>&1; then
+  VG=$(lvs --noheadings -o vg_name "$ROOTDEV" | tr -d ' ')
+  VG_FREE=$(vgs --noheadings -o vg_free_count "$VG" | tr -d ' ')
+  if [ "${VG_FREE:-0}" -gt 0 ]; then
+    quiet lvextend -r -l +100%FREE "$ROOTDEV" && ok "grew $ROOTDEV by $VG_FREE extents: $(df -h --output=size / | tail -1 | tr -d ' ')" || bad "lvextend -r -l +100%FREE $ROOTDEV"
+  else
+    ok "$ROOTDEV fills $VG: $(df -h --output=size / | tail -1 | tr -d ' ')"
+  fi
+else
+  ok "/ is not on LVM ($ROOTDEV): $(df -h --output=size / | tail -1 | tr -d ' ')"
+fi
+
+step "Tailscale up (installed and logged in by the operator, README step 5)"
+if [ "$(tailscale status --json 2>/dev/null | jq -r .BackendState)" = Running ]; then
+  ok "on the tailnet as $(tailscale status --json | jq -r '.Self.DNSName' | cut -d. -f1), $(tailscale ip -4 | head -1)"
+else
+  bad "Tailscale is not running or not logged in: curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up"
+fi
 
 step "unattended upgrades: security pocket only, no automatic reboot"
 printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' > /etc/apt/apt.conf.d/20auto-upgrades

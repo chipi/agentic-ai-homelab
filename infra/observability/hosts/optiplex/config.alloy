@@ -1,4 +1,4 @@
-// Collector for the OptiPlex boxes (ci-1, svc-1; Ubuntu 24.04, Intel): host CPU/memory/disk/pressure
+// Collector for the OptiPlex boxes (ci-1, svc-1; Ubuntu 26.04, Intel): host CPU/memory/disk/pressure
 // metrics and the journal's warnings, pushed to the mini over the tailnet. Same series names as the
 // X3's and the DGX's collectors (instance label), so one board can put the hosts side by side.
 //
