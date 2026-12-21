@@ -26,7 +26,7 @@ SUBID_START=200000   # the operator holds 100000-165535
 ROOTLESS_SHA=904c9b9e35f6927c0a5e65afb4d35b6bc9eb1278c878044501281fc728c9be46   # moby docker-v29.7.2 contrib/dockerd-rootless.sh
 HOST_CPUS=2          # logical CPUs left to the host: the two highest-numbered, the E-cores of a 13th-gen part
 HOST_MEM_MB=3072
-SLOTS=5              # RFC-0011 B2: 5 job slots to start, not the X3's 8; the first week's slot waits set the number
+SLOTS=8              # RFC-0011 B2 started at 5; the first day (2026-12-21) had jobs waiting up to their 15-min timeout with 2-5 of 18 CPUs busy, so the X3's 8 (operator)
 LABEL=linux-x64      # RFC-0011 items 7-8: the capability label, not a machine label
 # The disk budget (item 21) is per runner: a cache cap and an engine cap, which entrypoint.sh enforces at every
 # container start (CI_CACHE_GB, CI_ENGINE_GB). The box has 512 GB, not the RFC's 1 TB, so the caps come from the

@@ -21,7 +21,7 @@ Ubuntu Server 26.04 LTS (chosen 2026-12-21; the scripts also accept 24.04):
 | Rootless engines | as is | plus an AppArmor profile for `rootlesskit` (Ubuntu 24.04 and later deny user namespaces to unconfined programs) |
 | Login shell of `gh-runner` | `/usr/bin/nologin` | `/usr/sbin/nologin` |
 | Cap | 20 of 32 CPUs, 48 GB | computed from the machine at each run: all logical CPUs but the 2 highest-numbered (the E-cores), all RAM but 3 GB; `MemoryHigh` 7/8 of `MemoryMax`. **Run `ci-runner-setup.sh` again after the RAM goes to 32 GB.** |
-| Job slots | `CI_SLOTS_TOTAL=8` in `ci-runner@.service` | 5, by a drop-in `~gh-runner/.config/systemd/user/ci-runner@.service.d/50-slots.conf` the setup writes (RFC-0011 B2: the first week's slot waits set the number). To change it, edit the `SLOTS=` line in the script and run it again. |
+| Job slots | `CI_SLOTS_TOTAL=8` in `ci-runner@.service` | 8 (5 on the first day, 2026-12-21), by a drop-in `~gh-runner/.config/systemd/user/ci-runner@.service.d/50-slots.conf` the setup writes. To change it, edit the `SLOTS=` line in the script and run it again. |
 | Disk budget (item 21) | 16 GB downloads + 10 GB engine per runner | from the disk: (disk size − 40 GB for the system − 80 GB that must stay free) / 16 runners (item 26: player 5, common 3, infra 3, integration 3, studio 2), split 60/40. On a 468 GiB root that is 12 + 9 GB per runner, 336 GB at 16 runners, 92 GB free. `entrypoint.sh` enforces it at every container start (`CI_CACHE_GB`, `CI_ENGINE_GB`, which `register.sh` copies into each runner's env file). |
 | Runner name, label | `x3-<repo>-<n>`, `x3` | `ci-1-<repo>-<n>`, `linux-x64` (RFC-0011 items 7-8; no `x3` label) |
 
