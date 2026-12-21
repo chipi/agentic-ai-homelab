@@ -310,13 +310,15 @@
     const st = v.stats, pi = st && st.total && st.total[per] ? periodInfo(st, per) : null;
     const head = '<h3 class=sectitle>Slowest steps on self-hosted vs GitHub' + (pi ? ' &middot; ' + esc(pi.label) : '') + '</h3>';
     if (!rows.length) return head + '<p class=muted>No successful step ran on a self-hosted runner in this period.</p>';
-    const med = x => x ? dur(x.med) + ' <span class=muted>(' + num(x.n) + ')</span>' : '&mdash;';
+    const med = x => x ? dur(x.med) + ' <span class=muted>(' + (x.min != null ? dur(x.min) + '&ndash;' + dur(x.max) + ', ' : '') + num(x.n) + ')</span>' : '&mdash;';
     const diff = r => !r.gh ? '&mdash;' : (r.x3.med >= r.gh.med ? '+' : '&minus;') + dur(r.x3.med - r.gh.med);
-    return head + '<table class=ctbl><thead><tr><th>Repo / job / step</th><th title="median of the successful runs of the step on a self-hosted runner, and how many">Self-hosted</th><th title="the same on GitHub-hosted runners">GitHub</th><th title="Self-hosted minus GitHub, the median of each">Difference</th>'
+    return head + '<table class=ctbl><thead><tr><th>Repo / job / step</th><th title="median of the successful runs of the step on a self-hosted runner (fastest&ndash;slowest, how many)">Self-hosted</th><th title="the same on GitHub-hosted runners">GitHub</th><th title="Self-hosted minus GitHub, the median of each">Difference</th>'
+      + (per !== '7d' ? '<th title="self-hosted in the last 7 days: median (fastest&ndash;slowest, how many)">Self-hosted, 7 days</th><th title="GitHub-hosted in the last 7 days">GitHub, 7 days</th>' : '')
       + '<th title="the self-hosted median in ' + esc(pi ? pi.before : 'the period before') + ', and the change to this period">Self-hosted before</th></tr></thead><tbody>'
       + rows.map(r => '<tr><td><a href="' + listHref({ repo: short(r.repo), period: per, when: 'period' }) + '" target=_self>' + esc(short(r.repo)) + '</a> &middot; ' + esc(r.job) + ' &middot; ' + esc(r.step) + '</td><td>' + med(r.x3) + '</td><td>' + med(r.gh) + '</td><td>' + diff(r)
+        + (per !== '7d' ? '</td><td>' + med(r.x3Week) + '</td><td>' + med(r.ghWeek) : '')
         + '</td><td>' + med(r.x3Prev) + (r.x3Prev ? ' <span class=u>' + (deltaText(delta(r.x3.med, r.x3Prev.med)) || '') + '</span>' : '') + '</td></tr>').join('') + '</tbody></table>'
-      + '<p class=sec>Successful steps of successful jobs, the 15 where self-hosted loses most time against GitHub (the difference of the medians times the self-hosted runs; a step GitHub did not run is ranked by its whole self-hosted time). A step links to its repo\'s runs of the period.</p>';
+      + '<p class=sec>Successful steps of successful jobs, the 15 where self-hosted loses most time against GitHub (the difference of the medians times the self-hosted runs; a step GitHub did not run is ranked by its whole self-hosted time). Each time is the median, with the fastest and slowest run and the count in brackets; the 7-day columns show whether a cost is still there. A step links to its repo\'s runs of the period.</p>';
   }
 
   function runnerCard(r, now, stale) {

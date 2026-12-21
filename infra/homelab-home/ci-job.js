@@ -177,14 +177,17 @@ function computeSteps({ runs, detailOf, repos, now, since }) {
       }
     }
   }
-  const stat = xs => xs.length ? { med: median(xs), n: xs.length } : null;
+  // med, min and max: a median alone hid that a step had both 6-minute and 0-second runs (2026-12-21)
+  const stat = xs => xs.length ? { med: median(xs), min: Math.min.apply(0, xs), max: Math.max.apply(0, xs), n: xs.length } : null;
+  const week = agg['7d'];
   const out = {};
   for (const p of PERIODS) {
     // the previous window is compared only when the collector holds all of it, as the cards do
     const held = since != null && W[p + 'Prev'][0] >= since;
     out[p] = Array.from(agg[p].entries()).filter(([, e]) => e.x3.length).map(([key, e]) => {
       const x3 = stat(e.x3), gh = stat(e.gh), pv = held ? agg[p + 'Prev'].get(key) : null;
-      return { id: crypto.createHash('sha1').update(key).digest('hex').slice(0, 12), repo: e.repo, workflow: e.workflow, job: e.job, step: e.step, x3, gh, lost: gh ? Math.max(0, x3.med - gh.med) * x3.n : x3.med * x3.n, x3Prev: pv ? stat(pv.x3) : null, key };
+      return { id: crypto.createHash('sha1').update(key).digest('hex').slice(0, 12), repo: e.repo, workflow: e.workflow, job: e.job, step: e.step, x3, gh, lost: gh ? Math.max(0, x3.med - gh.med) * x3.n : x3.med * x3.n, x3Prev: pv ? stat(pv.x3) : null,
+        x3Week: week && week.get(key) ? stat(week.get(key).x3) : null, ghWeek: week && week.get(key) ? stat(week.get(key).gh) : null, key };
     }).sort((a, b) => b.lost - a.lost || b.x3.n - a.x3.n || (a.key < b.key ? -1 : 1)).slice(0, STEPS_TOP).map(({ key, ...r }) => r);
   }
   out.windows = Object.fromEntries(PERIODS.map(p => [p, { from: iso(W[p][0]), to: iso(W[p][1]), prevFrom: iso(W[p + 'Prev'][0]), prevTo: iso(W[p + 'Prev'][1]), prevHeld: since != null && W[p + 'Prev'][0] >= since }]));
