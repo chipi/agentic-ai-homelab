@@ -180,8 +180,10 @@ fi
 fst="$RFS_IMG $RDIR xfs loop,noatime,x-systemd.before=user@$UID_R.service,x-systemd.required-by=user@$UID_R.service 0 0"
 grep -qF "$RFS_IMG $RDIR " /etc/fstab || { echo "$fst" >> /etc/fstab && systemctl daemon-reload; }
 grep -qxF "$fst" /etc/fstab && ok "/etc/fstab mounts it at boot" || bad "/etc/fstab has another line for $RFS_IMG"
-[ "$(findmnt -n -o FSTYPE --target "$RDIR")" = xfs ] && cp --reflink=always /etc/hostname "$RDIR/.reflink-test" 2>/dev/null \
-  && rm -f "$RDIR/.reflink-test" && ok "reflink works in $RDIR" || bad "no reflink in $RDIR"
+# Both ends inside $RDIR: a reflink never crosses filesystems
+[ "$(findmnt -n -o FSTYPE --target "$RDIR")" = xfs ] && head -c 65536 /dev/urandom > "$RDIR/.rt-a" \
+  && cp --reflink=always "$RDIR/.rt-a" "$RDIR/.rt-b" 2>/dev/null && ok "reflink works in $RDIR" || bad "no reflink in $RDIR"
+rm -f "$RDIR/.rt-a" "$RDIR/.rt-b"
 
 step "units and runner files in $HOMEDIR"
 UD="$HOMEDIR/.config/systemd/user"
