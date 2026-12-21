@@ -514,7 +514,7 @@
     }) };
   };
   const pageSpeed = pr => ({ title: 'Page speed', link: G + '/explore',
-    note: 'Hourly loads from the mini (headless Chromium, cold cache, analytics blocked): a desktop and a phone throttled like Lighthouse\'s mobile (4x CPU, 150 ms, 1.6 Mbit/s). Each number is the median of the period\'s loads. Good: LCP under 2.5 s, CLS under 0.1. Real visitors\' taps (INP) are not measured here.',
+    note: 'Loads every 6 hours from the mini (headless Chromium, cold cache, analytics blocked): a desktop and a phone throttled like Lighthouse\'s mobile (4x CPU, 150 ms, 1.6 Mbit/s). Each number is the median of the period\'s loads. Good: LCP under 2.5 s, CLS under 0.1. Real visitors\' taps (INP) are not measured here.',
     metrics: [
       { id: 'ps_lcp_m', label: 'LCP, phone', unit: 's', up: false, chart: true, expr: psMed('pagespeed_lcp_seconds', pr, 'mobile') },
       { id: 'ps_lcp_d', label: 'LCP, desktop', unit: 's', up: false, expr: psMed('pagespeed_lcp_seconds', pr, 'desktop') },
