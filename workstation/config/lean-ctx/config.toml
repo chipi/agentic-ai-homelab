@@ -29,6 +29,7 @@ shell_allowlist_extra = [
     "claude",
     "evh",
     "skillevaluator",  # NVIDIA SkillEvaluator CLI (uv tool), keyless Tier 1 scans of our skills (operator, 2026-12-20)
+    "systemctl",  # whole command (lean-ctx has no per-argument rule); for `systemctl --user` restarts of the operator's user services (operator, 2026-12-21, asked by robotics lab)
     "gitleaks",
     "docker",
     "python3.12",
