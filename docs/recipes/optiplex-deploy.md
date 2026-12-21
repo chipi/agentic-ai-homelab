@@ -57,7 +57,7 @@ common 3, infra 3, integration 3, studio 2.
 - GitHub: each repo's Settings → Actions → Runners lists `ci-1-<repo>-<n>` online with the label `linux-x64`.
 - VictoriaMetrics: `node_load1{instance="ci-1"}` (Alloy), `service_up{box="ci-1"}` 1 for `alloy-optiplex`,
   `tailscaled`, `docker` and `ci-runner-sync`, `optiplex_host_last_push_timestamp{box="ci-1"}` under a minute
-  old, `x3_ci_slots_total{box="ci-1"}` 8. A series pushed seconds ago is not yet in query results.
+  old, `x3_ci_slots_total{box="ci-1"}` 5. A series pushed seconds ago is not yet in query results.
 - Grafana: the alert rules `ci1-silent`, `optiplex-host-stale` and `optiplex-storage-errors` are loaded,
   and the CI rules (`x3-ci-*`) aggregate by `box`.
 

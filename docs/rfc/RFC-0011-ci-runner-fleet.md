@@ -158,7 +158,7 @@ for space and power), not a current-generation one.
   should be about 10-20% slower than on the X3 (single-thread about 85%, and a short job runs on turbo),
   and a burst of 5-6 jobs about twice as slow (sustained multi-core about 40-45% of the 20 CPUs CI has on
   the X3; memory bandwidth about 51 GB/s against 256). The box started with **5 slots** instead of 8; on its first day (2026-12-21) jobs waited for a slot up
-  to their 15-minute timeout while 2-5 of its 18 CPUs were busy, so it runs the X3's 8 (operator).
+  to their 15-minute timeout while 2-5 of its 18 CPUs were busy, so it ran the X3's 8 (operator); within hours 4-5 heavy test jobs held its 18-core cap for half an hour (three hit their 45-minute timeout) while the X3 idled, so it is back at 5 and the heavy test jobs (Common's and Player's suites) run on the X3 by label.
 - **Before the box arrives:** record per-job durations on the X3 from the CI collector, so the same jobs
   can be compared on the box in its first week.
 - **Moving the runners:** a setup script for the box, built from `infra/x3/x3-ci-runner-setup.sh` and
