@@ -222,7 +222,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"dgx-llm-1|prod-podcast|x3"} / node_memory_MemTotal_bytes)'
+              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"dgx-llm-1|prod-podcast|x3|ci-1"} / node_memory_MemTotal_bytes)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -244,7 +244,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"dgx-llm-1|prod-podcast|x3"} / node_memory_MemTotal_bytes)'
+              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"dgx-llm-1|prod-podcast|x3|ci-1"} / node_memory_MemTotal_bytes)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1272,19 +1272,19 @@ groups:
       # The 12-core cap: throttled in over a quarter of the CFS periods for 15 minutes. An idle slice has no
       # periods and reads 0.
       - uid: x3-ci-cpu-throttled
-        title: "X3 CI runners CPU-throttled (>25% of periods, 15m)"
+        title: "CI runners CPU-throttled (>25% of periods, 15m), per box"
         condition: threshold
         for: 15m
         noDataState: OK
         labels: { severity: warning, kind: ci }
         annotations:
-          summary: "The X3 runners' slice was throttled in {{ printf `%.0f` $values.q.Value }}% of its CPU periods for 15 minutes: jobs are waiting on the 12-core cap (x3-ci-runner-setup.sh CPU_QUOTA). See the CI tab and the SLO 'CPU headroom'."
+          summary: "The CI runners' slice on {{ $labels.box }} was throttled in {{ printf `%.0f` $values.q.Value }}% of its CPU periods for 15 minutes: jobs are waiting on the CPU cap (x3: x3-ci-runner-setup.sh CPU_QUOTA; ci-1: infra/optiplex/ci-runner-setup.sh, all CPUs but 2). See the CI tab and the SLO 'CPU headroom'."
         data:
           - refId: q
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: '100 * sum(rate(x3_ci_cpu_throttled_periods_total[5m])) / clamp_min(sum(rate(x3_ci_cpu_periods_total[5m])), 1e-9)'
+              expr: '100 * sum by (box) (rate(x3_ci_cpu_throttled_periods_total[5m])) / clamp_min(sum by (box) (rate(x3_ci_cpu_periods_total[5m])), 1e-9)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1293,21 +1293,21 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: gt, params: [25] } }]
-      # A job hit the slice's 48 GB memory.max, or the kernel killed a process in it.
+      # A job hit the runners' slice memory.max (X3 48 GB, ci-1 its RAM less 3 GB), or the kernel killed a process in it.
       - uid: x3-ci-memory-limit
-        title: "X3 CI runners hit the memory limit or an OOM kill"
+        title: "CI runners hit the memory limit or an OOM kill, per box"
         condition: threshold
         for: 0s
         noDataState: OK
         labels: { severity: warning, kind: ci }
         annotations:
-          summary: "The X3 runners' slice reached memory.max or had an OOM kill ({{ printf `%.0f` $values.q.Value }} events in 10 minutes): a job probably failed for it. x3_ci_memory_* on the CI tab; the slice's cap is MEM_MAX in x3-ci-runner-setup.sh."
+          summary: "The CI runners' slice on {{ $labels.box }} reached memory.max or had an OOM kill ({{ printf `%.0f` $values.q.Value }} events in 10 minutes): a job probably failed for it. x3_ci_memory_* on the CI tab; the cap is set by x3-ci-runner-setup.sh (x3) or infra/optiplex/ci-runner-setup.sh (ci-1)."
         data:
           - refId: q
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'sum(increase(x3_ci_memory_max_events_total[10m])) + sum(increase(x3_ci_oom_kills_total[10m]))'
+              expr: 'sum by (box) (increase(x3_ci_memory_max_events_total[10m])) + sum by (box) (increase(x3_ci_oom_kills_total[10m]))'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1316,21 +1316,21 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: gt, params: [0] } }]
-      # The disk under /var/lib/gh-runner (the X3's root filesystem), earlier than the host-wide 10% alert.
+      # The disk under /var/lib/gh-runner (each box's root filesystem), earlier than the host-wide 10% alert.
       - uid: x3-ci-disk-low
-        title: "X3 CI runners' disk under 15% free"
+        title: "CI runners' disk under 15% free, per box"
         condition: threshold
         for: 15m
         noDataState: OK
         labels: { severity: warning, kind: ci }
         annotations:
-          summary: "The disk holding /var/lib/gh-runner on the X3 is at {{ printf `%.1f` $values.q.Value }}% free. The runners keep 16 GB of downloads and 10 GB of engine each; look first at what else fills the disk (the X3's dev engine)."
+          summary: "The disk holding /var/lib/gh-runner on {{ $labels.box }} is at {{ printf `%.1f` $values.q.Value }}% free. Each runner keeps its downloads and engine to a budget (x3: 16 + 10 GB; ci-1: 12 + 9 GB, /etc/ci-runner/host.env); look first at what else fills the disk (on the X3, its dev engine)."
         data:
           - refId: q
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: '100 * min(x3_ci_disk_free_bytes / x3_ci_disk_size_bytes)'
+              expr: '100 * min by (box) (x3_ci_disk_free_bytes / x3_ci_disk_size_bytes)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1354,7 +1354,7 @@ groups:
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max by (runner) (last_over_time(x3_ci_runner_cache_bytes[1h]) + last_over_time(x3_ci_runner_engine_bytes[1h])) / 2^30'
+              expr: 'max by (runner) (last_over_time(x3_ci_runner_cache_bytes{box="x3"}[1h]) + last_over_time(x3_ci_runner_engine_bytes{box="x3"}[1h])) / 2^30'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1363,21 +1363,46 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: gt, params: [29] } }]
-      # A job waited over 15 minutes for one of the X3's job slots (RFC-0011 item 26). No data while no job waits.
-      - uid: x3-ci-slot-wait-long
-        title: "X3 CI job waited over 15 minutes for a job slot"
+      # ci-1's copy: its budget comes from its disk (12 GB downloads, 9 GB engine, /etc/ci-runner/host.env), alert over 24.
+      # A runner over its budget by a margin: entrypoint.sh's pruning is not
+      # working there. Read at each container start; an idle runner keeps its last reading, so no staleness rule.
+      - uid: ci1-ci-runner-over-budget
+        title: "ci-1 CI runner over its disk budget"
         condition: threshold
-        for: 5m
+        for: 0s
         noDataState: OK
         labels: { severity: warning, kind: ci }
         annotations:
-          summary: "A job on the X3 has waited {{ printf `%.0f` $values.q.Value }} s for a job slot (alert over 900 s; RFC-0011 item 26). Slots held and jobs waiting are on the CI runners board; there are 8, shared by every repo, one kept spare for another repo."
+          summary: "ci-1 runner {{ $labels.runner }} holds {{ printf `%.1f` $values.q.Value }} GiB against a budget of 21 (12 downloads, 9 engine; alert over 24): its pruning in entrypoint.sh (ci_disk) failed. Its container log says why."
         data:
           - refId: q
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max(x3_ci_slot_wait_oldest_seconds)'
+              expr: 'max by (runner) (last_over_time(x3_ci_runner_cache_bytes{box="ci-1"}[1h]) + last_over_time(x3_ci_runner_engine_bytes{box="ci-1"}[1h])) / 2^30'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [24] } }]
+      # A job waited over 15 minutes for one of a box's job slots (RFC-0011 item 26). No data while no job waits.
+      - uid: x3-ci-slot-wait-long
+        title: "CI job waited over 15 minutes for a job slot, per box"
+        condition: threshold
+        for: 5m
+        noDataState: OK
+        labels: { severity: warning, kind: ci }
+        annotations:
+          summary: "A job on {{ $labels.box }} has waited {{ printf `%.0f` $values.q.Value }} s for a job slot (alert over 900 s; RFC-0011 item 26). Slots held and jobs waiting are on the CI runners board; the X3 has 8 and ci-1 5, shared by every repo on that box."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'max by (box) (x3_ci_slot_wait_oldest_seconds)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1967,6 +1992,75 @@ groups:
             datasourceUid: victoriametrics
             model:
               expr: 'max(last_over_time(x3_storage_kernel_errors{box="x3"}[5m]) - last_over_time(x3_storage_kernel_errors{box="x3"}[5m] offset 1h)) or vector(0)'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+      - uid: ci1-silent
+        title: "ci-1 dark (no samples 10m — off, or network)"
+        condition: threshold
+        for: 0s
+        noDataState: Alerting
+        labels: { severity: warning, kind: infra, host: ci-1, service: host-metrics, environment: operations }
+        annotations:
+          summary: "No node samples from ci-1 (the CI box) for 10m: its Alloy (alloy-optiplex) is not pushing, or the box is off or off the tailnet. Its runners' jobs queue on the X3 meanwhile. On ci-1: systemctl status alloy-optiplex; tailscale status (infra/optiplex)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'sum(count_over_time(node_load1{instance="ci-1"}[10m])) or vector(0)'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+      # optiplex-host.sh pushes optiplex_host_last_push_timestamp{box} every minute from each OptiPlex box.
+      - uid: optiplex-host-stale
+        title: "OptiPlex host collector stale (no push in 10m), per box"
+        condition: threshold
+        for: 5m
+        noDataState: OK
+        labels: { severity: warning, kind: infra }
+        annotations:
+          summary: "optiplex_host_last_push_timestamp from {{ $labels.box }} is >10m old: its container inventory, unit health and runner series (hub Hosts and CI) are stale. On the box: systemctl status optiplex-host.timer; journalctl -u optiplex-host -n 20 (a refused push logs a line there)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'time() - max by (box) (last_over_time(optiplex_host_last_push_timestamp[1h]))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [600] } }]
+      # The OptiPlex boxes' kernel storage errors (optiplex-host.sh part 3; ext4, nvme, io), as x3-storage-errors does
+      # for the X3: now against an hour ago, so a reboot never fires it.
+      - uid: optiplex-storage-errors
+        title: "OptiPlex storage errors in the kernel log (ext4 / NVMe / block I/O), per box"
+        condition: threshold
+        for: 0m
+        noDataState: OK
+        labels: { severity: warning, kind: infra }
+        annotations:
+          summary: "{{ $labels.box }}'s kernel logged new storage-error lines in the last hour (x3_storage_kernel_errors, kind ext4/nvme/io). Check the disk now. On the box: journalctl -k --since -2h | grep -E 'EXT4-fs|I/O error|nvme'; sudo smartctl -a /dev/nvme0n1 (install smartmontools first)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 3900, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'max by (box) (last_over_time(x3_storage_kernel_errors{box=~"ci-1|svc-1"}[5m]) - last_over_time(x3_storage_kernel_errors{box=~"ci-1|svc-1"}[5m] offset 1h))'
               instant: true
               queryType: instant
           - refId: threshold
