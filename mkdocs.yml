@@ -99,6 +99,7 @@ nav:
     - Token management (lean-ctx): recipes/token-management-lean-ctx-rtk.md
     - Chrome DevTools MCP agent loop: recipes/chrome-devtools-mcp-agent-loop.md
     - X3 deploy (Ollama and the collector): recipes/x3-deploy.md
+    - OptiPlex deploy (ci-1, svc-1): recipes/optiplex-deploy.md
     - Local models in coding harnesses: recipes/local-models-in-harnesses.md
     - Writing agent instructions (CLAUDE.md, AGENTS.md): recipes/agent-instructions-guide.md
     - X3 storage separation (one-time migration): recipes/x3-storage-separation.md

@@ -1,6 +1,6 @@
 # infra/optiplex — the two OptiPlex boxes
 
-Two Dell OptiPlex Micro 7010 (Intel 13th gen, 512 GB NVMe, 16 GB RAM now and 32 GB in a few days), on
+Two Dell OptiPlex Micro 7010 (Intel 13th gen, 512 GB NVMe; ci-1 32 GB DDR4, svc-1 64 GB DDR4), on
 Ubuntu Server 26.04 LTS (chosen 2026-12-21; the scripts also accept 24.04):
 
 | Box | For | Gets |
@@ -30,39 +30,30 @@ two caps. `register.sh` and `sync.sh` in `infra/x3/ci-runner/` read it when it e
 the X3's, unchanged. The caps reach a runner through its env file at registration: after a size change,
 register the runners again (or edit `CI_CACHE_GB`/`CI_ENGINE_GB` in `~gh-runner/ci-runner/<instance>.env`).
 
-## The operator's steps, at each box
+## The operator's steps, at each box (monitor and keyboard; ci-1 done 2026-12-21)
 
-1. **BIOS** (F2 at boot): no setup or admin password; storage mode AHCI/NVMe, not RAID/RST (Ubuntu's
-   installer does not see a RAID-mode disk); AC recovery: Power On; Secure Boot on (Ubuntu's shim signs).
-2. **Installer**, Ubuntu Server 26.04 LTS: the whole disk, no encryption; **if it offers LVM, give the root
-   volume the whole disk** (the default is half of it, and `ci-runner-setup.sh` fails the disk check on half);
-   OpenSSH server with "import SSH identity from GitHub: `chipi`"; your account, and the hostname `ci-1` or
-   `svc-1`.
-3. **Tailscale**, on the box after the first boot:
-   `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`, then approve the node. The
-   tailnet name is the hostname at that moment, so set it first (step 2).
-4. Tell the agent the box is on the tailnet.
+1. **BIOS** (F2 at boot): storage mode AHCI/NVMe, not RAID (Ubuntu's installer does not see a RAID-mode disk);
+   AC Recovery: Power On; Secure Boot on. On ci-1 all three were already set. **Intel AMT is enabled, but its
+   MEBx (Ctrl+P) needs a BIOS admin password**, so remote KVM and "no BIOS password" exclude each other: without
+   an admin password there is no remote console, only SSH over Tailscale (ci-1's choice so far).
+2. **Installer**, Ubuntu Server 26.04 LTS from a USB stick (front SS port, F12, the UEFI entry): the whole disk,
+   no encryption. The installer gives the LVM root volume 100 GB; leave it, `bootstrap.sh` grows it to the
+   whole disk. OpenSSH server on, password authentication off, "import SSH key from GitHub: `chipi`"; your
+   account, and the server name `ci-1` or `svc-1`.
+3. **At the console after the first boot**, passwordless sudo for your account (operator, 2026-12-21:
+   permanent; with keys-only SSH, the key is the gate to root):
+   `echo 'marko ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/90-marko-nopasswd >/dev/null && sudo chmod 440 /etc/sudoers.d/90-marko-nopasswd && sudo visudo -c`
+   (ends `parsed OK`; `bootstrap.sh` keeps the rule as it is).
+4. **Tailscale**: `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`, then open the printed
+   URL and approve the node. The tailnet name is the hostname at that moment.
+5. Tell the agent the box is on the tailnet. The monitor and keyboard can go.
 
 ## The agent's steps (from the X3)
 
-```bash
-# 1. get in, and put the bootstrap on the box (the deploy checkout does not exist there yet)
-ssh <operator>@ci-1 true
-scp ~/deploy/agentic-ai-homelab/infra/optiplex/bootstrap.sh <operator>@ci-1:
-# 2. the base; ends BOOTSTRAP PASS. -t: sudo may ask for the operator's password.
-ssh -t <operator>@ci-1 'sudo bash ./bootstrap.sh ci-1'
-# 3. ci-1 only: the runners' base; ends SETUP PASS. Run from the checkout bootstrap.sh made.
-ssh -t <operator>@ci-1 'sudo bash /srv/deploy/agentic-ai-homelab/infra/optiplex/ci-runner-setup.sh'
-# 4. per runner (an agent writes a registration token to a mode-600 file on the box); ends REGISTER PASS
-gh api -X POST repos/chipi/<repo>/actions/runners/registration-token -q .token \
-  | ssh <operator>@ci-1 'umask 077; cat > ~/tok-<repo>-<n>'
-ssh -t <operator>@ci-1 'sudo bash /srv/deploy/agentic-ai-homelab/infra/x3/ci-runner/register.sh <repo> <n> ~/tok-<repo>-<n>'
-```
-
-The scripts are read from the deploy checkout's `main`: until this branch is merged, the checkout on the box
-needs `git -C /srv/deploy/agentic-ai-homelab fetch && git -C /srv/deploy/agentic-ai-homelab checkout optiplex-provision`, and the `scp` in
-step 1 comes from the dev tree. Re-run the scripts after any change; they are idempotent. A `FAIL` line
-names its step; `bootstrap.sh` does not harden sshd until `~/.ssh/authorized_keys` has a key, and says so.
+The commands, the runner registration and verification are in `docs/recipes/optiplex-deploy.md`. In short:
+`scp` `bootstrap.sh` to the box and run it with `sudo -n` (ends `BOOTSTRAP PASS`), then on ci-1
+`ci-runner-setup.sh` from the deploy checkout (ends `SETUP PASS`), then `register.sh` per runner. Re-run any
+script after a change; they are idempotent. A `FAIL` line names its step.
 
 ### Moving the X3's runners (RFC-0011 B2; not done by these scripts)
 
@@ -88,19 +79,20 @@ runners first (delete them in each repo's Settings), then `sudo tailscale logout
 
 ## Not covered
 
-- **Nothing here was run.** The scripts were written and syntax-checked on another machine; the boxes were
-  not reachable. The first real run is the test. The parts most likely to need a fix: the AppArmor profile
-  for `rootlesskit` (and whether `nsenter` in `ci-runner@.service` is allowed under the same restriction),
-  `systemctl --user -M gh-runner@` on Ubuntu's systemd 255, and the Docker signing-key fingerprint pinned in
-  `bootstrap.sh`, written from memory of Docker's docs.
-- `dockerd-rootless.sh` is pinned to moby `docker-v29.7.2`; apt installs the current `docker-ce`, which may be newer.
-- Which services `svc-1` runs: for an ADR. Its Alloy ships host metrics and journal warnings only.
-- ci-1's runner metrics (`x3_ci_*`, `ci-sizes.prom`) are written by `sync.sh` with `box="ci-1"` but nothing
-  pushes them: an `x3-host.sh` equivalent, the `gh_runner_up{machine="ci-1"}` series from the mini's
-  collector (without it `sync.sh` never restarts a runner GitHub shows offline), the Grafana dashboard and the
-  CI-tab rows for a second box, and alert rules for ci-1 (`x3-ci-disk-low` and the others name the X3) are not built.
-- Tailscale ACLs, ufw, and SSH access for other agents.
+- **svc-1 is not installed** and nothing here has run on it. Which services it runs is for an ADR; its Alloy
+  and `optiplex-host` ship host metrics, journal warnings, unit health and storage errors only.
+- **What ran on ci-1 (2026-12-21) and what the first run fixed:** both scripts pass. The first run found four
+  things, now fixed in the scripts: `/etc/os-release`'s `NAME` renamed the box to `Ubuntu`; 26.04 ships its own
+  AppArmor profile for `rootlesskit`, and ours beside it broke both; Ubuntu keeps `sysctl` in `/usr/sbin`, which
+  the shared `docker@.service` PATH lacks (a ci-1 drop-in adds it); the cap's cpuset was checked before
+  `gh-runner`'s user manager existed.
+- `dockerd-rootless.sh` is pinned to moby `docker-v29.7.2`; apt installs the current `docker-ce` (29.10.2 on ci-1).
+- Jobs reach ci-1 only where a workflow asks for `linux-x64` (RFC-0011 item 8). The pilot repo is chipi/infra;
+  the other four stay on `[self-hosted, x3]` until the operator moves them.
+- The X3's own `x3-host.sh` and `x3_host_last_push_timestamp` stay as they are; the OptiPlex boxes push
+  `optiplex_host_last_push_timestamp{box}`.
+- `dir-usage` (the X3's per-directory disk scan) does not run on the OptiPlex boxes.
+- Tailscale ACLs and ufw: no ports are opened on either box; SSH over Tailscale only.
 - BIOS power limit above 35 W (RFC-0011 B2 asks to check it), fan and thermal behaviour under a sustained burst.
-- Swap: Ubuntu's default 4 GB swapfile only; `MemoryHigh` is the pressure valve.
-- A reboot after kernel updates is the operator's; unattended upgrades never reboot.
+- Swap: Ubuntu's default swapfile only; `MemoryHigh` is the pressure valve.
 - Backups of either box (the runners hold nothing that is not rebuilt from the repos).

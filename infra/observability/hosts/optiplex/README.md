@@ -8,8 +8,9 @@ as the X3 and the DGX (`instance` = the box's hostname, `cluster="homelab"`, `en
 | CPU, memory, disk, memory/CPU/IO pressure (PSI) | `prometheus.exporter.unix` (`job="integrations/unix"`; no `drm`, these boxes have no GPU) |
 | Journal lines of priority warning and worse, every unit and the kernel | `loki.source.journal` (`job="journal"`, `service` = the systemd unit) |
 
-Not shipped: the full journal (it stays on the box, capped at 1 GB by `bootstrap.sh`), the CI runners' sync
-log and the runner series (`x3_ci_*`, which the X3's `x3-host.sh` pushes; ci-1 has no pusher yet).
+Not shipped by Alloy: the full journal (it stays on the box, capped at 1 GB by `bootstrap.sh`) and the CI runners'
+sync log. The runner series (`x3_ci_*{box}`), unit health (`service_up{box}`), the container inventory and kernel
+storage errors are pushed every minute by `infra/optiplex/optiplex-host.sh` (`optiplex-host.timer`).
 
 ## Install
 

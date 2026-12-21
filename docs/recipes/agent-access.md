@@ -25,6 +25,7 @@ Do not create logins, publish ports or change groups to "get access".
 | Prod VPS (`prod-podcast`) | Close Listening (player, operator, viewer, MCP, obs), Orrery, LiteLLM (prod) | `ssh deploy@prod-podcast` |
 | DGX (`dgx-llm-1`) | vLLM (prod + translate), faster-whisper, pyannote, moss | `ssh dgx-llm-1` |
 | X3 (`omarchy`, the operator's workstation) | the X3 collector; agents usually run here. Ollama (`:11435`) is stopped and disabled since the GPU failed on 2026-12-07; the X3 runs no models | local; from the mini nothing but `100.92.54.65:11435` is reachable |
+| ci-1 (`ci-1`, 100.101.127.31, OptiPlex) | the private repos' CI runners beside the X3's (16, `ci-1-<repo>-<n>`), its collector and host jobs; Ubuntu 26.04 | `ssh marko@ci-1`; root by `sudo -n` (passwordless for the operator's account, keys-only sshd; `infra/optiplex/AGENTS.md`) |
 
 - Plain `ssh homelab` is refused: no `Host homelab` alias exists; the key flags are required.
 - From the Omarchy workstation (X3, local login `marko`) the remote user must be explicit:

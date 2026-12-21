@@ -38,6 +38,7 @@ folder wins (e.g. `infra/dgx/` over `infra/` over root).
 | [`infra/dgx/AGENTS.md`](infra/dgx/AGENTS.md) | DGX-host work, GPU mode coordination |
 | [`infra/vllm/AGENTS.md`](infra/vllm/AGENTS.md) | Local vLLM stacks — ports, dummy key, GPU sizing |
 | [`infra/x3/AGENTS.md`](infra/x3/AGENTS.md) | The X3 workstation as a deployment surface — deploy checkout, user units, the eval-harness GPU rule |
+| [`infra/optiplex/AGENTS.md`](infra/optiplex/AGENTS.md) | The OptiPlex boxes (ci-1, svc-1) as deployment surfaces: deploy checkout, sudo, shared runner files |
 | [`provider-bakeoff/AGENTS.md`](provider-bakeoff/AGENTS.md) | provider-bakeoff sub-project |
 
 Templates (not active rules — copy-out artifacts; see pillar 4 for context):
