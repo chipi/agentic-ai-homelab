@@ -47,7 +47,7 @@ deliberately tunnels (e.g. `telemetry.closelistening.app` → GlitchTip).
 | **backup** | Nightly dumps of the observability config DBs, Home Assistant and flotilla's store; age-encrypted copy to GitHub, restic to the Storage Box (ADR-0014) | mini | — | `~/.config/homelab-backup/restic.env` | [backup/](backup/README.md) |
 | **docker-maintenance** | Weekly Docker disk reclaim on the mini | mini | — | — | [docker-maintenance/](docker-maintenance/README.md) |
 | **langfuse-check** | Dead-man for LiteLLM→Langfuse key drift (`langfuse_export_up`) | mini | pushes to VM `:8428` | reads `litellm/.env` | [langfuse-check/](langfuse-check/README.md) |
-| **pagespeed** | Hourly headless page loads of the public sites → `pagespeed_*` | mini | pushes to VM `:8428` | — | [pagespeed/](pagespeed/README.md) |
+| **pagespeed** | 6-hourly headless page loads of the public sites → `pagespeed_*` | mini | pushes to VM `:8428` | — | [pagespeed/](pagespeed/README.md) |
 | **provider-status** | GitHub and OpenRouter outages and maintenance → VM | mini | pushes to VM `:8428` | — | [provider-status/](provider-status/README.md) |
 | **hetzner-status** | Hetzner status bulletins, correlated with our infra → VM | mini | pushes to VM `:8428` | — | [hetzner-status/](hetzner-status/README.md) |
 | **cloudflare-edge** | Cloudflare's view of our zones and its own status → VM | mini | pushes to VM `:8428` | — | [cloudflare-edge/](cloudflare-edge/README.md) |

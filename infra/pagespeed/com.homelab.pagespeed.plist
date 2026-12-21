@@ -10,7 +10,7 @@
         <string>-lc</string>
         <string>export PATH=/usr/local/bin:$PATH HOME=/Users/markodragoljevic; cd /Users/markodragoljevic/agentic-ai-homelab/infra/pagespeed &amp;&amp; exec /usr/local/bin/node pagespeed.js</string>
     </array>
-    <key>StartInterval</key><integer>3600</integer>
+    <key>StartInterval</key><integer>21600</integer>
     <key>RunAtLoad</key><true/>
     <key>StandardOutPath</key><string>/tmp/com.homelab.pagespeed.log</string>
     <key>StandardErrorPath</key><string>/tmp/com.homelab.pagespeed.log</string>

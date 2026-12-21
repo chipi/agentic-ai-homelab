@@ -496,8 +496,8 @@
         return ['<code>' + esc(s) + '</code> ' + esc(short(m)), fmt(calls[k]), fmt(p50[k], 's'), fmt(p95[k], 's'), vsCell(p95[k], before[k], 's')];
       }) };
   };
-  // Page speed: the hourly synthetic loads from the mini (infra/pagespeed: headless Chromium, cold cache,
-  // a desktop and a throttled phone, analytics blocked). A card is the median of the period's hourly
+  // Page speed: the 6-hourly synthetic loads from the mini (infra/pagespeed: headless Chromium, cold cache,
+  // a desktop and a throttled phone, analytics blocked). A card is the median of the period's 6-hourly
   // samples, averaged over the project's pages; Google's "good" is LCP under 2.5 s and CLS under 0.1.
   const psSel = (pr, prof) => 'project="' + pr + '"' + (prof ? ',profile="' + prof + '"' : '');
   const psMed = (m, pr, prof) => 'avg(quantile_over_time(0.5, ' + m + '{' + psSel(pr, prof) + '}[$W]))';

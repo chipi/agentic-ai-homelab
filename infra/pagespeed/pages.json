@@ -1,5 +1,5 @@
 {
-  "_comment": "The pages the hourly page-speed check loads (pagespeed.js). project = the Hub project id (hub-project.js APPS). Public pages only: nothing behind a login. Close Listening serves its coming-soon splash on every path today (the player session, 2026-11-29); /welcome and /login are its logged-out pages once the splash is down.",
+  "_comment": "The pages the 6-hourly page-speed check loads (pagespeed.js). project = the Hub project id (hub-project.js APPS). Public pages only: nothing behind a login. Close Listening serves its coming-soon splash on every path today (the player session, 2026-11-29); /welcome and /login are its logged-out pages once the splash is down.",
   "pages": [
     { "project": "cl", "site": "closelistening.app", "page": "splash", "url": "https://closelistening.app/" },
     { "project": "orrery", "site": "www.orrerylearn.com", "page": "home", "url": "https://www.orrerylearn.com/" },
