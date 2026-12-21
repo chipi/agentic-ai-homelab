@@ -20,16 +20,16 @@
 #       (/etc/sudoers.d/90-<operator>-nopasswd) stay.
 set -uo pipefail
 
-NAME=${1:-}
+BOX=${1:-}
 ALLOY_V=1.17.0   # the fleet's version (infra/observability/hosts/x3/README.md)
 DOCKER_FPR=9DC858229FC7DD38854AE2D88D81803C0EBFCD88   # Docker's package-signing key, as published at docs.docker.com
 REPO_URL=https://github.com/chipi/agentic-ai-homelab.git
 DEPLOY=/srv/deploy/agentic-ai-homelab
 
 [ "$(id -u)" -eq 0 ] || { echo "!! must run as root: sudo bash $0 <ci-1|svc-1>"; exit 1; }
-case "$NAME" in ci-1|svc-1) ;; *) echo "!! usage: sudo bash $0 <ci-1|svc-1>"; exit 1 ;; esac
+case "$BOX" in ci-1|svc-1) ;; *) echo "!! usage: sudo bash $0 <ci-1|svc-1>"; exit 1 ;; esac
 # shellcheck disable=SC1091
-. /etc/os-release
+. /etc/os-release   # sets NAME, VERSION_ID…: the box name is BOX, never NAME (os-release overwrote it, 2026-12-21)
 { [ "${ID:-}" = ubuntu ] && case "${VERSION_ID:-}" in 24.04|26.04) true ;; *) false ;; esac; } || { echo "!! Ubuntu 26.04 or 24.04 only (this is ${PRETTY_NAME:-unknown})"; exit 1; }
 OP=${SUDO_USER:-}
 { [ -n "$OP" ] && [ "$OP" != root ]; } || { echo "!! run through sudo from the operator's account, so the deploy checkout and the ssh check know whose they are"; exit 1; }
@@ -46,13 +46,13 @@ export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 # The whole script is one function: the deploy checkout below can be the very file bash is reading, and a
 # pull rewrites it; bash has parsed the function in full before it runs.
 main() {
-step "hostname $NAME"
-if [ "$(hostnamectl --static)" != "$NAME" ]; then
-  hostnamectl set-hostname "$NAME" || bad "hostnamectl"
+step "hostname $BOX"
+if [ "$(hostnamectl --static)" != "$BOX" ]; then
+  hostnamectl set-hostname "$BOX" || bad "hostnamectl"
 fi
 # hostnamectl leaves /etc/hosts alone; without the line sudo warns "unable to resolve host"
-if grep -q '^127\.0\.1\.1' /etc/hosts; then sed -i -E "s/^127\.0\.1\.1.*/127.0.1.1 $NAME/" /etc/hosts; else echo "127.0.1.1 $NAME" >> /etc/hosts; fi
-[ "$(hostnamectl --static)" = "$NAME" ] && ok "hostname $(hostnamectl --static)" || bad "hostname is $(hostnamectl --static), not $NAME"
+if grep -q '^127\.0\.1\.1' /etc/hosts; then sed -i -E "s/^127\.0\.1\.1.*/127.0.1.1 $BOX/" /etc/hosts; else echo "127.0.1.1 $BOX" >> /etc/hosts; fi
+[ "$(hostnamectl --static)" = "$BOX" ] && ok "hostname $(hostnamectl --static)" || bad "hostname is $(hostnamectl --static), not $BOX"
 
 step "apt update and upgrade"
 quiet apt-get update -qq && quiet apt-get -y -qq -o Dpkg::Options::=--force-confold upgrade && ok "upgraded" || bad "apt update/upgrade"
@@ -177,7 +177,7 @@ if [ -x "$A/alloy" ] && [ -f "$UNIT" ]; then
   systemctl enable alloy-optiplex >/dev/null 2>&1 && systemctl restart alloy-optiplex
   sleep 3
   if systemctl is-active -q alloy-optiplex && curl -fs -m 5 http://127.0.0.1:12346/-/ready >/dev/null; then
-    ok "alloy-optiplex active, instance label $NAME, ready on 127.0.0.1:12346"
+    ok "alloy-optiplex active, instance label $BOX, ready on 127.0.0.1:12346"
   else
     bad "alloy-optiplex not ready: journalctl -u alloy-optiplex -n 30"
   fi
@@ -189,8 +189,8 @@ fi
 
 echo
 if [ "$fail" = 0 ]; then
-  echo "BOOTSTRAP PASS — $NAME"
-  [ "$NAME" = ci-1 ] && echo "next: sudo bash $DEPLOY/infra/optiplex/ci-runner-setup.sh"
+  echo "BOOTSTRAP PASS — $BOX"
+  [ "$BOX" = ci-1 ] && echo "next: sudo bash $DEPLOY/infra/optiplex/ci-runner-setup.sh"
 else
   echo "BOOTSTRAP FAIL — fix the FAIL lines and run again"
 fi
