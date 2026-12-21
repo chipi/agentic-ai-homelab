@@ -6,7 +6,11 @@
 #   bash workstation/install.test.sh
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; INST="$HERE/install.sh"
-for c in jq wt; do command -v "$c" >/dev/null || { echo "SKIP: $c not installed"; exit 0; }; done
+# wt is not needed: install.sh only checks that it exists, and the cases below get a stub. In CI a missing
+# tool fails the job: a skip exited 0, so from 2026-10-30 to 2026-12-21 CI ran none of these cases.
+for c in jq; do command -v "$c" >/dev/null || {
+  [ -n "${CI:-}" ] && { echo "FAIL: $c not installed; CI must run every case"; exit 1; }
+  echo "SKIP: $c not installed"; exit 0; }; done
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 export INFRA_CHECKOUT="$T/no-infra"   # no chipi/infra checkout unless a case names one
 export WS_OMARCHY_CRASH_WATCH="$T/no-omarchy"   # no Omarchy unless a case names one
@@ -41,6 +45,8 @@ case "$*" in
 esac
 EOF
 chmod +x "$T/fake/systemctl"
+# A stand-in wt: install.sh only checks `command -v wt`; it never runs it.
+printf '#!/bin/sh\nexit 0\n' > "$T/fake/wt"; chmod +x "$T/fake/wt"
 # Storage status (storage/wb-storage) reads a scratch root and a fake findmnt, never
 # the live host. FAKE_MOUNTS lines: "<mountpoint> <fstype> <options> <uuid>".
 cat > "$T/fake/findmnt" <<'EOF'
