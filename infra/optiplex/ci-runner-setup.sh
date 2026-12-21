@@ -143,9 +143,16 @@ slots_conf="$UD/ci-runner@.service.d/50-slots.conf"
 printf '[Service]\nEnvironment=CI_SLOTS_TOTAL=%s\n' "$SLOTS" | cmp -s - "$slots_conf" || runner_changed=1
 printf '[Service]\nEnvironment=CI_SLOTS_TOTAL=%s\n' "$SLOTS" | install -m 644 -o "$U" -g "$U" /dev/stdin "$slots_conf"
 install -m 644 -o "$U" -g "$U" "$CR/docker@.service" "$CR/ci-runner@.service" "$UD/"
+# docker@.service sets PATH=/usr/local/bin:/usr/bin, enough on the X3 (Arch: /usr/sbin is /usr/bin); Ubuntu keeps
+# sysctl, which dockerd-rootless.sh runs, in /usr/sbin (ci-1, 2026-12-21: "nsenter: failed to execute sysctl").
+# A drop-in, like the slots, so the X3's unit and runners stay as they are.
+path_conf="$UD/docker@.service.d/50-path.conf"
+install -d -m 755 -o "$U" -g "$U" "$UD/docker@.service.d"
+printf '[Service]\nEnvironment=PATH=/usr/local/bin:/usr/bin:/usr/sbin\n' | cmp -s - "$path_conf" || runner_changed=1
+printf '[Service]\nEnvironment=PATH=/usr/local/bin:/usr/bin:/usr/sbin\n' | install -m 644 -o "$U" -g "$U" /dev/stdin "$path_conf"
 install -m 755 -o "$U" -g "$U" "$CR/entrypoint.sh" "$HOMEDIR/ci-runner/entrypoint.sh"
 install -m 644 -o "$U" -g "$U" "$CR/Dockerfile" "$HOMEDIR/ci-runner/image/Dockerfile"
-ok "docker@.service, ci-runner@.service ($SLOTS job slots), entrypoint.sh, image/Dockerfile"
+ok "docker@.service (PATH with /usr/sbin), ci-runner@.service ($SLOTS job slots), entrypoint.sh, image/Dockerfile"
 
 step "the sync: runner fixes without sudo (ci-runner/sync.sh, as $U every 2 minutes)"
 OP=${SUDO_USER:-}
