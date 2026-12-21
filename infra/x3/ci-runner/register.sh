@@ -24,12 +24,16 @@ UC() { systemctl --user -M "$U@" "$@"; }
 [ -r /etc/ci-runner/host.env ] && . /etc/ci-runner/host.env
 PFX=${CI_RUNNER_PREFIX:-x3}; LABELS=${RUNNER_LABELS:-x3,linux-x64}
 
+# Through a temp file: Ubuntu 26.04's install (uutils 0.10) cannot replace an existing file from /dev/stdin.
+envtmp=$(mktemp)
 { echo "REPO_URL=https://github.com/chipi/$repo"
   echo "RUNNER_NAME=$PFX-$inst"
   echo "RUNNER_LABELS=$LABELS"
   [ -n "${CI_CACHE_GB:-}" ] && echo "CI_CACHE_GB=$CI_CACHE_GB"
   [ -n "${CI_ENGINE_GB:-}" ] && echo "CI_ENGINE_GB=$CI_ENGINE_GB"
-} | install -m 600 -o "$U" -g "$U" /dev/stdin "$H/ci-runner/$inst.env"
+} > "$envtmp"
+install -m 600 -o "$U" -g "$U" "$envtmp" "$H/ci-runner/$inst.env" || { rm -f "$envtmp"; echo "REGISTER FAIL — could not write $H/ci-runner/$inst.env"; exit 1; }
+rm -f "$envtmp"
 UC daemon-reload
 UC stop "ci-runner@$inst.service" >/dev/null 2>&1
 UC enable --now "docker@$inst.service" >/dev/null 2>&1

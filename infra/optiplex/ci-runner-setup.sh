@@ -42,6 +42,10 @@ fail=0
 ok()   { echo "OK    $*"; }
 bad()  { echo "FAIL  $*"; fail=1; }
 step() { echo "==    $*"; }
+# Writes stdin to $2 as the runner user, mode $1, through a temp file: Ubuntu 26.04's install (uutils 0.10)
+# exits 1 "No such file or directory" when /dev/stdin replaces an existing file (ci-1, 2026-12-21: the slots
+# drop-in stayed at 5 while the setup said 8).
+put() { local t rc; t=$(mktemp) || return 1; cat > "$t" && install -m "$1" -o "$U" -g "$U" "$t" "$2"; rc=$?; rm -f "$t"; return $rc; }
 
 # The cap, from this machine
 mapfile -t cpus < <(lscpu -p=CPU | grep -v '^#' | sort -n)
@@ -141,7 +145,7 @@ cmp -s "$CR/Dockerfile" "$HOMEDIR/ci-runner/image/Dockerfile" || runner_changed=
 # survives sync.sh replacing the unit. sync.sh reads the drop-in too, for its ci_slots_total series.
 slots_conf="$UD/ci-runner@.service.d/50-slots.conf"
 printf '[Service]\nEnvironment=CI_SLOTS_TOTAL=%s\n' "$SLOTS" | cmp -s - "$slots_conf" || runner_changed=1
-printf '[Service]\nEnvironment=CI_SLOTS_TOTAL=%s\n' "$SLOTS" | install -m 644 -o "$U" -g "$U" /dev/stdin "$slots_conf"
+printf '[Service]\nEnvironment=CI_SLOTS_TOTAL=%s\n' "$SLOTS" | put 644 "$slots_conf" || bad "could not write $slots_conf"
 install -m 644 -o "$U" -g "$U" "$CR/docker@.service" "$CR/ci-runner@.service" "$UD/"
 # docker@.service sets PATH=/usr/local/bin:/usr/bin, enough on the X3 (Arch: /usr/sbin is /usr/bin); Ubuntu keeps
 # sysctl, which dockerd-rootless.sh runs, in /usr/sbin (ci-1, 2026-12-21: "nsenter: failed to execute sysctl").
@@ -149,7 +153,7 @@ install -m 644 -o "$U" -g "$U" "$CR/docker@.service" "$CR/ci-runner@.service" "$
 path_conf="$UD/docker@.service.d/50-path.conf"
 install -d -m 755 -o "$U" -g "$U" "$UD/docker@.service.d"
 printf '[Service]\nEnvironment=PATH=/usr/local/bin:/usr/bin:/usr/sbin\n' | cmp -s - "$path_conf" || runner_changed=1
-printf '[Service]\nEnvironment=PATH=/usr/local/bin:/usr/bin:/usr/sbin\n' | install -m 644 -o "$U" -g "$U" /dev/stdin "$path_conf"
+printf '[Service]\nEnvironment=PATH=/usr/local/bin:/usr/bin:/usr/sbin\n' | put 644 "$path_conf" || bad "could not write $path_conf"
 install -m 755 -o "$U" -g "$U" "$CR/entrypoint.sh" "$HOMEDIR/ci-runner/entrypoint.sh"
 install -m 644 -o "$U" -g "$U" "$CR/Dockerfile" "$HOMEDIR/ci-runner/image/Dockerfile"
 ok "docker@.service (PATH with /usr/sbin), ci-runner@.service ($SLOTS job slots), entrypoint.sh, image/Dockerfile"
