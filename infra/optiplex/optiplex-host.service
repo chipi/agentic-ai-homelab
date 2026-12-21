@@ -1,0 +1,7 @@
+[Unit]
+Description=OptiPlex host jobs: container inventory, unit health, storage errors, CI runners (-> the mini)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /srv/deploy/agentic-ai-homelab/infra/optiplex/optiplex-host.sh

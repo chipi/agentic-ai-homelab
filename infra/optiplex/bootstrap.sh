@@ -9,7 +9,7 @@
 #   sudo bash bootstrap.sh ci-1      # or svc-1
 # Then, on ci-1: sudo bash /srv/deploy/agentic-ai-homelab/infra/optiplex/ci-runner-setup.sh
 #
-# Undo: systemctl disable --now alloy-optiplex; rm /etc/systemd/system/alloy-optiplex.service
+# Undo: systemctl disable --now optiplex-host.timer alloy-optiplex; rm /etc/systemd/system/optiplex-host.{service,timer}; rm /etc/systemd/system/alloy-optiplex.service
 #       /etc/systemd/system/multi-user.target.wants/alloy-optiplex.service; rm -r /opt/alloy /opt/alloy-1.17.0
 #       /var/lib/alloy-optiplex; rm /etc/ssh/sshd_config.d/00-homelab-hardening.conf and systemctl reload ssh;
 #       rm /etc/systemd/journald.conf.d/50-homelab.conf /etc/apt/apt.conf.d/20auto-upgrades
@@ -183,6 +183,20 @@ if [ -x "$A/alloy" ] && [ -f "$UNIT" ]; then
   fi
 else
   bad "no alloy binary or no unit file in the deploy checkout: alloy-optiplex not started"
+fi
+
+step "host jobs: optiplex-host.timer every minute (containers, unit health, storage errors, CI runners -> the mini)"
+HU=$DEPLOY/infra/optiplex
+if [ -f "$HU/optiplex-host.service" ] && [ -f "$HU/optiplex-host.timer" ]; then
+  systemctl link "$HU/optiplex-host.service" "$HU/optiplex-host.timer" >/dev/null 2>&1 || true
+  systemctl daemon-reload
+  if systemctl enable --now optiplex-host.timer >/dev/null 2>&1 && systemctl start optiplex-host.service && [ "$(systemctl show -p Result --value optiplex-host.service)" = success ]; then
+    ok "optiplex-host.timer enabled; one run: success"
+  else
+    bad "optiplex-host: journalctl -u optiplex-host -n 20"
+  fi
+else
+  bad "no optiplex-host unit in the deploy checkout"
 fi
 
 [ -e /var/run/reboot-required ] && echo "NOTE  a reboot is pending (the kernel or libc changed); unattended upgrades never reboot: do it when the box is idle"
