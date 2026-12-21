@@ -749,6 +749,16 @@ model_list:
       mode: chat
       input_cost_per_token: 0
       output_cost_per_token: 0
+  - model_name: ali-deepseek-v41-flash-1214
+    litellm_params:
+      model: anthropic/deepseek-v4.1-flash-1214
+      api_base: https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic
+      api_key: os.environ/DASHSCOPE_API_KEY_BAKEOFF
+      timeout: 600
+    model_info:
+      mode: chat
+      input_cost_per_token: 0
+      output_cost_per_token: 0
   - model_name: ali-deepseek-v4-flash-0731
     litellm_params:
       model: anthropic/deepseek-v4-flash-0731

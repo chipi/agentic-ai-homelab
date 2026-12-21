@@ -16,6 +16,7 @@
     {"alias": "ali-deepseek-v4-pro-0813", "plan": "deepseek-v4-pro-0813", "label": "DeepSeek V4 Pro (0813)", "context": 1000000},
     {"alias": "ali-deepseek-v41-flash", "plan": "deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash", "context": 1048576},
     {"alias": "ali-deepseek-v41-flash-1017", "plan": "deepseek-v4.1-flash-1017", "label": "DeepSeek V4.1 Flash (1017)", "context": 1048576},
+    {"alias": "ali-deepseek-v41-flash-1214", "plan": "deepseek-v4.1-flash-1214", "label": "DeepSeek V4.1 Flash (1214)"},
     {"alias": "ali-deepseek-v4-flash-0731", "plan": "deepseek-v4-flash-0731", "label": "DeepSeek V4 Flash (0731)", "context": 1000000},
     {"alias": "ali-auto", "plan": "auto", "label": "Alibaba auto (the plan picks the model)", "context": 983616}
   ],

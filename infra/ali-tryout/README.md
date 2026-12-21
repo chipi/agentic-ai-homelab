@@ -1,6 +1,6 @@
 # ali-tryout — the Alibaba token plan's models in coding harnesses
 
-The operator's Alibaba token plan (a subscription, `DASHSCOPE_API_KEY_BAKEOFF` on the mini) serves 14 chat models
+The operator's Alibaba token plan (a subscription, `DASHSCOPE_API_KEY_BAKEOFF` on the mini) serves 15 chat models
 and an `auto` router. This folder makes all of them usable in seven coding harnesses, on the X3 and on a laptop,
 for trying models out (operator 2026-12-04), with the operator's Claude Code subagent roles loaded into every
 harness that has subagents:
