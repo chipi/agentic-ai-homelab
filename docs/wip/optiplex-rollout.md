@@ -15,6 +15,20 @@ run on a real box yet.
   `[self-hosted, linux-x64]` since 12b0b8e, and the X3's three infra runners carry `linux-x64` too, added through
   the API. The first run went 5/5 green, two jobs on ci-1. That push went to main directly and bypassed the
   repo's pull-request rule (the agent did not check the ruleset first).
+- **ci-1 runs at 800 MHz (found 2026-12-21, waiting on the supplier).** It is powered by a 7020's 180 W Dell
+  adapter through a barrel converter; the converter does not pass the adapter's ID line, so the BIOS cannot tell
+  the wattage and holds the CPU at its minimum clock. Evidence: one busy core at 804 MHz (hardware maximum 4,600,
+  turbo on, `max_perf_pct` 100, 49 °C, no thermal-throttle events), and a single-thread Python loop of 20 million
+  additions took 4.42 s on ci-1 (idle) against 0.93 s on the X3 (load 19). Every heavy suite timed out there
+  (Common `make test` at 75% after 35 min, Player's at 35% after 54 min). The supplier sent the wrong adapter;
+  the operator is getting a Dell one with ci-1's own plug.
+  - Until then Common and Player stay on the X3 (their PRs #198 and #126, which move them to the shared label,
+    wait); ci-1 takes infra, Studio and Integration.
+  - After the swap: run the same loop (`python3 -c` timing `for i in range(20000000): s+=i`); about 1.0-1.3 s
+    means the cap is gone. Then rebase and merge #198 and #126.
+  - The day's measurements on ci-1 (slots, thread caps, "ci-1 is slower per core", whether a ci-2 is needed)
+    were taken at a fifth of its speed: redo them after the swap. svc-1 gets the same check if it is powered
+    through a converter.
 - **Open:**
   - the other four repos move after a day of clean runs, on the operator's go;
   - the X3 runners' `linux-x64` lives only on GitHub: registering one again drops it unless the X3's runner env
