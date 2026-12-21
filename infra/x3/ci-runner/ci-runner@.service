@@ -41,11 +41,18 @@ ExecStartPre=/bin/sh -c 'nsenter -U --preserve-credentials -m -t "$$(cat %t/e-%i
 # job's service containers publish their ports. Jobs written for GitHub's runners call sudo; this
 # image's /etc/sudoers allows only the sudo group (no sudoers.d), and a group added after start does
 # not reach the running process, so root joins it here (--group-add sudo).
+# One BLAS/OpenMP thread per process unless a step sets its own: torch otherwise starts one per CPU the
+# job sees (18 on ci-1, 20 on the X3), and a pytest -n 4 suite then runs 4 workers x 18 threads while up to
+# 5 (ci-1) or 8 (the X3) jobs share those CPUs. Player measured it: its index build took 194.5 s at 16 threads
+# and 17.0 s at 4 in one job (run 46804892315); on 2026-12-21 ci-1 held its whole 18-core cap for 30 minutes
+# with 4-5 test jobs and three of them hit their 45-minute timeout. A step that wants more sets it (Player's
+# e2e step sets 4).
 ExecStart=/usr/bin/docker run --rm --name ci-runner-%i --user 0 --group-add sudo --network host \
   --env-file %h/ci-runner/%i.env -e RUNNER_ALLOW_RUNASROOT=1 \
   -v ci-runner-%i:/home/runner/state \
   -v %h/ci-runner/work/%i:%h/ci-runner/work/%i -e RUNNER_WORK=%h/ci-runner/work/%i \
   -e TMPDIR=%h/ci-runner/work/%i/_tmp \
+  -e OMP_NUM_THREADS=1 -e MKL_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 \
   -v %h/ci-runner/cache/%i:%h/ci-runner/cache/%i -e CI_CACHE=%h/ci-runner/cache/%i \
   -e RUNNER_TOOL_CACHE=%h/ci-runner/cache/%i/toolcache -e PLAYWRIGHT_BROWSERS_PATH=%h/ci-runner/cache/%i/ms-playwright \
   -e npm_config_cache=%h/ci-runner/cache/%i/npm -e PIP_CACHE_DIR=%h/ci-runner/cache/%i/pip \
