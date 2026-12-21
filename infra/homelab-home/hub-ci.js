@@ -198,11 +198,12 @@
     return o.href ? '<a class="card ci" href="' + o.href + '" target=_self' + (tip ? ' title="' + esc(tip) + '"' : '') + '><h3>' + title + '</h3>' + body + '</a>' : card(title, tip, body);
   }
 
-  // The X3 slot gauges the runners' sync job pushes to VictoriaMetrics each minute, read over a collector window: the share of it
+  // A box's slot gauges the runners' sync job pushes to VictoriaMetrics each minute, read over a collector window: the share of it
   // with a job waiting for a slot, the longest wait, the peak slots held and the slots there are. q(expr, time) answers a number
   // or null (no series) and rejects when VictoriaMetrics does not answer; the page passes its /vm query.
-  const SLOT = '{box="x3"}';
-  async function slotStats(q, st, per) {
+  const BOXES = ['x3', 'ci-1'];
+  async function slotStats(q, st, per, box) {
+    const SLOT = '{box="' + (box || 'x3') + '"}';
     const one = async w => {
       if (!w) return null;
       const to = Date.parse(w[1]) / 1000, r = Math.round(to - Date.parse(w[0]) / 1000), R = '[' + r + 's]';
@@ -220,7 +221,7 @@
     if (!st || !st.total || !st.total[per]) return '<p class=muted>No history yet: the collector has not written the numbers for the cards (it fills them over its first runs).</p>';
     const pi = periodInfo(st, per), W = pi.cur, T = st.total.today, d = st.daily || [], series = k => d.map(x => x[k]);
     const sh = 'self-hosted', gh = 'hosted', one = x => Math.round(x * 10) / 10;
-    const by = (a, b) => [['X3 (self-hosted)', a, '#7aa2ff'], ['GitHub (hosted)', b, '#8888aa']];
+    const by = (a, b) => [['Self-hosted', a, '#7aa2ff'], ['GitHub (hosted)', b, '#8888aa']];
     const runs = o => listHref(Object.assign({ period: per }, o));
     // the period's minutes split per repo: the 4 largest, the rest as one "other". A repo keeps its colour across the two
     // cards: colours go by the repo's X3 + GitHub minutes in the period, so the largest repos get distinct ones.
@@ -242,7 +243,7 @@
         extra: resultBar(W.runs, W.runsOk, W.runsFailed, W.runsCancelled, 'runs') }),
       metricCard('Jobs', 'Jobs that finished in the period (skipped jobs not counted)', pi, T, { get: w => w.jobs, fmt: num, spark: spark(series('jobs')), perDay: one,
         extra: resultBar(W.jobs, W.jobsOk, W.jobsFailed, W.jobsCancelled, 'jobs') }),
-      metricCard('Minutes on the X3', 'Wall-clock minutes of finished jobs that ran on the self-hosted runners', pi, T, { get: w => w.min[sh], fmt: mins, spark: spark(series(sh)), perDay: mins,
+      metricCard('Minutes on self-hosted', 'Wall-clock minutes of finished jobs that ran on the self-hosted runners (X3 and ci-1)', pi, T, { get: w => w.min[sh], fmt: mins, spark: spark(series(sh)), perDay: mins,
         extra: repoBar(sh), rows: [['Jobs', num(W.jobsBy[sh])]] }),
       metricCard('Minutes on GitHub', 'Wall-clock minutes of finished jobs that ran on GitHub-hosted runners. GitHub bills each job separately and rounds it up to the whole minute, so this understates the billed minutes', pi, T, { get: w => w.min[gh], fmt: mins, spark: spark(series(gh)), perDay: mins,
         extra: repoBar(gh), rows: ghRows.concat([['Jobs', num(W.jobsBy[gh])]]) }),
@@ -250,32 +251,41 @@
         extra: bar([['succeeded', W.runsOk, '#3fb950'], ['failed', W.runsFailed, '#f85149']]),
         rows: [['Over jobs', pct(rate(W.jobsOk, W.jobsFailed)), 'The same, counted over jobs'], ['Cancelled runs', num(W.runsCancelled)]] }),
       metricCard('Median queue wait', 'The time from a job being created to a runner starting it, the middle one of the finished jobs', pi, T, { get: w => w.queueMedianS.all, fmt: dur,
-        rows: [['X3', dur(W.queueMedianS[sh])], ['GitHub', dur(W.queueMedianS[gh])]] }),
+        rows: [['Self-hosted', dur(W.queueMedianS[sh])], ['GitHub', dur(W.queueMedianS[gh])]] }),
       metricCard('GitHub minutes saved (est.)', 'The minutes the self-hosted runners ran, at GitHub\'s list price of $' + st.rate + ' a minute for a Linux 2-core hosted runner. Wall-clock time understates what GitHub would bill: it rounds every job up to the whole minute, and runs parallel jobs separately. The private repos\' free monthly minutes are not subtracted', pi, T,
         { get: w => w.savedUsd, fmt: usd, spark: spark(d.map(x => x[sh] * st.rate)), perDay: usd,
-          rows: [['X3 minutes', mins(W.min[sh])], ['Rate', '$' + st.rate + ' / min']] })];
-    // Slot pressure: from VictoriaMetrics (slotStats), so it can be missing or still loading; compared with the period before as the others are
-    const s = slots && slots[per], sOk = s && s.st === 'ok', sv = sOk && s.cur || {};
-    const slotNote = !s || s.st === 'loading' ? 'reading VictoriaMetrics&hellip;' : !sOk ? 'VictoriaMetrics did not answer: no slot numbers' : sv.share == null && sv.wait == null && sv.peak == null ? 'no slot numbers in VictoriaMetrics for this period' : '';
-    cs.push(metricCard('Slot pressure (X3)', 'The share of the period with a job waiting for an X3 job slot (x3_ci_jobs_waiting_for_slot, pushed every minute), the longest wait and the most slots held at once. Opens the runners board in Grafana', Object.assign({}, pi, { held: true, cur: sOk ? s.cur : null, prev: sOk ? s.prev : null }), sOk && s.today || {},
-      { get: w => w.share, fmt: pct, pp: true, href: GRAFANA_RUNNERS, extra: mut(slotNote),
-        rows: [['Longest wait', dur(sv.wait), 'The oldest job waiting for a slot, at its worst minute'], ['Peak slots held', sv.peak == null ? '&mdash;' : num(sv.peak) + (sv.total == null ? '' : ' of ' + num(sv.total))]] }));
-    // Runner use: the X3 job wall-clock seconds of the period over the X3 runners there are now times the period's seconds
-    const x3 = v.machines.find(m => m.machine === 'x3'), x3Names = x3 ? new Set(x3.runners.map(r => r.name)) : new Set(), x3Up = x3 ? new Set(x3.runners.filter(r => r.status === 'online').map(r => r.name)) : new Set();
+          rows: [['Self-hosted minutes', mins(W.min[sh])], ['Rate', '$' + st.rate + ' / min']] })];
+    // Slot pressure: from VictoriaMetrics (slotStats), so it can be missing or still loading; compared with the period before as the others are.
+    // One card per box; slots is { box: { period: stats } }.
     const secsOf = w => w === T ? (st.windows && st.windows.today ? (Date.parse(st.windows.today[1]) - Date.parse(st.windows.today[0])) / 1000 : null) : pi.n * 86400;
-    const topX3 = Object.keys(st.repos || {}).filter(r => minOf(r, sh) > 0).sort((a, b) => minOf(b, sh) - minOf(a, sh) || (a < b ? -1 : 1)).slice(0, 3);
-    cs.push(metricCard('Runner use (X3)', 'The X3 jobs\' wall-clock time in the period as a share of what the X3 runners could have run: the runners registered now times the period\'s length. The earlier period is measured against today\'s runner count too', pi, T,
-      { get: w => { const sec = secsOf(w); return x3Names.size && sec > 0 && w.min ? w.min[sh] * 60 / (x3Names.size * sec) : null; }, fmt: pct, pp: true,
-        rows: topX3.map(r => [esc(short(r)), mins(minOf(r, sh)) + ' min', 'X3 minutes of the period']).concat([['Runners online now', x3 ? x3Up.size + ' of ' + x3Names.size : '&mdash;']]) }));
+    for (const box of BOXES) {
+      const label = box === 'x3' ? 'X3' : box, s = slots && slots[box] && slots[box][per], sOk = s && s.st === 'ok', sv = sOk && s.cur || {};
+      const slotNote = !s || s.st === 'loading' ? 'reading VictoriaMetrics&hellip;' : !sOk ? 'VictoriaMetrics did not answer: no slot numbers' : sv.share == null && sv.wait == null && sv.peak == null ? 'no slot numbers in VictoriaMetrics for this period' : '';
+      // the runners board is the X3's (its queries are box="x3"), so only the X3's card opens it
+      cs.push(metricCard('Slot pressure (' + label + ')', 'The share of the period with a job waiting for a ' + label + ' job slot (x3_ci_jobs_waiting_for_slot{box="' + box + '"}, pushed every minute), the longest wait and the most slots held at once.' + (box === 'x3' ? ' Opens the runners board in Grafana' : ''), Object.assign({}, pi, { held: true, cur: sOk ? s.cur : null, prev: sOk ? s.prev : null }), sOk && s.today || {},
+        { get: w => w.share, fmt: pct, pp: true, href: box === 'x3' ? GRAFANA_RUNNERS : null, extra: mut(slotNote),
+          rows: [['Longest wait', dur(sv.wait), 'The oldest job waiting for a slot, at its worst minute'], ['Peak slots held', sv.peak == null ? '&mdash;' : num(sv.peak) + (sv.total == null ? '' : ' of ' + num(sv.total))]] }));
+    }
+    // Runner use: a box's job wall-clock seconds of the period over the runners it has now times the period's seconds. A ci.json from
+    // before the collector split minutes per box (no minBox) has only the X3's.
+    for (const box of BOXES) {
+      const label = box === 'x3' ? 'X3' : box, m = v.machines.find(x => x.machine === box), names = m ? new Set(m.runners.map(r => r.name)) : new Set(), up = m ? new Set(m.runners.filter(r => r.status === 'online').map(r => r.name)) : new Set();
+      const boxMin = w => w.minBox ? w.minBox[box] || 0 : box === 'x3' ? w.min[sh] : null;
+      const repoBox = r => { const w = st.repos[r][per] || {}; return w.minBox ? w.minBox[box] || 0 : box === 'x3' ? (w.min || {})[sh] || 0 : 0; };
+      const top = Object.keys(st.repos || {}).filter(r => repoBox(r) > 0).sort((a, b) => repoBox(b) - repoBox(a) || (a < b ? -1 : 1)).slice(0, 3);
+      cs.push(metricCard('Runner use (' + label + ')', 'The ' + label + ' jobs\' wall-clock time in the period as a share of what the ' + label + ' runners could have run: the runners registered now times the period\'s length. The earlier period is measured against today\'s runner count too', pi, T,
+        { get: w => { const sec = secsOf(w), mn = w.min ? boxMin(w) : null; return names.size && sec > 0 && mn != null ? mn * 60 / (names.size * sec) : null; }, fmt: pct, pp: true,
+          rows: top.map(r => [esc(short(r)), mins(repoBox(r)) + ' min', label + ' minutes of the period']).concat([['Runners online now', m ? up.size + ' of ' + names.size : '&mdash;']]) }));
+    }
     // Flaky jobs and Time lost: counted by the collector from the finished jobs it holds (ci-job.js computeStats); an older ci.json has neither
     const flk = (W.flakyTop || []).slice(0, 3).map(j => [esc(short(j.repo)) + ' &middot; ' + esc(j.job), num(j.n), 'Flaky runs of this job in the period']);
     cs.push(metricCard('Flaky jobs', 'Jobs that failed on one attempt of a run and succeeded on a later attempt of the same run, counted when the later attempt finished. Only attempts the collector saw finish are known: a retry started before it read the failed one does not count', pi, T,
       { get: w => w.flaky, fmt: num, perDay: W.flaky == null ? null : one, extra: W.flaky == null ? mut('not counted in this ci.json yet') : '', rows: flk }));
     const lostOf = w => w.lost ? w.lost.failed[sh] + w.lost.failed[gh] + w.lost.cancelled[sh] + w.lost.cancelled[gh] + w.lost.queueX3 : null, L = W.lost;
-    const split = k => L ? mins(L[k][sh]) + ' X3 &middot; ' + mins(L[k][gh]) + ' GitHub' : '&mdash;';
-    cs.push(metricCard('Time lost', 'Minutes of finished jobs that failed, timed out or were cancelled, plus the minutes X3 jobs waited for a runner beyond the first minute', pi, T,
+    const split = k => L ? mins(L[k][sh]) + ' self-hosted &middot; ' + mins(L[k][gh]) + ' GitHub' : '&mdash;';
+    cs.push(metricCard('Time lost', 'Minutes of finished jobs that failed, timed out or were cancelled, plus the minutes self-hosted jobs waited for a runner beyond the first minute', pi, T,
       { get: lostOf, fmt: mins, perDay: L ? mins : null, extra: L ? bar(by(Math.round(L.failed[sh] + L.cancelled[sh]), Math.round(L.failed[gh] + L.cancelled[gh]))) : mut('not counted in this ci.json yet'),
-        rows: [['Failed (min)', split('failed'), 'Failed and timed-out jobs'], ['Cancelled (min)', split('cancelled')], ['Queue beyond 1 min (X3)', L ? mins(L.queueX3) : '&mdash;', 'Minutes X3 jobs waited past the first minute between being created and starting']] }));
+        rows: [['Failed (min)', split('failed'), 'Failed and timed-out jobs'], ['Cancelled (min)', split('cancelled')], ['Queue beyond 1 min (self-hosted)', L ? mins(L.queueX3) : '&mdash;', 'Minutes self-hosted jobs waited past the first minute between being created and starting']] }));
     return '<div class=charts>' + cs.join('') + '</div>';
   }
 
@@ -286,7 +296,7 @@
     const repos = Object.keys(st.repos).sort((a, b) => st.repos[b][per].runs - st.repos[a][per].runs || (a < b ? -1 : 1));
     const row = (label, c, p) => '<td>' + label + '</td><td>' + num(c.runs) + '</td><td class=u>' + ((pi.held && deltaText(delta(c.runs, p.runs))) || '&mdash;') + '</td><td>' + pct(rate(c.runsOk, c.runsFailed)) + '</td><td>' + num(c.jobs)
       + '</td><td>' + mins(c.min[sh]) + '</td><td>' + mins(c.min[gh]) + '</td><td>' + dur(c.queueMedianS.all) + '</td><td>' + usd(c.savedUsd) + '</td>';
-    return '<h3 class=sectitle>By repo &middot; ' + esc(pi.label) + '</h3><table class=ctbl><thead><tr><th>Repo</th><th>Runs</th><th title="against ' + pi.before + '">vs before</th><th title="succeeded of succeeded or failed">Success</th><th>Jobs</th><th>X3 min</th><th>GitHub min</th><th title="median, created to started">Queue</th><th title="X3 minutes at the list price">Saved</th></tr></thead><tbody>'
+    return '<h3 class=sectitle>By repo &middot; ' + esc(pi.label) + '</h3><table class=ctbl><thead><tr><th>Repo</th><th>Runs</th><th title="against ' + pi.before + '">vs before</th><th title="succeeded of succeeded or failed">Success</th><th>Jobs</th><th>Self-hosted min</th><th>GitHub min</th><th title="median, created to started">Queue</th><th title="self-hosted minutes at the list price">Saved</th></tr></thead><tbody>'
       + repos.map(r => '<tr>' + row('<a href="' + listHref({ repo: short(r), period: per, when: 'period' }) + '" target=_self>' + esc(short(r)) + '</a>' + ((v.visibility || {})[r] === 'public' ? ' <span class=muted style="font-size:11px" title="public: GitHub-hosted minutes are free">public</span>' : ''), st.repos[r][per], st.repos[r][per + 'Prev']) + '</tr>').join('')
       + '<tr style="font-weight:600">' + row('All', T[per], T[per + 'Prev']) + '</tr></tbody></table>'
       + '<p class=sec>A repo links to its past runs. A repo that could not be read keeps its last numbers.</p>';
@@ -298,19 +308,19 @@
     const rows = v.steps && v.steps[per];
     if (!rows) return '';
     const st = v.stats, pi = st && st.total && st.total[per] ? periodInfo(st, per) : null;
-    const head = '<h3 class=sectitle>Slowest steps on the X3 vs GitHub' + (pi ? ' &middot; ' + esc(pi.label) : '') + '</h3>';
-    if (!rows.length) return head + '<p class=muted>No successful step ran on the X3 in this period.</p>';
+    const head = '<h3 class=sectitle>Slowest steps on self-hosted vs GitHub' + (pi ? ' &middot; ' + esc(pi.label) : '') + '</h3>';
+    if (!rows.length) return head + '<p class=muted>No successful step ran on a self-hosted runner in this period.</p>';
     const med = x => x ? dur(x.med) + ' <span class=muted>(' + num(x.n) + ')</span>' : '&mdash;';
     const diff = r => !r.gh ? '&mdash;' : (r.x3.med >= r.gh.med ? '+' : '&minus;') + dur(r.x3.med - r.gh.med);
-    return head + '<table class=ctbl><thead><tr><th>Repo / job / step</th><th title="median of the successful runs of the step on the X3, and how many">X3</th><th title="the same on GitHub-hosted runners">GitHub</th><th title="X3 minus GitHub, the median of each">Difference</th>'
-      + '<th title="the X3 median in ' + esc(pi ? pi.before : 'the period before') + ', and the change to this period">X3 before</th></tr></thead><tbody>'
+    return head + '<table class=ctbl><thead><tr><th>Repo / job / step</th><th title="median of the successful runs of the step on a self-hosted runner, and how many">Self-hosted</th><th title="the same on GitHub-hosted runners">GitHub</th><th title="Self-hosted minus GitHub, the median of each">Difference</th>'
+      + '<th title="the self-hosted median in ' + esc(pi ? pi.before : 'the period before') + ', and the change to this period">Self-hosted before</th></tr></thead><tbody>'
       + rows.map(r => '<tr><td><a href="' + listHref({ repo: short(r.repo), period: per, when: 'period' }) + '" target=_self>' + esc(short(r.repo)) + '</a> &middot; ' + esc(r.job) + ' &middot; ' + esc(r.step) + '</td><td>' + med(r.x3) + '</td><td>' + med(r.gh) + '</td><td>' + diff(r)
         + '</td><td>' + med(r.x3Prev) + (r.x3Prev ? ' <span class=u>' + (deltaText(delta(r.x3.med, r.x3Prev.med)) || '') + '</span>' : '') + '</td></tr>').join('') + '</tbody></table>'
-      + '<p class=sec>Successful steps of successful jobs, the 15 where the X3 loses most time against GitHub (the difference of the medians times the X3 runs; a step GitHub did not run is ranked by its whole X3 time). A step links to its repo\'s runs of the period.</p>';
+      + '<p class=sec>Successful steps of successful jobs, the 15 where self-hosted loses most time against GitHub (the difference of the medians times the self-hosted runs; a step GitHub did not run is ranked by its whole self-hosted time). A step links to its repo\'s runs of the period.</p>';
   }
 
   function runnerCard(r, now, stale) {
-    const what = r.status !== 'online' ? 'offline' + (r.offlineSince != null ? ' ' + dur(now - r.offlineSince) : '') + (r.githubNight ? ' <span class=muted style="font-size:11px" title="GitHub shows every X3 runner offline about 03:05-03:30Z each night while they take jobs (RFC-0011 item 28)">GitHub\'s nightly view</span>' : '') : r.busy ? 'busy' : 'idle';
+    const what = r.status !== 'online' ? 'offline' + (r.offlineSince != null ? ' ' + dur(now - r.offlineSince) : '') + (r.githubNight ? ' <span class=muted style="font-size:11px" title="GitHub shows every self-hosted runner offline about 03:05-03:30Z each night while they take jobs (RFC-0011 item 28)">GitHub\'s nightly view</span>' : '') : r.busy ? 'busy' : 'idle';
     const cur = r.now ? '<a href="' + runHref(r.repo, r.now.runId) + '" target=_self title="' + esc(r.now.workflow + ' / ' + r.now.job) + '">' + esc(r.now.job) + '</a>'
       : r.status !== 'online' ? '&mdash;' : r.busy ? 'a job (not in the runs read)' : 'nothing';
     return '<div class="card ci"><h3>' + esc(short(r.repo)) + '</h3><div class=cv style="font-size:15px">' + dot(r.state, stale) + what + '</div>'
@@ -325,7 +335,7 @@
       + ' &middot; every number covers the same completed UTC days; only "Today so far" is live</p>' : '');
     h += cardsHtml(v, per, route, slots) + repoTable(v, per) + slowStepsTable(v, per);
 
-    h += '<h3 class=sectitle>Runners</h3><p class=sec style="margin:-6px 0 10px"><a href="' + GRAFANA_RUNNERS + '">Grafana dashboard</a> for the X3 fleet: CPU, memory, disk, job slots, the sync log</p>' + (v.machines.length ? v.machines.map(m => '<h3 class=sectitle style="margin-top:8px;border:0">' + dot(m.state, st) + esc(m.machine) + ' <span class=muted style="font-weight:400;text-transform:none">' + m.online + ' online, ' + m.busy + ' busy' + (m.offline ? ', ' + m.offline + ' offline' : '') + '</span></h3><div class=charts>' + m.runners.map(r => runnerCard(r, now, st)).join('') + '</div>').join('')
+    h += '<h3 class=sectitle>Runners</h3><p class=sec style="margin:-6px 0 10px"><a href="' + GRAFANA_RUNNERS + '">Grafana dashboard</a> for the X3 fleet (the ci-1 box is not on it yet): CPU, memory, disk, job slots, the sync log</p>' + (v.machines.length ? v.machines.map(m => '<h3 class=sectitle style="margin-top:8px;border:0">' + dot(m.state, st) + esc(m.machine) + ' <span class=muted style="font-weight:400;text-transform:none">' + m.online + ' online, ' + m.busy + ' busy' + (m.offline ? ', ' + m.offline + ' offline' : '') + '</span></h3><div class=charts>' + m.runners.map(r => runnerCard(r, now, st)).join('') + '</div>').join('')
       : '<p class=muted>no runners registered on these repos</p>') + '<p class=sec>' + RUNNER_NOTE + '</p>';
 
     h += '<h3 class=sectitle>Queue now</h3>' + (v.queued.length ? '<table class=ctbl>' + v.queued.map(j => '<tr><td>' + dot(j.state, st) + esc(short(j.repo)) + '</td><td>' + (j.runId ? '<a href="' + runHref(j.repo, j.runId) + '" target=_self>' + esc(j.workflow) + ' / ' + esc(j.name) + '</a>' : esc(j.workflow) + ' / ' + esc(j.name)) + '</td><td>waiting ' + dur(j.waitS) + '</td><td class=u>' + link(j.url, 'GitHub') + '</td></tr>').join('') + '</table>'
@@ -353,10 +363,10 @@
       + (v.runsHeld > v.runs.length ? ' (the list holds the newest ' + num(v.runs.length) + ' of the ' + num(v.runsHeld) + ' runs held, from ' + esc(String(v.runs[v.runs.length - 1].finishedAt || v.runs[v.runs.length - 1].created).slice(0, 10)) + ')' : '') + '</span></div>';
     if (!v.runs.length) return h + '<p class=muted>The collector has not listed any run yet.</p>';
     if (!pg.total) return h + '<p class=muted>No run matches this filter.</p>';
-    h += '<table class=ctbl><thead><tr><th>Result</th><th>Repo</th><th>Run</th><th>Branch</th><th>Event</th><th>Finished</th><th>Duration</th><th title="from the first job being created to a runner starting it">Queue</th><th title="jobs, of them on the X3">Jobs</th><th></th></tr></thead><tbody>'
+    h += '<table class=ctbl><thead><tr><th>Result</th><th>Repo</th><th>Run</th><th>Branch</th><th>Event</th><th>Finished</th><th>Duration</th><th title="from the first job being created to a runner starting it">Queue</th><th title="jobs, of them on self-hosted runners">Jobs</th><th></th></tr></thead><tbody>'
       + pg.rows.map(r => '<tr><td>' + dot(r.state, stale) + esc(r.status === 'completed' ? r.conclusion || 'done' : r.status === 'in_progress' ? 'running' : r.status) + '</td><td class=u>' + esc(short(r.repo)) + '</td><td><a href="' + runHref(r.repo, r.id) + '" target=_self>' + esc(r.workflow) + '</a>'
         + (r.attempt > 1 ? ' <span class=muted>#' + r.attempt + '</span>' : '') + '<div class=muted style="font-size:12px;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(r.title) + '">' + esc(r.title) + '</div></td><td class=u>' + esc(r.branch) + '</td><td class=u>' + esc(r.event)
-        + '</td><td>' + (r.finishedAt ? when(r.finishedAt) : '&mdash;') + '</td><td>' + dur(r.durS) + '</td><td>' + dur(r.queueS) + '</td><td class=u>' + r.jobs + (r.selfHosted ? ' (' + r.selfHosted + ' X3)' : '') + '</td><td style="white-space:nowrap">' + link(r.url, '<span class=muted style="font-size:11px">GitHub &#8599;</span>') + '</td></tr>').join('') + '</tbody></table>';
+        + '</td><td>' + (r.finishedAt ? when(r.finishedAt) : '&mdash;') + '</td><td>' + dur(r.durS) + '</td><td>' + dur(r.queueS) + '</td><td class=u>' + r.jobs + (r.selfHosted ? ' (' + r.selfHosted + ' self-hosted)' : '') + '</td><td style="white-space:nowrap">' + link(r.url, '<span class=muted style="font-size:11px">GitHub &#8599;</span>') + '</td></tr>').join('') + '</tbody></table>';
     const a = (p, t) => p < 1 || p > pg.pages || p === pg.page ? '<span class=muted>' + t + '</span>' : '<a href="' + listHref(Object.assign({}, route, { page: p })) + '" target=_self>' + t + '</a>';
     h += '<p class=sec style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">' + a(1, '&laquo; first') + a(pg.page - 1, '&lsaquo; newer') + '<span>page ' + pg.page + ' of ' + pg.pages + ' &middot; ' + pg.per + ' per page</span>' + a(pg.page + 1, 'older &rsaquo;') + a(pg.pages, 'last &raquo;') + '</p>';
     return h;
@@ -430,7 +440,7 @@
   }
 
   function html(v, now, ctx) {
-    const head = '<h2>CI &middot; GitHub Actions and the X3 runners</h2>';
+    const head = '<h2>CI &middot; GitHub Actions and the self-hosted runners (X3, ci-1)</h2>';
     if (!v.ok) return head + '<div class="abar plumb">No CI numbers: ci.json is missing or unreadable. Nothing is shown as green.</div>';
     const st = v.stale, route = ctx && ctx.route || { kind: 'list', page: 1, repo: 'all', concl: 'all' };
     let h = head + '<p class=sec>updated ' + hhmm(v.takenAt) + ' &middot; ' + v.machines.map(m => esc(m.machine) + ': ' + m.online + ' online, ' + m.busy + ' busy' + (m.offline ? ', ' + m.offline + ' offline' : '')).join(' &middot; ')

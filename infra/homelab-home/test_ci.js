@@ -51,6 +51,13 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
   const d = run1.doc;
   check('collect: no errors, 5 repos', run1.errors.length === 0 && d.repos.length === 5, run1.errors);
   check('collect: runners carry the machine label, not self-hosted/linux/x64', d.runners.length === 8 && d.runners.every(r => r.machine === 'x3'), d.runners.map(r => r.machine));
+  const L = (...n) => n.map(name => ({ name })), mo = JOB.machineOf;
+  check('machineOf: the runner name prefix, not the label: x3 without or with linux-x64, and ci-1',
+    mo(L('self-hosted', 'Linux', 'X64', 'x3'), 'x3-infra-1') === 'x3' && mo(L('self-hosted', 'Linux', 'X64', 'linux-x64', 'x3'), 'x3-infra-2') === 'x3'
+    && mo(L('self-hosted', 'Linux', 'X64', 'linux-x64'), 'ci-1-closelistening-player-3') === 'ci-1' && mo(L('self-hosted', 'Linux', 'X64', 'linux-x64'), 'ci-1-infra-1') === 'ci-1',
+    [mo(L('linux-x64', 'x3'), 'x3-infra-2'), mo(L('linux-x64'), 'ci-1-infra-1')]);
+  check('machineOf: a name with no known prefix falls back to the first non-generic label, then unknown',
+    mo(L('self-hosted', 'Linux', 'X64', 'box7'), 'box7-a-1') === 'box7' && mo(L('self-hosted'), 'odd') === 'unknown' && mo(undefined, undefined) === 'unknown');
   const off = d.runners.find(r => r.status === 'offline');
   check('collect: the offline runner has an offlineSince, an online one does not', off && off.offlineSince === NOW && d.runners.filter(r => r.status === 'online').every(r => r.offlineSince === null), off);
   check('collect: queued jobs are the fixtures\' queued ones', d.queued.length > 0 && d.queued.every(j => j.repo && j.createdAt && /github\.com/.test(j.url)), d.queued.length);
@@ -108,7 +115,7 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
   check('view: a missing ci.json is not ok', !CI.view(null, NOW).ok && !CI.view({ takenAt: 'x' }, NOW).ok);
 
   const html = CI.html(CI.view(d, NOW + 60), NOW + 60);
-  check('html: cards, by repo, runners, queue, failures, past runs, links to GitHub', ['Runs</h3>', 'Jobs</h3>', 'Minutes on the X3', 'Minutes on GitHub', 'Success rate', 'Median queue wait', 'GitHub minutes saved', 'By repo &middot; ', 'Runners', 'Queue now', 'Failures, last 24 h', 'Past runs'].every(s => html.includes(s)) && /href="https:\/\/github\.com\/chipi\//.test(html), html.slice(0, 200));
+  check('html: cards, by repo, runners, queue, failures, past runs, links to GitHub', ['Runs</h3>', 'Jobs</h3>', 'Minutes on self-hosted', 'Minutes on GitHub', 'Success rate', 'Median queue wait', 'GitHub minutes saved', 'By repo &middot; ', 'Runners', 'Queue now', 'Failures, last 24 h', 'Past runs'].every(s => html.includes(s)) && /href="https:\/\/github\.com\/chipi\//.test(html), html.slice(0, 200));
   check('html: the Grafana runners board under Runners, and each X3 runner\'s name opens it on that runner', /Runners<\/h3><p class=sec[^>]*><a href="https:\/\/grafana\.tail6d0ed4\.ts\.net\/d\/ci-runners">Grafana dashboard<\/a>/.test(html)
     && html.includes('href="https://grafana.tail6d0ed4.ts.net/d/ci-runners?var-runner=x3-closelistening-player-3"'));
   check('html: the offline runner is said so', /offline 0 s|offline 5 min|offline/.test(html) && /dot down/.test(html));
@@ -204,14 +211,14 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
   check('repos: a minutes bar shows the 4 largest repos and the rest as "other"; a public repo is tagged in the table', (ghCard.match(/&#9632;<\/span> /g) || []).length === 5 && /other \(1 repo\)/.test(ghCard) && /closelistening-[a-z]+<\/a> |infra<\/a> <span class=muted style="font-size:11px" title="public/.test(pv) && /infra<\/a> <span class=muted[^>]*>public</.test(pv));
   check('repos: without visibility known for every repo the split is left out, not guessed', !/Public \(free\)/.test(CI.html(CI.view(Object.assign({}, d, { visibility: {} }), NOW + 60), NOW + 60)));
   check('repos: the past runs say when the list is the cap', /the list holds the newest [\d,]+ of the [\d,]+ runs held, from 20/.test(pv) && !/the list holds the newest/.test(ph));
-  check('repos: the title is no longer only the self-hosted runners', /<h2>CI &middot; GitHub Actions and the X3 runners<\/h2>/.test(pv));
+  check('repos: the title is no longer only the self-hosted runners', /<h2>CI &middot; GitHub Actions and the self-hosted runners \(X3, ci-1\)<\/h2>/.test(pv));
   const cardOf = (h, t, next) => h.slice(h.indexOf('>' + t + '</h3>'), h.indexOf('>' + next + '</h3>'));
   const shares = c => (c.match(/(\d+(?:\.\d)?)% (succeeded|failed|cancelled|other)/g) || []);
-  const rC = cardOf(p7, 'Runs', 'Jobs'), jC = cardOf(p7, 'Jobs', 'Minutes on the X3'), sum100 = c => Math.abs(shares(c).reduce((s, x) => s + parseFloat(x), 0) - 100) < 0.5;
+  const rC = cardOf(p7, 'Runs', 'Jobs'), jC = cardOf(p7, 'Jobs', 'Minutes on self-hosted'), sum100 = c => Math.abs(shares(c).reduce((s, x) => s + parseFloat(x), 0) - 100) < 0.5;
   const W7 = T['7d'], pc = (v, t) => (Math.round(v / t * 1000) / 10) + '%';
   check('cards: Runs and Jobs have the same bar, by result, in percent adding to 100, counts in the tooltip', shares(rC).length >= 2 && shares(jC).length >= 2 && sum100(rC) && sum100(jC)
     && rC.includes(pc(W7.runsOk, W7.runs) + ' succeeded') && jC.includes(pc(W7.jobsOk, W7.jobs) + ' succeeded') && rC.includes('title="' + W7.runsOk.toLocaleString('en-US') + ' runs succeeded"') && !/X3 \(self-hosted\)/.test(jC), [shares(rC), shares(jC)]);
-  const x3Card = p7.slice(p7.indexOf('Minutes on the X3'), p7.indexOf('Minutes on GitHub')), topRepo = Object.keys(d.stats.repos).sort((a, b) => d.stats.repos[b]['7d'].min[SH] - d.stats.repos[a]['7d'].min[SH])[0];
+  const x3Card = p7.slice(p7.indexOf('Minutes on self-hosted'), p7.indexOf('Minutes on GitHub')), topRepo = Object.keys(d.stats.repos).sort((a, b) => d.stats.repos[b]['7d'].min[SH] - d.stats.repos[a]['7d'].min[SH])[0];
   check('cards: the minutes cards have a bar split per repo, largest first, the repo\'s minutes of the period', /display:flex;height:6px/.test(x3Card) && x3Card.indexOf(topRepo.split('/').pop()) > 0
     && x3Card.includes(Math.round(d.stats.repos[topRepo]['7d'].min[SH]).toLocaleString('en-US') + ' ' + topRepo.split('/').pop()) && /Minutes on GitHub[^]*closelistening-[a-z]+[^]*Success rate/.test(p7), x3Card.slice(0, 300));
   check('cards, 7 days: the 7 days\' numbers, compared with the 7 before', /href="#ci\/7d" data-p=7d target=_self class=on>/.test(p7) && p7.includes('>' + T['7d'].jobs.toLocaleString('en-US') + '<') && /vs the 7 days before/.test(p7) && p7.includes('2026-11-19 to 2026-11-25 (UTC, 7 days)') && /By repo &middot; 2026-11-19 to 2026-11-25/.test(p7));
@@ -222,16 +229,16 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
   // the four cards of 2026-11: slot pressure (VictoriaMetrics), runner use, flaky jobs, time lost
   const cardAt = (h, t) => { const i = h.indexOf('>' + t + '</h3>'); return i < 0 ? '' : h.slice(i, h.indexOf('</div></div>', h.indexOf('class=subkv', i)) + 12); };
   const slotHtml = (slots, per) => CI.html(CI.view(d, NOW + 60), NOW + 60, { route: CI.parseRoute('#ci/' + per), slots });
-  const SLOTS = { '7d': { st: 'ok', cur: { share: 0.2, wait: 600, peak: 6, total: 8 }, prev: { share: 0.3, wait: 60, peak: 3, total: 8 }, today: { share: 0.05, wait: 30, peak: 2, total: 8 } } };
+  const SLOTS = { x3: { '7d': { st: 'ok', cur: { share: 0.2, wait: 600, peak: 6, total: 8 }, prev: { share: 0.3, wait: 60, peak: 3, total: 8 }, today: { share: 0.05, wait: 30, peak: 2, total: 8 } } } };
   const slotCard = cardAt(slotHtml(SLOTS, '7d'), 'Slot pressure (X3)');
   check('slot card: the share of the period with a job waiting, against the period before in points, the longest wait, the peak of the slots', />20%</.test(slotCard) && /&#9660;10 pp vs the 7 days before/.test(slotCard) && /Longest wait<\/span><b>10 min</.test(slotCard) && /Peak slots held<\/span><b>6 of 8</.test(slotCard)
     && />30%<\/b>/.test(slotCard) && />5%<\/b>/.test(slotCard), slotCard);
   check('slot card: it links to the runners board in Grafana', /<a class="card ci" href="https:\/\/grafana\.tail6d0ed4\.ts\.net\/d\/ci-runners"/.test(slotHtml(SLOTS, '7d')));
-  const slErr = cardAt(slotHtml({ '7d': { st: 'error' } }, '7d'), 'Slot pressure (X3)'), slNone = cardAt(slotHtml(undefined, '7d'), 'Slot pressure (X3)');
+  const slErr = cardAt(slotHtml({ x3: { '7d': { st: 'error' } } }, '7d'), 'Slot pressure (X3)'), slNone = cardAt(slotHtml(undefined, '7d'), 'Slot pressure (X3)');
   check('slot card: VictoriaMetrics not reachable shows a dash and says so; before the answer it says it is reading; no NaN', /<div class=cv>&mdash;</.test(slErr) && /VictoriaMetrics did not answer/.test(slErr) && /reading VictoriaMetrics/.test(slNone) && /<div class=cv>&mdash;</.test(slNone) && !/NaN|undefined/.test(slErr + slNone), slErr);
-  check('slot card: a period VictoriaMetrics holds no series for says so', /no slot numbers in VictoriaMetrics for this period/.test(slotHtml({ '7d': { st: 'ok', cur: { share: null, wait: null, peak: null, total: null }, prev: null, today: null } }, '7d')));
+  check('slot card: a period VictoriaMetrics holds no series for says so', /no slot numbers in VictoriaMetrics for this period/.test(slotHtml({ x3: { '7d': { st: 'ok', cur: { share: null, wait: null, peak: null, total: null }, prev: null, today: null } } }, '7d')));
   const asked = [], fakeQ = async (e, t) => { asked.push([e, t]); return /bool/.test(e) ? 0.5 : 7; };
-  const sst = await CI.slotStats(fakeQ, d.stats, '7d'), w7 = d.stats.windows['7d'], to7 = Date.parse(w7[1]) / 1000;
+  const sst = await CI.slotStats(fakeQ, d.stats, '7d', 'x3'), w7 = d.stats.windows['7d'], to7 = Date.parse(w7[1]) / 1000;
   check('slotStats: queries the four x3 gauges over the period\'s window, ending at its end, and the same for the period before and today', sst.cur.share === 0.5 && sst.cur.peak === 7 && sst.prev && sst.today && asked.length === 12
     && asked.some(([e, t]) => e === 'avg_over_time((x3_ci_jobs_waiting_for_slot{box="x3"} > bool 0)[604800s:1m])' && t === to7) && asked.some(([e]) => e === 'max_over_time(x3_ci_slot_wait_oldest_seconds{box="x3"}[604800s])')
     && asked.some(([e]) => e === 'max_over_time(x3_ci_slots_held{box="x3"}[604800s])') && asked.some(([e]) => e === 'max_over_time(x3_ci_slots_total{box="x3"}[604800s])'), asked.slice(0, 4));
@@ -248,11 +255,34 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
   const noRun = JSON.parse(JSON.stringify(d)); noRun.runners = [];
   check('runner use: with no X3 runner registered it shows a dash, not a division by zero', /<div class=cv>&mdash;</.test(cardAt(CI.html(CI.view(noRun, NOW + 60), NOW + 60, { route: CI.parseRoute('#ci/7d') }), 'Runner use (X3)')));
 
+  // ci-1: its runners come in as a machine of their own, with a slot card and a runner-use card of their own
+  {
+    const two = JSON.parse(JSON.stringify(d));
+    two.runners = two.runners.concat([1, 2].map(i => ({ repo: 'chipi/closelistening-player', name: 'ci-1-closelistening-player-' + i, status: 'online', busy: false, labels: ['self-hosted', 'Linux', 'X64', 'linux-x64'], machine: 'ci-1', offlineSince: null, now: null, jobs24: 0, min24: 0 })));
+    two.stats.total['7d'].minBox = { x3: T['7d'].min[SH] - 60, 'ci-1': 60 };
+    const tv = CI.view(two, NOW + 60), pp = CI.html(tv, NOW + 60, { route: CI.parseRoute('#ci/7d'), slots: { 'ci-1': { '7d': { st: 'ok', cur: { share: 0.1, wait: 120, peak: 3, total: 16 }, prev: null, today: null } } } });
+    const c1 = cardAt(pp, 'Runner use (ci-1)'), s1 = cardAt(pp, 'Slot pressure (ci-1)');
+    check('ci-1: the runners are a machine of their own, beside x3', tv.machines.map(m => m.machine).sort().join() === 'ci-1,x3' && tv.machines.find(m => m.machine === 'ci-1').runners.length === 2, tv.machines.map(m => m.machine));
+    check('ci-1: runner use is its minutes over its runners, the runners online now; the X3 card no longer counts its minutes', c1.includes('<div class=cv>' + (Math.round(60 * 60 / (2 * 7 * D) * 1000) / 10) + '%<') && c1.includes('Runners online now</span><b>2 of 2<')
+      && cardAt(pp, 'Runner use (X3)').includes('Runners online now</span><b>' + up.size + ' of ' + x3r.size + '<'), c1);
+    check('ci-1: slot card is read for box ci-1 from its own slots and does not open the X3 runners board', />10%</.test(s1) && /Peak slots held<\/span><b>3 of 16</.test(s1) && !/ci-runners/.test(s1) && /reading VictoriaMetrics/.test(cardAt(pp, 'Slot pressure (X3)')), s1);
+    const asked1 = [];
+    await CI.slotStats(async (e, t) => { asked1.push(e); return 1; }, d.stats, '7d', 'ci-1');
+    check('slotStats: for ci-1 every query carries box="ci-1" and none the X3\'s', asked1.length === 12 && asked1.every(e => e.includes('{box="ci-1"}') && !e.includes('box="x3"')), asked1.slice(0, 2));
+    const old = JSON.parse(JSON.stringify(two)); delete old.stats.total['7d'].minBox;
+    check('ci-1: an old ci.json without minBox has no ci-1 minutes: a dash, the X3 card keeps all self-hosted minutes', /<div class=cv>&mdash;</.test(cardAt(CI.html(CI.view(old, NOW + 60), NOW + 60, { route: CI.parseRoute('#ci/7d') }), 'Runner use (ci-1)')), 0);
+  }
+  {
+    const lg = { 1: [at(0, 10), 600, SH, 'r/a', 'success', 10, 101, 'x3-a-1'], 2: [at(0, 11), 1200, SH, 'r/a', 'success', 10, 102, 'ci-1-a-3'], 3: [at(0, 12), 300, SH, 'r/b', 'success', 10, 103, 'ci-1-b-1'], 4: [at(0, 9), 60, 'hosted', 'r/a', 'success', 10, 104, null] };
+    const W = JOB.computeStats(lg, {}, ['r/a', 'r/b'], N0);
+    check('stats: self-hosted minutes are also split per box by the runner name (total and per repo)', JSON.stringify(W.total.today.minBox) === '{"x3":10,"ci-1":25}' && JSON.stringify(W.repos['r/a'].today.minBox) === '{"x3":10,"ci-1":20}' && W.total.today.min[SH] === 35, W.total.today.minBox);
+  }
+
   const dd = JSON.parse(JSON.stringify(d)); dd.stats.total['7d'] = S2.total['7d']; dd.stats.total['7dPrev'] = S2.total['7dPrev']; dd.stats.total.today = S2.total.today;
   dd.stats.total['7d'].flakyTop = [{ repo: 'chipi/r-a', job: '<b>build</b>', n: 2 }, { repo: 'chipi/r-b', job: 'test', n: 1 }];
   const p7d = CI.html(CI.view(dd, NOW + 60), NOW + 60, { route: CI.parseRoute('#ci/7d') }), fk = cardAt(p7d, 'Flaky jobs'), tlost = cardAt(p7d, 'Time lost');
   check('flaky card: the count, the top job names (repo, job, count) escaped, against the period before', />3<\/div>/.test(fk) && /<span[^>]*>r-a &middot; &lt;b&gt;build&lt;\/b&gt;<\/span><b>2</.test(fk) && /<span[^>]*>r-b &middot; test<\/span><b>1</.test(fk) && !/<b>build<\/b>/.test(fk) && /from 0 vs the 7 days before/.test(fk), fk);
-  check('time lost card: failed, cancelled and X3 queue beyond a minute, split X3 / GitHub, the sum is the big number', />22</.test(tlost) && /Failed \(min\)<\/span><b>9 X3 &middot; 1 GitHub</.test(tlost) && /Cancelled \(min\)<\/span><b>0 X3 &middot; 10 GitHub</.test(tlost) && /Queue beyond 1 min \(X3\)<\/span><b>2</.test(tlost), tlost);
+  check('time lost card: failed, cancelled and X3 queue beyond a minute, split X3 / GitHub, the sum is the big number', />22</.test(tlost) && /Failed \(min\)<\/span><b>9 self-hosted &middot; 1 GitHub</.test(tlost) && /Cancelled \(min\)<\/span><b>0 self-hosted &middot; 10 GitHub</.test(tlost) && /Queue beyond 1 min \(self-hosted\)<\/span><b>2</.test(tlost), tlost);
   const oldDoc = JSON.parse(JSON.stringify(d));
   for (const t of Object.values(oldDoc.stats.total)) { delete t.flaky; delete t.flakyTop; delete t.lost; }
   for (const r of Object.values(oldDoc.stats.repos)) for (const t of Object.values(r)) { delete t.flaky; delete t.flakyTop; delete t.lost; }
@@ -439,9 +469,9 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
       { repo: 'chipi/r1', job: 'build', step: 'Faster', x3: { med: 10, n: 3 }, gh: { med: 40, n: 3 }, lost: 0, x3Prev: { med: 20, n: 3 } }],
     '30d': [{ repo: 'chipi/r1', job: 'only30', step: 'in 30 days', x3: { med: 5, n: 1 }, gh: null, lost: 5, x3Prev: null }], yesterday: [], month: [] } });
   const sv = CI.view(sdoc, NOW + 60), s7 = CI.html(sv, NOW + 60, { route: CI.parseRoute('#ci/7d') }), s30 = CI.html(sv, NOW + 60), sy = CI.html(sv, NOW + 60, { route: CI.parseRoute('#ci/yesterday') });
-  const tbl = s7.slice(s7.indexOf('Slowest steps on the X3 vs GitHub'), s7.indexOf('Runners</h3>'));
-  check('steps html: a table under the repo table, following the period', s7.indexOf('By repo') < s7.indexOf('Slowest steps on the X3 vs GitHub') && s7.indexOf('Slowest steps on the X3 vs GitHub') < s7.indexOf('Runners</h3>') && /Only here/.test(tbl) && !/in 30 days/.test(tbl)
-    && /in 30 days/.test(s30) && !/Only here/.test(s30) && /No successful step ran on the X3 in this period/.test(sy), tbl.slice(0, 200));
+  const tbl = s7.slice(s7.indexOf('Slowest steps on self-hosted vs GitHub'), s7.indexOf('Runners</h3>'));
+  check('steps html: a table under the repo table, following the period', s7.indexOf('By repo') < s7.indexOf('Slowest steps on self-hosted vs GitHub') && s7.indexOf('Slowest steps on self-hosted vs GitHub') < s7.indexOf('Runners</h3>') && /Only here/.test(tbl) && !/in 30 days/.test(tbl)
+    && /in 30 days/.test(s30) && !/Only here/.test(s30) && /No successful step ran on a self-hosted runner in this period/.test(sy), tbl.slice(0, 200));
   check('steps html: GitHub and X3 medians with counts, the difference signed, a dash where there is no GitHub run', /2 min <span class=muted>\(9\)<\/span><\/td><td>30 s <span class=muted>\(4\)<\/span><\/td><td>\+2 min<\/td>/.test(tbl) && /<td>45 s <span class=muted>\(2\)<\/span><\/td><td>&mdash;<\/td><td>&mdash;<\/td><td>&mdash;<\/td>/.test(tbl) && /&minus;30 s/.test(tbl), tbl);
   check('steps html: the X3 before, with the change up or down; a dash when there is none', /2 min <span class=muted>\(5\)<\/span> <span class=u>&#9650;20%<\/span>/.test(tbl) && /20 s <span class=muted>\(3\)<\/span> <span class=u>&#9660;50%<\/span>/.test(tbl), tbl);
   check('steps html: names are escaped; a row links to the repo\'s runs of the period', /&lt;i&gt;job&lt;\/i&gt;/.test(tbl) && /&quot;&gt;&lt;b&gt;step&lt;\/b&gt;/.test(tbl) && !/<i>job|<b>step/.test(tbl)

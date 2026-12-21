@@ -32,7 +32,7 @@
   }
 
   // Boxes: a collector is fresh under 3 minutes, lagging after, gone when no sample comes back.
-  const BOX_SIGNAL = { mini: 'mini_cpu_used_percent', dgx: 'DCGM_FI_DEV_GPU_TEMP', x3: 'node_load1{instance="x3"}', prod: 'node_load1{instance="prod-podcast"}' };
+  const BOX_SIGNAL = { mini: 'mini_cpu_used_percent', dgx: 'DCGM_FI_DEV_GPU_TEMP', x3: 'node_load1{instance="x3"}', 'ci-1': 'node_load1{instance="ci-1"}', prod: 'node_load1{instance="prod-podcast"}' };
   async function boxes(src) {
     const out = {};
     for (const [box, e] of Object.entries(BOX_SIGNAL)) {
@@ -194,6 +194,10 @@
       x3: {
         diskFreePct: await pct('100*node_filesystem_avail_bytes{instance="x3",mountpoint="/"}/node_filesystem_size_bytes{instance="x3",mountpoint="/"}'),
         memUsedPct: await pct('100-node_memory_MemAvailable_bytes{instance="x3"}/node_memory_MemTotal_bytes{instance="x3"}*100'),
+      },
+      'ci-1': {
+        diskFreePct: await pct('100*node_filesystem_avail_bytes{instance="ci-1",mountpoint="/"}/node_filesystem_size_bytes{instance="ci-1",mountpoint="/"}'),
+        memUsedPct: await pct('100-node_memory_MemAvailable_bytes{instance="ci-1"}/node_memory_MemTotal_bytes{instance="ci-1"}*100'),
       },
     };
   }

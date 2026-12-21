@@ -277,13 +277,24 @@ const check = (name, cond, detail) => {
     check('ci page: choosing a period redraws the cards for it and does not move the page', /data-p=7d target=_self class=on/.test(t.els.ci_tab.innerHTML) && /vs the 7 days before/.test(t.els.ci_tab.innerHTML) && t.calls.filter(c => c === 'scrollTo' || /^into:/.test(c)).length === nScroll, t.calls);
     await new Promise(r => setImmediate(r));
     const vmCalls = t.calls.filter(c => /^\/vm\//.test(c));
-    check('ci page: the Slot pressure card reads the x3 gauges from /vm once per period (12 queries each: the period, the one before, today), 30 days then 7, and shows the answer', vmCalls.length === 24 && vmCalls.every(c => /x3_ci_/.test(decodeURIComponent(c)) && /&time=\d+$/.test(c)) && /Slot pressure \(X3\)<\/h3><div class=cv>25%</.test(t.els.ci_tab.innerHTML), vmCalls.length);
+    check('ci page: the Slot pressure cards read the x3 and ci-1 gauges from /vm once per period (12 queries each per box: the period, the one before, today), 30 days then 7, and show the answer', vmCalls.length === 48 && vmCalls.filter(c => /box%3D%22x3%22|box="x3"/.test(decodeURIComponent(c))).length === 24 && vmCalls.filter(c => /box="ci-1"/.test(decodeURIComponent(c))).length === 24 && vmCalls.every(c => /x3_ci_/.test(decodeURIComponent(c)) && /&time=\d+$/.test(c)) && /Slot pressure \(X3\)<\/h3><div class=cv>25%</.test(t.els.ci_tab.innerHTML), vmCalls.length);
     t.loc.hash = '#ci/runs/1/all/all/7d/period'; t.ctx.ciPaint(); await t.ctx.ciRoute();
     check('ci page: a card\'s link (the runs of the period) opens at the past runs', t.calls[t.calls.length - 1] === 'into:ci_runs' && /finished in the period/.test(t.els.ci_tab.innerHTML), t.calls.slice(-3));
     t.loc.hash = '#ci';
     t.handlers.change({ target: { id: 'something_else' } });
     check('ci page: other changes in the tab are ignored', t.loc.hash === '#ci');
     check('gen.sh: the run page and log fetches, the hash routes, the select handler and the tab hook', /fetch\('\/ci-runs\/'/.test(src) && /fetch\('\/ci-logs\/'/.test(src) && /if\(t==='ci'\)\{ciPaint\(\);ciRoute\(\);\}/.test(src) && /div\.card\.ci\{/.test(src) && /pre\.ci-log\{[^}]*overflow:auto/.test(src) && /@media\(max-width:640px\)\{[^]*div\.card\.ci\{flex:0 0 calc\(50% - 4px\)/.test(src));
+  }
+
+  // ci-1 (2026-12-21): a host view beside the X3's, without the GPU cards
+  {
+    const ci1 = src.slice(src.indexOf('<div class="col sub" data-sub=ci-1>'), src.indexOf('<div class="col sub" data-sub=prod>'));
+    check('gen.sh: ci-1 has a nav link and an overview link, a sub-tab, a host column with its own cards and service group, and no GPU or Docker-disk card',
+      (src.match(/href="#hosts\/ci-1"/g) || []).length === 2 && /SUBS=\['prod','mini','dgx','x3','ci-1','delivery'\]/.test(src) && /data-dot=st_ci-1/.test(src) && /id=svc_ci-1 class=svcs/.test(ci1) && /id=ci1_cpu/.test(ci1) && /id=ci1_disk/.test(ci1)
+      && !/GPU busy|GPU memory|eng_ci-1|Docker disk/.test(ci1) && /var-node=ci-1/.test(src), ci1.slice(0, 200));
+    check('gen.sh: ci-1 reads its node metrics by instance, its units by service_up{box="ci-1"}, its freshness by HubStatus.boxes, and is refreshed with the page',
+      /async function ci1\(\)\{\s*const X='\{instance="ci-1"\}'/.test(src) && !/x_gpu|node_drm/.test(src.slice(src.indexOf('async function ci1()'), src.indexOf('async function ci1()') + 2000).split('async function prod')[0]) && /service_up\{box="ci-1"\}/.test(src) && /'ci-1':\[\s*\['Runners','CI runner sync',\[\],\[\],'ci-runner-sync'\]/.test(src)
+      && /\['st_ci-1',B\['ci-1'\]\]/.test(src) && /x3\(\);ci1\(\);prod\(\)/.test(src) && /for\(const box of \['prod','mini','dgx','x3','ci-1'\]\)/.test(src));
   }
 
   // prod service cards: the Database card (postgres-exporter), the Background jobs freshness and the

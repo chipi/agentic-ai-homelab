@@ -31,6 +31,7 @@ DASH_DGX=$G/d/dgx-services/dgx-e28094-services
 # GPU dashboards have no host CPU/disk/IO/net panels; Node Exporter Full does, pinned to the DGX.
 DASH_DGXHOST="$G/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-nodename=spark-2c14&var-node=dgx-llm-1"
 DASH_X3="$G/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node=x3"
+DASH_CI1="$G/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node=ci-1"
 DASH_CAD=$G/d/containers-cadvisor/containers-e28094-cadvisor
 DASH_PROD=$G/d/prod-infra-host-overview/host-overview
 DASH_PCON=$G/d/prod-infra-containers/containers
@@ -192,6 +193,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   <a href="#hosts/mini" target=_self><span class="dot stale" data-dot=st_mini></span>Mac mini</a>
   <a href="#hosts/dgx" target=_self><span class="dot stale" data-dot=st_dgx></span>DGX</a>
   <a href="#hosts/x3" target=_self><span class="dot stale" data-dot=st_x3></span>X3</a>
+  <a href="#hosts/ci-1" target=_self><span class="dot stale" data-dot=st_ci-1></span>ci-1</a>
   <a href="#hosts/delivery" target=_self><span class="dot stale" data-dot=st_delivery></span>Delivery</a>
   <a href="#automation" target=_self>Needs you <b data-text=f_inbox>&hellip;</b></a>
   <a href="#spend" target=_self>Credit left <b id=ov_credit_s>&hellip;</b></a>
@@ -350,7 +352,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
 </section>
 <section class=tab id=t-hosts>
 <nav class=subtabs>
-  <a href="#hosts/prod" target=_self><span class="dot stale" data-dot=st_prod></span>Prod box</a><a href="#hosts/mini" target=_self><span class="dot stale" data-dot=st_mini></span>Mac mini</a><a href="#hosts/dgx" target=_self><span class="dot stale" data-dot=st_dgx></span>DGX</a><a href="#hosts/x3" target=_self><span class="dot stale" data-dot=st_x3></span>X3</a><a href="#hosts/delivery" target=_self><span class="dot stale" data-dot=st_delivery></span>Delivery</a>
+  <a href="#hosts/prod" target=_self><span class="dot stale" data-dot=st_prod></span>Prod box</a><a href="#hosts/mini" target=_self><span class="dot stale" data-dot=st_mini></span>Mac mini</a><a href="#hosts/dgx" target=_self><span class="dot stale" data-dot=st_dgx></span>DGX</a><a href="#hosts/x3" target=_self><span class="dot stale" data-dot=st_x3></span>X3</a><a href="#hosts/ci-1" target=_self><span class="dot stale" data-dot=st_ci-1></span>ci-1</a><a href="#hosts/delivery" target=_self><span class="dot stale" data-dot=st_delivery></span>Delivery</a>
 </nav>
 <div class=sub data-sub=delivery style="margin:0 0 22px">
   <h2><span class="dot stale" id=st_delivery></span><a href="$DASH_DELIVERY">Delivery &rarr;</a></h2>
@@ -466,6 +468,21 @@ cat <<MID2
   </details>
   <p class=sec>The operator's workstation; runs no models since 2026-12-07 (its GPU failed; Chat's assistant and the image reader moved to the DGX). Containers and unit health come from <code>infra/x3/x3-host.sh</code> (a user timer, every minute); no cAdvisor here, so the cards show state and uptime, not memory or CPU.</p>
 </div>
+<div class="col sub" data-sub=ci-1>
+  <h2><span class="dot stale" id=st_ci-1></span><a href="$DASH_CI1">ci-1 &middot; CI runners (Ubuntu) &rarr;</a></h2>
+  <div id=ci1row class=sysrow>&hellip;</div>
+  <div class=charts>
+    <a class=card href="$DASH_CI1"><h3>CPU</h3><div id=ci1_cpu>&hellip;</div></a>
+    <a class=card href="$DASH_CI1"><h3>Memory</h3><div id=ci1_mem>&hellip;</div></a>
+    <a class=card href="$DASH_CI1"><h3>Disk</h3><div id=ci1_disk>&hellip;</div></a>
+  </div>
+  <div class=charts>
+    <a class=card href="$DASH_CI1"><h3>Disk IO</h3><div id=ci1_io>&hellip;</div></a>
+    <a class=card href="$DASH_CI1"><h3>Network</h3><div id=ci1_net>&hellip;</div></a>
+  </div>
+  <div id=svc_ci-1 class=svcs></div>
+  <p class=sec>The second CI box: 16 self-hosted GitHub Actions runners (<code>ci-1-&lt;repo&gt;-&lt;n&gt;</code>), no GPU and no models. Unit health comes from the box's own pusher (<code>service_up{box="ci-1"}</code>); the runners and their job slots are on the CI tab.</p>
+</div>
 <div class="col sub" data-sub=prod>
   <h2><span class="dot stale" id=st_prod></span><a href="$DASH_PROD">Production &middot; prod-podcast &rarr;</a></h2>
   <div id=prodrow class=sysrow>&hellip;</div>
@@ -545,6 +562,7 @@ const W=260,H=40,TS='tail6d0ed4.ts.net',G='https://grafana.'+TS;
 const MINILINK={grafana:G,glitchtip:'https://glitchtip.'+TS,langfuse:'https://langfuse.'+TS,umami:'https://umami.'+TS,litellm:'https://litellm.'+TS+'/ui/',victoriametrics:'https://vm.'+TS+'/vmui',victorialogs:'https://vlogs.'+TS,victoriatraces:'https://vtraces.'+TS,n8n:'https://n8n.'+TS};
 const DGXDASH=G+'/d/dgx-services/dgx-e28094-services';
 const X3DASH=G+'/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node=x3';
+const CI1DASH=G+'/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node=ci-1';
 async function q(query){try{const j=await(await fetch('/vm/api/v1/query?query='+encodeURIComponent(query))).json();return j.data.result;}catch(e){return[];}}
 const g1=async m=>{const r=await q(m);return r.length?r[0].value:null;};
 // hub-status.js's sources in the browser: the same-origin VictoriaMetrics proxy, Grafana's alertmanager
@@ -639,6 +657,20 @@ async function x3(){
   const up=await g1('node_time_seconds'+X+'-node_boot_time_seconds'+X);
   const r=document.getElementById('x3row');if(r)r.innerHTML='Load <b>'+L(l1)+' / '+L(l5)+' / '+L(l15)+'</b> &middot; Swap used <b>'+(sw?GB(+sw[1]):'&mdash;')+'</b> &middot; Memory pressure <b>'+(ps?(+ps[1]).toFixed(1)+'%':'&mdash;')+'</b> &middot; Up <b>'+(up?fmtUp(up[1]):'&mdash;')+'</b>';
   engines('x3');
+}
+async function ci1(){
+  const X='{instance="ci-1"}',L=x=>x?(+x[1]).toFixed(2):'&mdash;',GB=v=>(v/1073741824).toFixed(0)+' GB';
+  draw('ci1_cpu','100-avg(rate(node_cpu_seconds_total{instance="ci-1",mode="idle"}[5m]))*100',x=>x.toFixed(0)+'%',100);
+  {const mt=await g1('node_memory_MemTotal_bytes'+X),gb=mt?GB(+mt[1]):'?';
+   draw('ci1_mem','100-node_memory_MemAvailable_bytes'+X+'/node_memory_MemTotal_bytes'+X+'*100',x=>x.toFixed(0)+'% <span class=muted>/ '+gb+'</span>',100);}
+  {const pu=await g1('100*(1-node_filesystem_avail_bytes{instance="ci-1",mountpoint="/"}/node_filesystem_size_bytes{instance="ci-1",mountpoint="/"})');
+   draw('ci1_disk','node_filesystem_avail_bytes{instance="ci-1",mountpoint="/"}',x=>GB(x)+(pu?' <span class=muted>'+(+pu[1]).toFixed(0)+'% used</span>':''));}
+  draw('ci1_io','sum(rate(node_disk_read_bytes_total'+X+'[2m]))+sum(rate(node_disk_written_bytes_total'+X+'[2m]))',x=>(x/1048576).toFixed(1)+' MB/s');
+  draw('ci1_net','sum(rate(node_network_receive_bytes_total'+X+'[2m]))+sum(rate(node_network_transmit_bytes_total'+X+'[2m]))',x=>(x/1048576).toFixed(2)+' MB/s');
+  const l1=await g1('node_load1'+X),l5=await g1('node_load5'+X),l15=await g1('node_load15'+X);
+  const sw=await g1('node_memory_SwapTotal_bytes'+X+'-node_memory_SwapFree_bytes'+X),ps=await g1('rate(node_pressure_memory_waiting_seconds_total'+X+'[5m])*100');
+  const up=await g1('node_time_seconds'+X+'-node_boot_time_seconds'+X);
+  const r=document.getElementById('ci1row');if(r)r.innerHTML='Load <b>'+L(l1)+' / '+L(l5)+' / '+L(l15)+'</b> &middot; Swap used <b>'+(sw?GB(+sw[1]):'&mdash;')+'</b> &middot; Memory pressure <b>'+(ps?(+ps[1]).toFixed(1)+'%':'&mdash;')+'</b> &middot; Up <b>'+(up?fmtUp(up[1]):'&mdash;')+'</b>';
 }
 async function prod(){
   const P='{instance="prod-podcast"}';
@@ -867,8 +899,8 @@ async function alerts(){
 async function fresh(){
   // box lamps from HubStatus.boxes: green under 3 minutes since the last sample, grey lagging, red gone
   const B=await HubStatus.boxes(HS),age=b=>b.ageSeconds==null?'no data':b.ageSeconds+'s ago';
-  const el=document.getElementById('fresh');if(el)el.innerHTML='collectors &middot; mini '+age(B.mini)+' &middot; dgx '+age(B.dgx)+' &middot; x3 '+age(B.x3)+' &middot; prod '+age(B.prod);
-  for(const [id,b] of [['st_mini',B.mini],['st_dgx',B.dgx],['st_x3',B.x3],['st_prod',B.prod]]){const e=document.getElementById(id);if(!e)continue;
+  const el=document.getElementById('fresh');if(el)el.innerHTML='collectors &middot; mini '+age(B.mini)+' &middot; dgx '+age(B.dgx)+' &middot; x3 '+age(B.x3)+' &middot; ci-1 '+age(B['ci-1'])+' &middot; prod '+age(B.prod);
+  for(const [id,b] of [['st_mini',B.mini],['st_dgx',B.dgx],['st_x3',B.x3],['st_ci-1',B['ci-1']],['st_prod',B.prod]]){const e=document.getElementById(id);if(!e)continue;
     e.className='dot '+b.state;e.title=b.ageSeconds!=null?b.ageSeconds+'s since last sample':'no samples >5m — box dark?';}}
 async function podcastHealth(){
   // prod-ops-health traffic lights, decided in HubStatus.podcast (staleness overrides green).
@@ -940,7 +972,10 @@ const SVCS={
   ['Assistant eval UIs','LibreChat',['assistant-eval-librechat','assistant-eval-mongodb','assistant-eval-meilisearch'],[]],
   ['Assistant eval UIs','Open WebUI',['assistant-eval-openwebui'],[]],
   ['Assistant eval UIs','Grafana MCP',['assistant-eval-mcp-grafana'],[]],
-  ['X3 collectors','Alloy (research)',[],[],'alloy-research']]};
+  ['X3 collectors','Alloy (research)',[],[],'alloy-research']],
+ 'ci-1':[
+  ['Runners','CI runner sync',[],[],'ci-runner-sync'],
+  ['Collectors','Alloy',[],[],'alloy']]};
 const SVCLAMP={},SVCCTR={};
 function fmtAge(s){s=+s;return s<3600?Math.round(s/60)+'m':(s<48*3600?(s/3600).toFixed(1)+'h':(s/86400).toFixed(1)+'d');}
 const PGS='instance="prod-podcast",job="postgres"',PGD=PGS+',datname="closelistening"';
@@ -989,11 +1024,12 @@ async function services(){
   if(mode==='free'&&up('ollama'))mode=up('translate')?'ollama':'research-ollama';
   const msu=await byName('last_over_time(service_up[2m])','service');
   const xsu=await byName('last_over_time(service_up{box="x3"}[3m])','service');
-  for(const box of ['prod','mini','dgx','x3']){
+  const csu=await byName('last_over_time(service_up{box="ci-1"}[3m])','service');
+  for(const box of ['prod','mini','dgx','x3','ci-1']){
     const el=document.getElementById('svc_'+box);if(!el)continue;
     const inst={prod:'prod-podcast',dgx:'dgx-llm-1'}[box];
     const st=await byName('container_uptime_seconds{box="'+box+'"}');
-    const x3=box==='x3';
+    const x3=box==='x3'||box==='ci-1';
     const mem=x3?{}:inst?await byName('max by (name) (container_memory_working_set_bytes{instance="'+inst+'",name!=""})'):await byName('mini_container_mem_bytes');
     const lim=x3?{}:inst?await byName('max by (name) (container_spec_memory_limit_bytes{instance="'+inst+'",name!=""})'):{};
     const cpu=x3?{}:inst?await byName('sum by (name) (rate(container_cpu_usage_seconds_total{instance="'+inst+'",name!=""}[5m]))*100'):await byName('sum by (name) (rate(mini_container_cpu_seconds_total[5m]))*100');
@@ -1058,8 +1094,8 @@ async function services(){
           const late={recommendations:40*86400,weekly:8*86400};  // the thresholds of delivery-cadence-recommendations-stale and the weekly rule (rules.yaml)
           if(p!=null&&p>26*3600&&lamp==='up'){lamp='mid';why.push('pipeline last ok '+fmtAge(p)+' ago');}
           for(const [c,lim] of Object.entries(late))if(jobs.dig[c]>lim&&lamp==='up'){lamp='mid';why.push(c+' digest last sent '+fmtAge(jobs.dig[c])+' ago');}
-        }else if(check){const ok=box==='dgx'?up(check):(box==='x3'?(xsu[check]?val(xsu[check])===1:null):(msu[check]?val(msu[check])===1:null));
-          if(box==='x3'&&!ctrs.length&&ok===null)lamp='stale';
+        }else if(check){const ok=box==='dgx'?up(check):(box==='x3'?(xsu[check]?val(xsu[check])===1:null):box==='ci-1'?(csu[check]?val(csu[check])===1:null):(msu[check]?val(msu[check])===1:null));
+          if((box==='x3'||box==='ci-1')&&!ctrs.length&&ok===null)lamp='stale';
           if(ok===false&&!off){lamp='down';why.push('health check failed');}}
         if(hosts.length){
           const dn=hosts.filter(h=>probeNow[h]&&val(probeNow[h])===0);
@@ -1071,7 +1107,7 @@ async function services(){
         }
         if(off){lamp='stale';why=['off in mode '+mode];}
       }
-      (groups[g]=groups[g]||[]).push('<a class=card href="'+(box==='prod'?G+'/d/prod-infra-containers/containers':(box==='dgx'?DGXDASH:(box==='x3'?X3DASH:G)))+'"><h3><span class="dot '+lamp+'"></span>'+hx(title)+'</h3>'+
+      (groups[g]=groups[g]||[]).push('<a class=card href="'+(box==='prod'?G+'/d/prod-infra-containers/containers':(box==='dgx'?DGXDASH:(box==='x3'?X3DASH:(box==='ci-1'?CI1DASH:G))))+'"><h3><span class="dot '+lamp+'"></span>'+hx(title)+'</h3>'+
         (why.length?'<div class=ln style="color:'+(lamp==='down'?'#f85149':(lamp==='mid'?'#d29922':'#8888aa'))+'">'+hx(why.join(' · '))+'</div>':'')+
         lines.map(x=>'<div class=ln>'+x+'</div>').join('')+'</a>');
     }
@@ -1834,8 +1870,8 @@ document.getElementById('sp_msrc')?.addEventListener('click',e=>{const a=e.targe
 document.getElementById('sp_mven')?.addEventListener('change',modelFilter);
 document.getElementById('sp_mq')?.addEventListener('input',modelFilter);
 // Tabs: the hash picks one (#overview default), so links and the back button work.
-// Hosts has sub-tabs (#hosts/prod default, #hosts/mini, #hosts/dgx, #hosts/delivery).
-const TABS=['overview','projects','sites','levels','ci','hosts','automation','spend'],SUBS=['prod','mini','dgx','x3','delivery'];
+// Hosts has sub-tabs (#hosts/prod default, #hosts/mini, #hosts/dgx, #hosts/x3, #hosts/ci-1, #hosts/delivery).
+const TABS=['overview','projects','sites','levels','ci','hosts','automation','spend'],SUBS=['prod','mini','dgx','x3','ci-1','delivery'];
 // Projects: #projects/<app>/<period>/<compare>, rendered by hub-project.js from the page's proxies.
 const PJ_SRC={now:()=>Date.now()/1000,
   async vmRange(e,s,en,st){const j=await(await fetch('/vm/api/v1/query_range?query='+encodeURIComponent(e)+'&start='+s+'&end='+en+'&step='+st)).json();return((j.data.result[0]||{}).values||[]).map(p=>[+p[0],+p[1]]);},
@@ -1870,13 +1906,17 @@ async function ciTab(){
   try{const r=await fetch('/ci.json',{cache:'no-store'});CI_DOC=r.ok?await r.json():null;}catch(e){CI_DOC=null;}
   CI_LOADED=true;ciPaint();await ciRoute();
 }
-// The Slot pressure card is the one CI number that comes from VictoriaMetrics (the runners' slot gauges), read per period and again after 2 minutes.
+// The Slot pressure cards (one per box) are the CI numbers that come from VictoriaMetrics (the runners' slot gauges), read per period and again after 2 minutes.
 async function ciSlots(){
-  const rt=HubCi.parseRoute(location.hash),per=rt&&rt.kind==='list'?rt.period:null,c=per&&CI_SLOTS[per];
-  if(!per||!CI_DOC||!CI_DOC.stats||!CI_DOC.stats.windows||(c&&Date.now()-c.t<120000))return;
-  CI_SLOTS[per]=Object.assign({st:'loading'},c,{t:Date.now()});
+  const rt=HubCi.parseRoute(location.hash),per=rt&&rt.kind==='list'?rt.period:null;
+  if(!per||!CI_DOC||!CI_DOC.stats||!CI_DOC.stats.windows)return;
   const at=async(e,t)=>{const j=await(await fetch('/vm/api/v1/query?query='+encodeURIComponent(e)+'&time='+t)).json();const r=j.data.result[0];return r?+r.value[1]:null;};
-  try{CI_SLOTS[per]=Object.assign(await HubCi.slotStats(at,CI_DOC.stats,per),{st:'ok',t:Date.now()});}catch(e){CI_SLOTS[per]={st:'error',t:Date.now()};}
+  await Promise.all(['x3','ci-1'].map(async box=>{
+    const S=CI_SLOTS[box]=CI_SLOTS[box]||{},c=S[per];
+    if(c&&Date.now()-c.t<120000)return;
+    S[per]=Object.assign({st:'loading'},c,{t:Date.now()});
+    try{S[per]=Object.assign(await HubCi.slotStats(at,CI_DOC.stats,per,box),{st:'ok',t:Date.now()});}catch(e){S[per]={st:'error',t:Date.now()};}
+  }));
   ciPaint();
 }
 function ciPaint(){
@@ -2168,7 +2208,7 @@ async function alertNoise(){
       +(rest.length?'<details><summary class=muted>'+rest.length+' other rule'+(rest.length>1?'s':'')+' fired</summary><table>'+head+rest.map(row).join('')+'</table></details>':'');}
   if(el.innerHTML!==h)el.innerHTML=h;
 }
-function refresh(){sloLevels();ciTab();alertNoise();overview();services().then(projects);spendModels();siteGroups();fleetCards();automation();fleetDetail();hetzner();reminders();cloudflare();providers();uptime();alerts();podcastHealth();mini();dgx();x3();prod();fleet();delivery();fresh();if(document.getElementById('t-projects')?.classList.contains('on'))projectsPage();}
+function refresh(){sloLevels();ciTab();alertNoise();overview();services().then(projects);spendModels();siteGroups();fleetCards();automation();fleetDetail();hetzner();reminders();cloudflare();providers();uptime();alerts();podcastHealth();mini();dgx();x3();ci1();prod();fleet();delivery();fresh();if(document.getElementById('t-projects')?.classList.contains('on'))projectsPage();}
 refresh();setInterval(refresh,30000);
 </script>
 SCRIPT

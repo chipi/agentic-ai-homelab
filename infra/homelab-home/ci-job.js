@@ -43,7 +43,9 @@ const GENERIC = ['self-hosted', 'linux', 'x64'];
 const ts = iso => iso ? Date.parse(iso) / 1000 : null;
 const iso = s => new Date(s * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
 const lower = a => (a || []).map(x => String(typeof x === 'string' ? x : x.name).toLowerCase());
-const machineOf = labels => lower(labels).find(l => !GENERIC.includes(l)) || 'unknown';
+// The runner name is `<machine>-<repo>-<n>`: a shared label (linux-x64) is on more than one box, so it cannot name the machine
+const MACHINE_PREFIX = /^(ci-\d+|x3)-/;
+const machineOf = (labels, name) => (MACHINE_PREFIX.exec(String(name || '').toLowerCase()) || [])[1] || lower(labels).find(l => !GENERIC.includes(l)) || 'unknown';
 const short = repo => String(repo).split('/').pop();
 const round1 = x => Math.round(x * 10) / 10;
 const firstLine = s => String(s || '').split('\n')[0].slice(0, 120);
@@ -57,7 +59,7 @@ const emptyState = () => ({ runs: {}, ledger: {}, offline: {}, logged: {}, parti
 const median = xs => { if (!xs.length) return null; const a = xs.slice().sort((x, y) => x - y), m = a.length >> 1; return Math.round(a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2); };
 const newWindow = () => ({ runs: 0, runsOk: 0, runsFailed: 0, runsCancelled: 0, jobs: 0, jobsOk: 0, jobsFailed: 0, jobsCancelled: 0,
   jobsBy: { 'self-hosted': 0, hosted: 0 }, min: { 'self-hosted': 0, hosted: 0 }, q: { all: [], 'self-hosted': [], hosted: [] },
-  flaky: 0, fl: {}, lost: { failed: { 'self-hosted': 0, hosted: 0 }, cancelled: { 'self-hosted': 0, hosted: 0 }, queueX3: 0 } });
+  minBox: {}, flaky: 0, fl: {}, lost: { failed: { 'self-hosted': 0, hosted: 0 }, cancelled: { 'self-hosted': 0, hosted: 0 }, queueX3: 0 } });
 function closeWindow(w) {
   const q = w.q, fl = w.fl;
   delete w.q; delete w.fl;
@@ -66,6 +68,7 @@ function closeWindow(w) {
   w.lost.queueX3 = round1(w.lost.queueX3);
   w.min = { 'self-hosted': round1(w.min['self-hosted']), hosted: round1(w.min.hosted) };
   w.queueMedianS = { all: median(q.all), 'self-hosted': median(q['self-hosted']), hosted: median(q.hosted) };
+  for (const b of Object.keys(w.minBox)) w.minBox[b] = round1(w.minBox[b]);
   w.savedUsd = Math.round(w.min['self-hosted'] * GH_RATE_USD_PER_MIN * 100) / 100;
   return w;
 }
@@ -107,11 +110,12 @@ function computeStats(ledger, runs, repos, now) {
   // the attempts of one job (repo, run, name): one that failed on an earlier attempt and succeeded on a later one is flaky,
   // counted when the later attempt finished; a run whose retry failed too has no success and is not
   const tries = new Map();
-  for (const [done, durS, where, repo, conclusion, queueS, runId, , name, attempt] of Object.values(ledger)) {
+  for (const [done, durS, where, repo, conclusion, queueS, runId, runner, name, attempt] of Object.values(ledger)) {
     if (!(repos.includes(repo))) continue;
     since = Math.min(since, done);
+    const box = where === 'self-hosted' ? (MACHINE_PREFIX.exec(String(runner || '')) || [])[1] : null;
     into(repo, done, w => {
-      w.jobs++; w.jobsBy[where]++; w.min[where] += durS / 60;
+      w.jobs++; w.jobsBy[where]++; w.min[where] += durS / 60; if (box) w.minBox[box] = (w.minBox[box] || 0) + durS / 60;
       if (conclusion === 'success') w.jobsOk++; else if (FAILED.includes(conclusion)) { w.jobsFailed++; w.lost.failed[where] += durS / 60; } else if (conclusion === 'cancelled') { w.jobsCancelled++; w.lost.cancelled[where] += durS / 60; }
       if (queueS != null) { w.q.all.push(queueS); w.q[where].push(queueS); if (where === 'self-hosted') w.lost.queueX3 += Math.max(0, queueS - QUEUE_FREE_S) / 60; }
     });
@@ -145,7 +149,8 @@ function computeStats(ledger, runs, repos, now) {
 // (flotilla's performance watch, RFC-0017), so a renamed step starts a new row. `windows` gives each period's [from, to),
 // the window before it, and whether that one is held whole (prevHeld), as ISO times.
 const STEPS_TOP = 15;
-const onX3 = j => /^x3-/.test(j.runner || '');
+// the step table's `x3` side is every self-hosted box (x3 and ci-1): its field names are the snapshot's contract
+const onX3 = j => MACHINE_PREFIX.test(j.runner || '');
 function computeSteps({ runs, detailOf, repos, now, since }) {
   const { W } = periodWindows(now);
   const wins = [];
@@ -269,7 +274,7 @@ async function collect({ api, now, repos, state, hasDetail = () => true, readDet
       for (const r of rn.runners || []) {
         const key = repo + '|' + r.name, up = r.status === 'online';
         if (!up) st.offline[key] = (state.offline || {})[key] != null ? state.offline[key] : now;
-        runners.push({ repo, name: r.name, status: r.status, busy: !!r.busy, labels: (r.labels || []).map(l => l.name), machine: machineOf(r.labels),
+        runners.push({ repo, name: r.name, status: r.status, busy: !!r.busy, labels: (r.labels || []).map(l => l.name), machine: machineOf(r.labels, r.name),
           offlineSince: up ? null : st.offline[key], now: null, jobs24: 0, min24: 0 });
       }
       const known = run => { const c = old[run.id]; return run.status === 'completed' && c && c.u === run.updated_at && c.jobs && hasDetail(repo, run.id); };

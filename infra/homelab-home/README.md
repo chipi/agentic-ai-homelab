@@ -211,42 +211,47 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   against a fake VictoriaMetrics); `test_page.js` runs the tab's page code (routes, fetches, refresh, filters) and
   checks the wiring in `gen.sh`.
   - **The drill-down.** Spend's period row (This month, Last 30 days, Last 7 days, Yesterday; completed UTC
-    days, `#ci/<period>`, default 30 days), then cards for the chosen period: runs, jobs, minutes on the X3 and
-    on GitHub, success rate, median queue wait, estimated GitHub minutes saved, each against the period of the
+    days, `#ci/<period>`, default 30 days), then cards for the chosen period: runs, jobs, minutes on the self-hosted
+    runners (X3 and ci-1) and on GitHub, success rate, median queue wait, estimated GitHub minutes saved, each against the period of the
     same length before it, with "Today so far" the one live row. The collector holds 30 days, so a period whose
     previous one starts before the oldest record (`stats.since`) is not compared. Runs and Success rate open
     the past runs of the period (`when: period`); a per-repo table for the period; a card per runner
     (state, the run it is on, jobs and minutes in 24 h; runners are per repo because `chipi` is a personal
-    account). The saved estimate is X3 minutes at $0.008 a minute (GitHub's Linux 2-core list price, `GH_RATE_USD_PER_MIN`);
+    account). The saved estimate is self-hosted minutes at $0.008 a minute (GitHub's Linux 2-core list price, `GH_RATE_USD_PER_MIN`);
     wall-clock understates billed minutes (each job rounds up to a minute) and free minutes are not subtracted.
     The success rate is succeeded of succeeded plus failed runs; cancelled runs are shown apart. Past runs are
     paged client-side, 25 a page, over the last 30 days or the chosen period, filtered by repo and result; the
     page and filters live in the hash (`#ci/runs/<page>/<repo>/<result>[/<period>[/period]]`), a run is `#ci/run/<repo>/<id>` (repo without `chipi/`).
     Each run row links to our run page and, small, to GitHub's.
-  - **The four X3 cards after them**, each against the period before like the others:
-    - *Slot pressure (X3)*: the share of the period in which a job waited for an X3 job slot
-      (`avg_over_time((x3_ci_jobs_waiting_for_slot{box="x3"} > bool 0)[<period>:1m])`), with the longest wait
-      (`x3_ci_slot_wait_oldest_seconds`) and the peak `x3_ci_slots_held` of `x3_ci_slots_total`. The one card read by
-      the page itself, from VictoriaMetrics through `/vm` (`HubCi.slotStats`, again after 2 minutes); `&mdash;` and a
-      note when `/vm` does not answer. Opens the Grafana runners board.
-    - *Runner use (X3)*: X3 job wall-clock seconds of the period over (the X3 runners registered now x the period's
-      seconds); top 3 repos by X3 minutes and the runners online now. The period before uses today's runner count.
+  - **The cards after them**, each against the period before like the others; the first two exist once per box
+    (X3 and ci-1, the second CI box, 2026-12-21), the series are named `x3_ci_*` on both and told apart by `box`:
+    - *Slot pressure (X3)* and *Slot pressure (ci-1)*: the share of the period in which a job waited for a job slot on
+      that box (`avg_over_time((x3_ci_jobs_waiting_for_slot{box="<box>"} > bool 0)[<period>:1m])`), with the longest wait
+      (`x3_ci_slot_wait_oldest_seconds`) and the peak `x3_ci_slots_held` of `x3_ci_slots_total`. The cards read by
+      the page itself, from VictoriaMetrics through `/vm` (`HubCi.slotStats(q, stats, period, box)`, again after 2
+      minutes); `&mdash;` and a note when `/vm` does not answer. The X3's opens the Grafana runners board; the ci-1
+      card does not, because that board's queries are `box="x3"`.
+    - *Runner use (X3)* and *Runner use (ci-1)*: the box's job wall-clock seconds of the period over (its runners
+      registered now x the period's seconds); top 3 repos by its minutes and the runners online now. The minutes per box
+      are `stats.<window>.minBox` (`{x3, "ci-1"}`, from the runner name prefix in the ledger); a `ci.json` from before
+      it has only the X3's, from all self-hosted minutes, and ci-1 shows `&mdash;`. The period before uses today's
+      runner count.
     - *Flaky jobs*: jobs that failed (or timed out) on one attempt and succeeded on a later attempt of the same run,
       counted when the later attempt finished (`stats.<window>.flaky`, top 5 job names in `flakyTop`). The collector
       reads the jobs of each run's latest attempt, so a failed attempt is known only if a collection read it before the
       re-run replaced it (the ledger rows now carry the job name and attempt; older rows carry neither and are not
       matched). A run whose retry failed too is not counted.
-    - *Time lost*: minutes of finished jobs that failed or were cancelled, split X3 / GitHub, plus the minutes X3 jobs
+    - *Time lost*: minutes of finished jobs that failed or were cancelled, split self-hosted / GitHub, plus the minutes self-hosted jobs
       waited beyond the first 60 s between being created and starting (`stats.<window>.lost`:
       `{failed, cancelled: {self-hosted, hosted}, queueX3}`); the big number is the sum. A `ci.json` from before these
       fields shows `&mdash;` on Flaky jobs and Time lost.
-  - **Slowest steps on the X3 vs GitHub** (under the per-repo table, following the period). `ci.json` `steps` is
+  - **Slowest steps on self-hosted vs GitHub** (under the per-repo table, following the period). `ci.json` `steps` is
     `{<period>: [{id, repo, workflow, job, step, x3: {med, n}, gh: {med, n} | null, lost, x3Prev: {med, n} | null}],
     windows: {<period>: {from, to, prevFrom, prevTo, prevHeld}}}`: the successful steps of successful jobs per (repo,
     workflow, job, step) in the period's window [from, to) (ISO, UTC days); `id` is 12 hex of a hash of those four, the
-    same in every period and snapshot (a renamed step is a new row), X3 being runners named `x3-*` and GitHub the
-    hosted ones; only steps with an X3 sample; medians in seconds. Ranked by `lost` = (X3 median - GitHub median, at
-    least 0) x X3 runs (a step GitHub never ran: the whole X3 time, `gh` null), the top 15 a period. `x3Prev` is the X3
+    same in every period and snapshot (a renamed step is a new row), `x3` being the self-hosted runners (named `x3-*` or `ci-<n>-*`, both boxes together; the field keeps its name for
+    the snapshot readers) and GitHub the hosted ones; only steps with a self-hosted sample; medians in seconds. Ranked by `lost` = (self-hosted median - GitHub median, at
+    least 0) x self-hosted runs (a step GitHub never ran: the whole self-hosted time, `gh` null), the top 15 a period. `x3Prev` is the self-hosted
     median in the window before, null when it had none or the collector does not hold all of that window. Steps are read
     from `ci-runs/` (the state keeps jobs, not steps), opening only runs with a job in the windows. A row links to the
     repo's runs of the period.
@@ -270,8 +275,9 @@ chart/badge deep-links to the matching Grafana dashboard or service.
     Each repo's public/private flag (`/repos/<repo>`) splits GitHub minutes into free (public) and billed (private).
     First-seen runs' jobs are read at most 100 per repo and 150 over all repos per collection (`HUB_CI_JOBS_BUDGET`),
     so the first fill of the 30 days takes a few hours; ci.json lists the newest 3,000 runs and says so when capped:
-    `actions/runners` (name, status, busy, labels; the machine is the label that is not
-    `self-hosted`/`linux`/`x64`, today `x3`), `actions/runs?per_page=50`, and `actions/runs/<id>/jobs` for each
+    `actions/runners` (name, status, busy, labels; the machine is the runner name's prefix,
+    `x3` or `ci-<n>` (`<machine>-<repo>-<n>`), because `linux-x64` is a label several boxes share; with no known prefix, the first label that is not
+    `self-hosted`/`linux`/`x64`; today `x3` and `ci-1`), `actions/runs?per_page=50`, and `actions/runs/<id>/jobs` for each
     run that is queued, running or finished in the last 24 h (queue wait = started - created, duration =
     completed - started, `where` = self-hosted if the job's labels say so). A finished run's jobs are read once
     and kept in `www/ci-state.json`, which also keeps a ledger of finished jobs for 30 days: the 30 d minutes

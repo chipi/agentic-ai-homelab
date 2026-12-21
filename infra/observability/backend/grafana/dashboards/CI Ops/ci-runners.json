@@ -1,12 +1,12 @@
 {
   "uid": "ci-runners",
-  "title": "CI runners \u2014 the X3 fleet",
+  "title": "CI runners",
   "tags": [
     "ci",
     "x3",
     "runners"
   ],
-  "description": "The 16 GitHub Actions runners on the X3 (RFC-0011): who is online and busy, the queue, job slots, the 12-core / 48 GB slice, the runners' disk budgets, the CI alerts and the sync log. Overview of the other CI/CD health: CI Ops.",
+  "description": "The self-hosted GitHub Actions runners, per box (X3, ci-1; RFC-0011); pick the box with $box: who is online and busy, the queue, job slots, the CPU / memory slice, the runners' disk budgets, the CI alerts and the sync log. Overview of the other CI/CD health: CI Ops.",
   "schemaVersion": 39,
   "refresh": "1m",
   "time": {
@@ -63,7 +63,7 @@
       },
       "targets": [
         {
-          "expr": "sum(gh_runner_up{machine=\"x3\"})",
+          "expr": "sum(gh_runner_up{machine=~\"$box\"})",
           "instant": true,
           "refId": "A",
           "datasource": {
@@ -120,7 +120,7 @@
       },
       "targets": [
         {
-          "expr": "sum(gh_runner_busy{machine=\"x3\"})",
+          "expr": "sum(gh_runner_busy{machine=~\"$box\"})",
           "instant": true,
           "refId": "A",
           "datasource": {
@@ -284,7 +284,7 @@
       },
       "targets": [
         {
-          "expr": "max(x3_ci_slots_held)",
+          "expr": "max(x3_ci_slots_held{box=~\"$box\"})",
           "legendFormat": "held",
           "instant": true,
           "refId": "A",
@@ -294,7 +294,7 @@
           }
         },
         {
-          "expr": "max(x3_ci_slots_total)",
+          "expr": "max(x3_ci_slots_total{box=~\"$box\"})",
           "legendFormat": "total",
           "instant": true,
           "refId": "B",
@@ -345,7 +345,7 @@
       },
       "targets": [
         {
-          "expr": "max(x3_ci_jobs_waiting_for_slot)",
+          "expr": "max(x3_ci_jobs_waiting_for_slot{box=~\"$box\"})",
           "instant": true,
           "refId": "A",
           "datasource": {
@@ -402,7 +402,7 @@
       },
       "targets": [
         {
-          "expr": "max(x3_ci_slot_wait_oldest_seconds)",
+          "expr": "max(x3_ci_slot_wait_oldest_seconds{box=~\"$box\"})",
           "instant": true,
           "refId": "A",
           "datasource": {
@@ -531,7 +531,7 @@
       },
       "targets": [
         {
-          "expr": "gh_runner_up{machine=\"x3\",repo=~\"$repo\",runner=~\"$runner\"} + gh_runner_busy{machine=\"x3\",repo=~\"$repo\",runner=~\"$runner\"}",
+          "expr": "gh_runner_up{machine=~\"$box\",repo=~\"$repo\",runner=~\"$runner\"} + gh_runner_busy{machine=~\"$box\",repo=~\"$repo\",runner=~\"$runner\"}",
           "legendFormat": "{{runner}}",
           "refId": "A",
           "datasource": {
@@ -618,7 +618,7 @@
       },
       "targets": [
         {
-          "expr": "avg by (repo) (avg_over_time(gh_runner_busy{machine=\"x3\",repo=~\"$repo\"}[$__range]))",
+          "expr": "avg by (repo) (avg_over_time(gh_runner_busy{machine=~\"$box\",repo=~\"$repo\"}[$__range]))",
           "legendFormat": "{{repo}}",
           "instant": true,
           "refId": "A",
@@ -761,7 +761,7 @@
       "id": 15,
       "type": "bargauge",
       "title": "Minutes, last 24h, by repo and where",
-      "description": "gh_minutes_24h: job minutes in the last 24 hours; where is self-hosted (the X3) or hosted (GitHub's).",
+      "description": "gh_minutes_24h: job minutes in the last 24 hours; where is self-hosted (the box) or hosted (GitHub's).",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -840,8 +840,8 @@
       },
       "targets": [
         {
-          "expr": "rate(x3_ci_cpu_usage_seconds_total[5m])",
-          "legendFormat": "used",
+          "expr": "rate(x3_ci_cpu_usage_seconds_total{box=~\"$box\"}[5m])",
+          "legendFormat": "used {{box}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -849,8 +849,8 @@
           }
         },
         {
-          "expr": "x3_ci_cpu_quota_cores",
-          "legendFormat": "quota",
+          "expr": "x3_ci_cpu_quota_cores{box=~\"$box\"}",
+          "legendFormat": "quota {{box}}",
           "refId": "B",
           "datasource": {
             "type": "prometheus",
@@ -858,8 +858,8 @@
           }
         },
         {
-          "expr": "x3_ci_cpu_allowed_cores",
-          "legendFormat": "allowed",
+          "expr": "x3_ci_cpu_allowed_cores{box=~\"$box\"}",
+          "legendFormat": "allowed {{box}}",
           "refId": "C",
           "datasource": {
             "type": "prometheus",
@@ -954,8 +954,8 @@
       },
       "targets": [
         {
-          "expr": "rate(x3_ci_cpu_pressure_seconds_total[5m])",
-          "legendFormat": "waiting",
+          "expr": "rate(x3_ci_cpu_pressure_seconds_total{box=~\"$box\"}[5m])",
+          "legendFormat": "waiting {{box}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -1006,8 +1006,8 @@
       },
       "targets": [
         {
-          "expr": "rate(x3_ci_cpu_throttled_periods_total[5m]) / clamp_min(rate(x3_ci_cpu_periods_total[5m]), 1e-9)",
-          "legendFormat": "throttled",
+          "expr": "rate(x3_ci_cpu_throttled_periods_total{box=~\"$box\"}[5m]) / clamp_min(rate(x3_ci_cpu_periods_total{box=~\"$box\"}[5m]), 1e-9)",
+          "legendFormat": "throttled {{box}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -1058,8 +1058,8 @@
       },
       "targets": [
         {
-          "expr": "x3_ci_memory_bytes",
-          "legendFormat": "used",
+          "expr": "x3_ci_memory_bytes{box=~\"$box\"}",
+          "legendFormat": "used {{box}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -1067,8 +1067,8 @@
           }
         },
         {
-          "expr": "x3_ci_memory_peak_bytes",
-          "legendFormat": "peak",
+          "expr": "x3_ci_memory_peak_bytes{box=~\"$box\"}",
+          "legendFormat": "peak {{box}}",
           "refId": "B",
           "datasource": {
             "type": "prometheus",
@@ -1076,8 +1076,8 @@
           }
         },
         {
-          "expr": "x3_ci_memory_high_bytes",
-          "legendFormat": "memory.high",
+          "expr": "x3_ci_memory_high_bytes{box=~\"$box\"}",
+          "legendFormat": "memory.high {{box}}",
           "refId": "C",
           "datasource": {
             "type": "prometheus",
@@ -1085,8 +1085,8 @@
           }
         },
         {
-          "expr": "x3_ci_memory_max_bytes",
-          "legendFormat": "memory.max",
+          "expr": "x3_ci_memory_max_bytes{box=~\"$box\"}",
+          "legendFormat": "memory.max {{box}}",
           "refId": "D",
           "datasource": {
             "type": "prometheus",
@@ -1200,8 +1200,8 @@
       },
       "targets": [
         {
-          "expr": "rate(x3_ci_memory_pressure_seconds_total[5m])",
-          "legendFormat": "stalled",
+          "expr": "rate(x3_ci_memory_pressure_seconds_total{box=~\"$box\"}[5m])",
+          "legendFormat": "stalled {{box}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -1234,8 +1234,8 @@
       },
       "targets": [
         {
-          "expr": "increase(x3_ci_oom_kills_total[$__rate_interval])",
-          "legendFormat": "OOM kills",
+          "expr": "increase(x3_ci_oom_kills_total{box=~\"$box\"}[$__rate_interval])",
+          "legendFormat": "OOM kills {{box}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -1243,8 +1243,8 @@
           }
         },
         {
-          "expr": "increase(x3_ci_memory_high_events_total[$__rate_interval])",
-          "legendFormat": "memory.high",
+          "expr": "increase(x3_ci_memory_high_events_total{box=~\"$box\"}[$__rate_interval])",
+          "legendFormat": "memory.high {{box}}",
           "refId": "B",
           "datasource": {
             "type": "prometheus",
@@ -1252,8 +1252,8 @@
           }
         },
         {
-          "expr": "increase(x3_ci_memory_max_events_total[$__rate_interval])",
-          "legendFormat": "memory.max",
+          "expr": "increase(x3_ci_memory_max_events_total{box=~\"$box\"}[$__rate_interval])",
+          "legendFormat": "memory.max {{box}}",
           "refId": "C",
           "datasource": {
             "type": "prometheus",
@@ -1288,7 +1288,7 @@
     {
       "id": 24,
       "type": "bargauge",
-      "title": "Download cache per runner against 16 GiB",
+      "title": "Download cache per runner against 16 GiB (box: $box)",
       "description": "x3_ci_runner_cache_bytes: each runner's downloads cache (budget 16 GiB, pruned in entrypoint.sh). Read at each container start.",
       "datasource": {
         "type": "prometheus",
@@ -1302,7 +1302,7 @@
       },
       "targets": [
         {
-          "expr": "x3_ci_runner_cache_bytes{box=\"x3\"}",
+          "expr": "x3_ci_runner_cache_bytes{box=~\"$box\"}",
           "legendFormat": "{{runner}}",
           "instant": true,
           "refId": "A",
@@ -1364,7 +1364,7 @@
       },
       "targets": [
         {
-          "expr": "x3_ci_runner_engine_bytes{box=\"x3\"}",
+          "expr": "x3_ci_runner_engine_bytes{box=~\"$box\"}",
           "legendFormat": "{{runner}}",
           "instant": true,
           "refId": "A",
@@ -1426,7 +1426,7 @@
       },
       "targets": [
         {
-          "expr": "x3_ci_runner_images_seen{box=\"x3\"}",
+          "expr": "x3_ci_runner_images_seen{box=~\"$box\"}",
           "legendFormat": "{{runner}}",
           "instant": true,
           "refId": "A",
@@ -1479,7 +1479,7 @@
       },
       "targets": [
         {
-          "expr": "100 * min(x3_ci_disk_free_bytes / x3_ci_disk_size_bytes)",
+          "expr": "100 * min(x3_ci_disk_free_bytes{box=~\"$box\"} / x3_ci_disk_size_bytes{box=~\"$box\"})",
           "instant": true,
           "refId": "A",
           "datasource": {
@@ -1523,7 +1523,7 @@
     {
       "id": 28,
       "type": "timeseries",
-      "title": "X3 dev engine by type",
+      "title": "Dev engine by type (box: $box)",
       "description": "docker_engine_bytes{box=x3}: the X3's own dev engine (images, containers, volumes, build cache), pruned weekly by dev-engine-prune.",
       "datasource": {
         "type": "prometheus",
@@ -1537,8 +1537,8 @@
       },
       "targets": [
         {
-          "expr": "sum by (type) (last_over_time(docker_engine_bytes{box=\"x3\"}[1d]))",
-          "legendFormat": "{{type}}",
+          "expr": "sum by (type, box) (last_over_time(docker_engine_bytes{box=~\"$box\"}[1d]))",
+          "legendFormat": "{{type}} {{box}}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -1762,6 +1762,30 @@
   "templating": {
     "list": [
       {
+        "name": "box",
+        "label": "Box",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+        },
+        "query": {
+          "query": "label_values(x3_ci_slots_total, box)",
+          "refId": "StandardVariableQuery"
+        },
+        "definition": "label_values(x3_ci_slots_total, box)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "x3",
+          "value": "x3"
+        }
+      },
+      {
         "name": "repo",
         "label": "Repo",
         "type": "query",
@@ -1770,10 +1794,10 @@
           "uid": "victoriametrics"
         },
         "query": {
-          "query": "label_values(gh_runner_up{machine=\"x3\"}, repo)",
+          "query": "label_values(gh_runner_up{machine=~\"$box\"}, repo)",
           "refId": "StandardVariableQuery"
         },
-        "definition": "label_values(gh_runner_up{machine=\"x3\"}, repo)",
+        "definition": "label_values(gh_runner_up{machine=~\"$box\"}, repo)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
@@ -1794,10 +1818,10 @@
           "uid": "victoriametrics"
         },
         "query": {
-          "query": "label_values(gh_runner_up{machine=\"x3\",repo=~\"$repo\"}, runner)",
+          "query": "label_values(gh_runner_up{machine=~\"$box\",repo=~\"$repo\"}, runner)",
           "refId": "StandardVariableQuery"
         },
-        "definition": "label_values(gh_runner_up{machine=\"x3\",repo=~\"$repo\"}, runner)",
+        "definition": "label_values(gh_runner_up{machine=~\"$box\",repo=~\"$repo\"}, runner)",
         "refresh": 2,
         "sort": 1,
         "multi": true,
