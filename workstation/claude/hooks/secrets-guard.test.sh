@@ -70,6 +70,10 @@ printf 'api_key = ${MY_KEY}\n' > p.txt; git add p.txt
 run allow "git commit -m x"           "placeholder \${MY_KEY}"; git reset -q p.txt; rm -f p.txt
 printf 'token = "example_placeholder_value_here"\n' > p2.txt; git add p2.txt
 run allow "git commit -m x"           "placeholder example/placeholder value"; git reset -q p2.txt; rm -f p2.txt
+printf '    token = _THIRD_PERSON_NAMED_ONLY.set(bool(on))\n' > c.txt; git add c.txt
+run allow "git commit -m x"           "code: 24-char constant then .set( is not a key"; git reset -q c.txt; rm -f c.txt
+printf 'API_TOKEN=%s%s\n' "Zq8vK2mXp4Rt7Wn1" "Ys5Bc9Df3Gh6Jk0L" > e.txt; git add e.txt
+run deny  "git commit -m x"           "unquoted .env-style token at end of line"; git reset -q e.txt; rm -f e.txt
 
 printf 'FOO=bar\n' > .env; git add .env
 run deny  "git commit -m x"           "real .env staged"; git reset -q .env; rm -f .env

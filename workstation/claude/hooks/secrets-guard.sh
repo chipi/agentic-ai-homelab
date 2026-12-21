@@ -292,7 +292,9 @@ hit '-----BEGIN [A-Z ]*PRIVATE KEY-----'                  'private key block'
 # quotes) OR a long unquoted run (>=24 chars, NO dot — so a dotted/underscored code expression like
 # `token = _episode_fuse.set(fuse)` or `auth = terminal_message(...)` can't reach the length and is
 # not mistaken for a secret). Real keys are quoted in code or long+unquoted in .env-style lines.
-hit '(api[_-]?key|secret|token|password|passwd|bearer|auth)["'"'"' ]*[:=][ ]*(["'"'"'][A-Za-z0-9/+._=-]{16,}|[A-Za-z0-9/+_=-]{24,})' 'generic secret assignment'
+# The unquoted run must also END there (not run on into `.`/`(`): `token = _CONSTANT_NAME.get()`
+# with a 24+ char constant is code, not a key.
+hit '(api[_-]?key|secret|token|password|passwd|bearer|auth)["'"'"' ]*[:=][ ]*(["'"'"'][A-Za-z0-9/+._=-]{16,}|[A-Za-z0-9/+_=-]{24,}([^A-Za-z0-9/+_=.(-]|$))' 'generic secret assignment'
 
 # a real .env (not .env.example / .env.sample) entering git
 if grep -Eq '(^|/)\.env(\.local|\.production|\.prod)?$' <<<"$names"; then
