@@ -9,7 +9,7 @@ run on a real box yet.
 
 1. **Both machines up.**
    - The operator: BIOS (storage AHCI/NVMe not RAID, AC Recovery Power On, no BIOS password), then Ubuntu
-     Server 24.04 (whole disk, no encryption, OpenSSH with the SSH identity imported from GitHub `chipi`),
+     Server 26.04.1 LTS (2026-12-21: chosen over 24.04; the scripts' 24.04 check is to be adapted) (whole disk, no encryption, OpenSSH with the SSH identity imported from GitHub `chipi`),
      then Tailscale.
    - An agent: `infra/optiplex/bootstrap.sh ci-1|svc-1` (Docker, the deploy checkout, Alloy, SSH key-only).
    - Done when both report to the mini (hub and Grafana).
@@ -45,16 +45,13 @@ or context, and where data and state live):
 
 ## Hardware
 
-- **RAM.** Both boxes go to 32 GB (operator, 2026-12-07):
-  - `ci-1` gets both fitted 16 GB sticks, a dual-channel pair. CI is CPU-bound before memory-bound (RFC-0011
-    B2: peak 26.9 GiB with 6 jobs, CPU at its cap in bursts), and compiles gain from the bandwidth.
-  - `svc-1` gets one 32 GB DDR5 SODIMM (Kingston KVR56S46BD8-32). It runs single-channel until a second
-    identical stick takes it to 64 GB, if the services moved from the mini need it.
-  - Check first that the fitted sticks are DDR5.
-  - Rerun `ci-runner-setup.sh` after each change, and register the runners again: the disk caps are written at
+- **RAM** (checked in the BIOS, 2026-12-21): the Dells take **DDR4** SODIMMs, not DDR5 as assumed on 2026-12-07.
+  - `ci-1` (service tag 4RLFK34, i5-13500T, 6P+8E, 20 threads): both original 16 GB sticks, 32 GB DDR4-3200, dual
+    channel. CI is CPU-bound before memory-bound (RFC-0011 B2: peak 26.9 GiB with 6 jobs).
+  - `svc-1`: the operator's Corsair 2x32 GB DDR4 kit (Mac memory, DDR4-2666), 64 GB; to confirm in its BIOS at first
+    boot. The Kingston DDR5 stick is not needed.
+  - Rerun `ci-runner-setup.sh` after any memory change, and register the runners again: the disk caps are written at
     registration.
-- **Corsair 2x32 GB DDR4 (Mac memory).** It fits the mini (Macmini8,1, DDR4-2666 SODIMM) but not the Dells. The
-  operator is likely to sell it; the mini stays at 32 GB.
 - **Disk.** RFC-0011 sized the CI box at 1 TB; it has 512 GB, so the runner caches get a tighter budget. A
   second NVMe depends on the exact model (Micro Plus 7010: two M.2 slots, from memory, unchecked): look it up
   with `dmidecode -s system-product-name` once Ubuntu runs. If one is added: 1 TB with DRAM cache, not a
