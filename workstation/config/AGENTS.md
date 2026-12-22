@@ -75,6 +75,11 @@ The reasons and incidents behind these rules: `agentic-ai-homelab/docs/reference
   (`repro-first`); reproduce locally before pushing.
 - Count the cost before acting (paid API, GPU, CI minutes, shared resources); choose the cheapest check
   that answers the question.
+- **One PR per repo per batch** (operator, 2026-11-04, 11-09, 12-01, 12-10, 12-22: every PR costs CI).
+  Never open a PR per item, fix, test fix or side finding; never split work for review size. Commit to
+  a branch and push without a PR (no CI runs); one session per repo assembles the batch's single PR.
+  A coordinator announces this with the batch's first message and refuses every second PR a peer
+  proposes.
 - Run the validation that covers the change, not the heaviest; don't repeat a gate that passed; after a
   fix, re-run only the failed target.
 - A regression or flake your work surfaces is fixed in the same PR; if it is truly out of scope, say so
