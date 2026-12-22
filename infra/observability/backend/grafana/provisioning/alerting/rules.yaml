@@ -4532,6 +4532,72 @@ groups:
               expression: reduced
               conditions: [{ evaluator: { type: gt, params: [0] } }]
 
+      # player-api stall (2026-12-22): after the batch-3 deploy one app open held player-api for
+      # minutes. Postgres cancelled 33 of player-api's corpus_ro statements at the role's 5 s
+      # statement_timeout, and requests ran to 106 s. Both rules route with a 1m group wait
+      # (policies.yaml): the stalls lasted 10-20 min, under the default route's 30m wait.
+      # Replayed on VictoriaLogs: 17 at 10:40-11:00Z and 16 at 17:10-18:15Z on 12-22; 0 on 12-15,
+      # 12-18 and 12-20.
+      - uid: player-api-statement-timeouts
+        title: "player-api statements cancelled by statement_timeout (prod-podcast)"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        labels: { severity: warning, kind: app, instance: prod-podcast, service: player-api, environment: prod }
+        annotations:
+          summary: "Postgres cancelled player-api's corpus_ro statements at the 5 s statement_timeout in the last 15 minutes: the requests behind them failed or the app retried. A query got slower or many ran at once. VictoriaLogs app:postgres \"player-api\" \"statement timeout\" has the lines; the STATEMENT line after each names the query. Dashboard o11y/podcast-performance → Slowest requests for the routes."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'app:postgres AND "player-api" AND "corpus_ro@" AND "canceling statement due to statement timeout" | stats count() as value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: q
+              reducer: last
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
+      # 15 s is the app's request abort: a request past it failed for the listener whatever the
+      # server later answered. One is enough (podcast-endpoint-p95-slow needs a path's p95).
+      # Replayed: 75 at 10:40-11:00Z and 54 at 17:10-18:15Z on 12-22; 0 on 12-15, 12-18 and 12-20
+      # (their slowest request 14,688 ms, on 12-15).
+      - uid: player-api-request-over-15s
+        title: "player-api request took over 15 s (prod-podcast)"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        labels: { severity: warning, kind: app, instance: prod-podcast, service: player-api, environment: prod }
+        annotations:
+          summary: "A player-api request took longer than 15 s in the last 15 minutes, past the app's abort: the listener saw a failure. VictoriaLogs app:player surface:api \"podcast.access\" | extract \" in <ms>ms\" | filter ms:>15000 lists them with their trace ids; click one in o11y/podcast-performance → Slowest requests."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'app:player surface:api "podcast.access" | extract " in <ms>ms" | filter ms:>15000 | stats count() as value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: q
+              reducer: last
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
   # =================================================================================
   # podcast-performance (2026-11-06): Close Listening request latency and restarts.
   # Dashboard: o11y/podcast-performance (chipi/infra), whose slowest-requests table links
