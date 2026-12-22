@@ -3180,10 +3180,10 @@ groups:
       # 85% since 2026-11-06 (operator), for more lead time before the kill. 7-day replay at
       # 0.85 (to 11-06, for 10m): one firing, player-digest-scheduler 11-01 07:03 (90.7%), the
       # same one 0.9 gives; a pipeline run container peaked at 86.3% for under 10 minutes.
-      # cadvisor left out since 2026-12-14: it fired 49 of this rule's 50 times in the 14 days to 12-14. Its
-      # mem_limit is 256m by design (chipi/infra 5428e5a, slimmed from 748 MiB), and its working set sits at
-      # the limit from reclaimable file cache: RSS 2.9 MiB now, 35.9 MiB at most over 7 days, no OOM event.
-      # A real kill of it is still caught by the prod-oom rules above.
+      # cadvisor was left out 2026-12-14 to 12-22 (49 of 50 firings) on the reading that sitting at its
+      # 256m limit was harmless reclaimable cache. It was not: reclaiming at the limit all day took it from
+      # 0.07 to 0.83 cores (2026-12-22, chipi/infra 84cf86c raised it to 1g). It is back in; a firing on it
+      # means its limit is too small again, see `Container CPU-bound` and `Container stalled on memory`.
       - uid: prod-container-mem-near-limit
         title: "Container near its memory limit on prod (>85%)"
         condition: threshold
@@ -3197,7 +3197,7 @@ groups:
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max by (name, app) (label_replace(max_over_time(container_memory_working_set_bytes{instance="prod-podcast",name!="",name!="cadvisor"}[15m]), "app", "$1", "container_label_com_docker_compose_project", "(.*)") / on (id, name) group_left label_replace(container_spec_memory_limit_bytes{instance="prod-podcast",name!="",name!="cadvisor"} > 0, "app", "$1", "container_label_com_docker_compose_project", "(.*)"))'
+              expr: 'max by (name, app) (label_replace(max_over_time(container_memory_working_set_bytes{instance="prod-podcast",name!=""}[15m]), "app", "$1", "container_label_com_docker_compose_project", "(.*)") / on (id, name) group_left label_replace(container_spec_memory_limit_bytes{instance="prod-podcast",name!=""} > 0, "app", "$1", "container_label_com_docker_compose_project", "(.*)"))'
               instant: true
               queryType: instant
           - refId: threshold
@@ -3206,6 +3206,61 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: gt, params: [0.85] } }]
+
+      # --- Container CPU-bound / stalled on memory (prod) --------------------------
+      # Added 2026-12-22 after cAdvisor spent 20 days at its 256m limit, CPU 0.07 -> 0.83 cores and
+      # unhealthy, with nothing firing: there was no CPU rule and no memory-stall rule per container.
+      # Long-running service containers only (compose replicas `<name>-<n>`, plus alloy and cadvisor);
+      # one-off pipeline, cutover and run-step containers are batch work and are expected to burn CPU.
+      # Replay of 30 days to 12-22 (5-min steps): CPU rule 20 firings, 15 of them cadvisor (first 12-08
+      # 01:55); the rest compose-api-1 x2 (11-23 news run steps), player-board-summarizer-1 (11-24, 47 h),
+      # player-mcp-1 (12-08), player-api-1 x2 (12-22, the post-batch-3 stall). Stall rule: 17 firings,
+      # all cadvisor, the first 12-07 02:05.
+      - uid: prod-container-cpu-bound
+        title: "Container CPU-bound on prod (>0.5 cores for 1h)"
+        condition: threshold
+        for: 1h
+        noDataState: OK
+        labels: { severity: warning, kind: infra }
+        annotations:
+          summary: "{{ $labels.name }} (app {{ $labels.app }}) on prod-podcast has used more than half a core, averaged over an hour, for an hour more. A service at idle should not. Check whether it is reclaiming at its memory limit (`Container stalled on memory`), stuck in a loop, or serving real load."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'max by (name, app) (label_replace(rate(container_cpu_usage_seconds_total{instance="prod-podcast",name=~"cadvisor|alloy|.+-[0-9]{1,2}"}[1h]), "app", "$1", "container_label_com_docker_compose_project", "(.*)"))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [0.5] } }]
+
+      - uid: prod-container-mem-stalled
+        title: "Container stalled on memory on prod (>5% full stall for 30m)"
+        condition: threshold
+        for: 30m
+        noDataState: OK
+        labels: { severity: warning, kind: infra }
+        annotations:
+          summary: "{{ $labels.name }} (app {{ $labels.app }}) on prod-podcast spent more than 5% of the last 30 min with every task stalled on memory (cgroup PSI full). It is reclaiming at its memory limit; kernel memory such as slab counts toward it. Raise its mem_limit or cut what it loads."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'max by (name, app) (label_replace(rate(container_pressure_memory_stalled_seconds_total{instance="prod-podcast",name=~"cadvisor|alloy|.+-[0-9]{1,2}"}[30m]), "app", "$1", "container_label_com_docker_compose_project", "(.*)"))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [0.05] } }]
 
       # --- prod logs dark ---------------------------------------------------------
       # Catches TOTAL loss of prod logs. Be clear about what it does NOT catch:
