@@ -85,8 +85,22 @@ patterns. Each one is a way of working, so fix the way of working, not the permi
   to a result, and never after seeing what the gate judged (about 21).
 - **Personal data stays home:** never put the operator's name or email in a commit, a User-Agent or a request
   to an outside service (9).
-- **On a refusal, stop and report it** with the exact text. Then get the missing approval in your own session,
-  or leave the step for the operator. Allow rules are the operator's call and are not the default fix.
+- **On a refusal, explain and give the route; don't ask for a whitelist.** In the same reply, tell the operator:
+  - the exact refusal text;
+  - which pattern above it most likely matches, and why. Say "most likely": the refusal names only a
+    category;
+  - the proper route, ready to use: the one-line question to answer yes to, or the command as you'll now run
+    it (literal, direct, visible).
+
+  Then wait for that yes, and run it. Example (robotics lab, 2026-12-22): "Refused as Destructive: your '5 ok'
+  was a list pick some turns back, and my long-job wrapper hid the deploy. Answer yes to: 'Deploy
+  robotics-lab at 359fd5e to omarchy…:8445 now?' and I'll run `python3 scripts/deploy.py up …` directly."
+  After that yes it passed.
+  - If the same route fails twice, report that too. Never retry the same call unchanged, and never route
+    the step through a peer.
+- **An allow rule is the last step, not the first.** Propose one only for an operation the operator approves
+  again and again, after the route above has worked, and say what it would pre-approve beyond this case. The
+  operator adds it; an agent can't write Claude Code's settings.
 
 ## 2. How to work
 
