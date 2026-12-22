@@ -79,6 +79,16 @@ policies:
           - severity = "critical"
         group_wait: 30s
         continue: false
+      # player-api stalls: an exception to the 30-minute rule above. On 2026-12-22 one app open held
+      # player-api for minutes, and the listener's requests failed at the app's 15 s abort. Each
+      # stall cleared in 10-20 min, so podcast-endpoint-p95-slow went Alerting 8 times (10:47 to
+      # 18:04Z) and none of them was sent; nothing told anyone. A stall that clears by itself
+      # still failed the listeners who were using the app. Email only, as for other warnings.
+      - receiver: default
+        matchers:
+          - 'alertname =~ "player-api statements cancelled by statement_timeout .prod-podcast.|player-api request took over 15 s .prod-podcast.|Close Listening endpoint slow: p95 above 10 s .10m."'
+        group_wait: 1m
+        continue: false
       # prod one-offs outside the budget (chipi/infra IADR-007): one alert per container, one
       # email per hour listing every container firing in it (infra, 2026-11-08: a habit to fix,
       # not a page). Before the meta route, which would batch it every 5 minutes.
