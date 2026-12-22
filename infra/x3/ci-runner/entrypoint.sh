@@ -136,6 +136,8 @@ if [ -n "${CI_SLOTS:-}" ] && [ -d "$CI_SLOTS" ]; then
     [ -f "$o" ] && [ "$(cut -d' ' -f1 "$o")" = "$RUNNER_NAME" ] && rm -rf "$(dirname "$o")"
   done
   rm -f "$CI_SLOTS/wait/$RUNNER_NAME"
+  # The box in the job log's slot lines: x3 or ci-<n>, the prefix of the runner's name.
+  case "$RUNNER_NAME" in ci-[0-9]*-*) box=$(echo "$RUNNER_NAME" | cut -d- -f1-2) ;; *) box=${RUNNER_NAME%%-*} ;; esac
   cat > /tmp/job-slot.sh <<EOF
 #!/bin/sh
 D="$CI_SLOTS"; me="$RUNNER_NAME"; repo="${REPO_URL##*/}"; mark="${RUNNER_WORK:-/tmp}/.slot"; t0=\$(date +%s); said=0
@@ -147,12 +149,12 @@ while :; do
     for s in \$(seq -f 's-%g' 1 "${CI_SLOTS_TOTAL:-8}"); do
       if mkdir "\$D/\$s" 2>/dev/null; then
         echo "\$me \$(date +%s) \$repo" > "\$D/\$s/owner"; echo "\$s" > "\$mark"; rm -f "\$D/wait/\$me"
-        [ "\$said" = 1 ] && echo "x3: took job slot \$s after \$(( \$(date +%s) - t0 )) s"
+        [ "\$said" = 1 ] && echo "$box: took job slot \$s after \$(( \$(date +%s) - t0 )) s"
         exit 0
       fi
     done
   fi
-  [ "\$said" = 1 ] || { echo "x3: no job slot this job may take (${CI_SLOTS_TOTAL:-8} in all, one kept spare for another repo); waiting"; echo "\$t0" > "\$D/wait/\$me"; said=1; }
+  [ "\$said" = 1 ] || { echo "$box: no job slot this job may take (${CI_SLOTS_TOTAL:-8} in all, one kept spare for another repo); waiting"; echo "\$t0" > "\$D/wait/\$me"; said=1; }
   sleep 5
 done
 EOF
