@@ -134,5 +134,10 @@ The reasons and incidents behind these rules: `agentic-ai-homelab/docs/reference
   Grep and Glob. A lean-ctx refusal ("not in the shell allowlist") is permanent: ask the operator, and the
   command goes into `workstation/config/lean-ctx/config.toml` by a commit. A harness that still has its MCP
   tools (opencode, Codex) may use `ctx_*`; they are not required.
+- lean-ctx's state guard (not the allowlist; `lean-ctx allow` cannot lift it) refuses git that changes a repository
+  (`checkout`, `switch`, `reset`…) whenever it cannot tell where the command runs: a `cd "$var"`, or a shell in `~`,
+  which sits above `~/.config/lean-ctx`. Name the repository by a literal path: `git -C /abs/repo checkout <sha>` or
+  `cd /abs/repo && git …` (the sha may be a variable). Programs too: `$ADB shell` is refused, `adb shell` runs
+  (reproduced against the MBP's hook, 2026-12-22).
 - What wins: a direct instruction in chat > persistent memory > a repo's `AGENTS.md` > this file. A one-off
   ask is not a new default.
