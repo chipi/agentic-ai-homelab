@@ -28,3 +28,10 @@ services:
       litellm_clients:
         aliases: [litellm]
       out: {}
+
+networks:
+  # the mini's subnet, which flotilla's reads proxy allows (smokescreen-reads allow_ranges)
+  plumbing:
+    ipam:
+      config:
+        - subnet: 192.168.32.0/20
