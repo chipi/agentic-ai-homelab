@@ -8,6 +8,8 @@ x-forward: &forward
   image: nginx:alpine
   restart: unless-stopped
   mem_limit: 32m
+  # the default bridge: a forward needs no network of its own, and the mini's Docker has no free subnet for one
+  network_mode: bridge
 
 services:
   glitchtip:
