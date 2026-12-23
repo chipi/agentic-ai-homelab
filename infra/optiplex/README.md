@@ -67,7 +67,10 @@ For each repo, with the same runner counts as the X3 (player 5, common 3, infra 
 3. When no workflow names `x3`: delete the X3 runners in each repo's Settings, then on the X3 stop and
    disable (not delete) their units, so they can be started again if ci-1 fails.
    State on 2026-12-23: no workflow names `x3`. The X3 runners have had `linux-x64` removed through the
-   API, so they take no jobs, but they are still registered and running; step 3 waits for the operator.
+   API, so they take no jobs. They are on passive standby: `sudo bash infra/x3/ci-runner/standby.sh off`
+   stops them, their engines and the sync timer, and keeps them registered (`on` starts them again; GitHub
+   removes a runner offline for 14 days, so after that each needs `register.sh` first). The two
+   runner-offline alerts leave machine x3 out.
 4. Rollback: workflows back to `[self-hosted, x3]`; start the X3 units and register them again.
 
 Record per-job durations from the CI collector on the X3 before the move, as B2 asks, to compare ci-1's first week.

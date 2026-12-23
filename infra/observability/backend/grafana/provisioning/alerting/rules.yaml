@@ -1149,6 +1149,7 @@ groups:
       # Since 2026-12-14 a machine whose runners are ALL offline is one alert (gh-machine-runners-offline below),
       # not one per runner: in the 14 days to 12-14 the rule fired 48 times for 3 events, all 16 X3 runners at once.
       # The second added term is 1 for every runner of such a machine, so this rule keeps only partial outages.
+      # The X3's runners are on passive standby since 2026-12-23 (infra/x3/ci-runner/standby.sh), so both rules leave machine x3 out.
       - uid: gh-runner-offline
         title: "CI runner offline"
         condition: threshold
@@ -1162,7 +1163,7 @@ groups:
             relativeTimeRange: { from: 1800, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (repo, runner, machine) (last_over_time(gh_runner_up[10m])) + on(machine) group_left() (max by (machine) (last_over_time(gh_runner_up[10m])) == bool 0) + on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55)))'
+              expr: 'min by (repo, runner, machine) (last_over_time(gh_runner_up{machine!="x3"}[10m])) + on(machine) group_left() (max by (machine) (last_over_time(gh_runner_up{machine!="x3"}[10m])) == bool 0) + on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55)))'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1186,7 +1187,7 @@ groups:
             relativeTimeRange: { from: 1800, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max by (machine) (last_over_time(gh_runner_up[10m])) + on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55)))'
+              expr: 'max by (machine) (last_over_time(gh_runner_up{machine!="x3"}[10m])) + on() group_left() (((hour() == bool 3) * (minute() < bool 45)) + ((hour() == bool 2) * (minute() >= bool 55)))'
               instant: true
               queryType: instant
           - refId: threshold
