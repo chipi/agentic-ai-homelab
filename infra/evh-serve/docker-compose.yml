@@ -49,6 +49,9 @@ services:
     mem_limit: 512m
     environment:
       EVAL_MAX_COST_USD: "0"
+      # The harness starts a prefetch worker per CPU it sees (stats.workers_allowed), about 25 MB each: 20 on svc-1 overran
+      # 512m (OOM-killed in a loop, 2026-12-23). 8 is the mini's engine CPU count, where these limits ran from 2026-11-24.
+      EVH_WORKERS: "8"
     volumes:
       - repo:/project:ro
       - build:/project/.build
@@ -61,6 +64,7 @@ services:
     mem_limit: 512m
     environment:
       EVAL_MAX_COST_USD: "0"
+      EVH_WORKERS: "8"   # as for catalog
     volumes:
       - repo:/project:ro
     # MCP_FLAGS (instances/<name>.env): --no-agent-tools on a harness at 0.8.2 or later drops study-ask and study-tell;
