@@ -22,5 +22,6 @@ if [ -r "$INST" ]; then
 else
   echo "SVC1 BACKUP skip (no Outpost installation file): $INST"
 fi
-BACKUP_VM_URL="${BACKUP_VM_URL:-http://100.87.33.61:8428/api/v1/import/prometheus}" \
+# Through the mini's Caddy (tag:homelab-svc:443), as optiplex-host.sh and Alloy push; svc-1 has no grant to the raw port.
+BACKUP_VM_URL="${BACKUP_VM_URL:-https://vm.tail6d0ed4.ts.net/api/v1/import/prometheus}" \
   exec bash "$DEPLOY/infra/backup/restic-backup.sh" svc-1 "${paths[@]}"
