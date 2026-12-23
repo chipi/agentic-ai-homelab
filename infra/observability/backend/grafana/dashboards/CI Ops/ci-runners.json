@@ -271,7 +271,7 @@
       "id": 6,
       "type": "stat",
       "title": "Slots held / total",
-      "description": "x3_ci_slots_held and x3_ci_slots_total: job slots in use of the pool (CI_SLOTS_TOTAL shared by every repo on the box, one kept spare, RFC-0011 item 26: X3 8 since 2026-11-28, ci-1 5). No data until the slot script writes them.",
+      "description": "x3_ci_slots_held and x3_ci_slots_total: job slots in use of the pool (CI_SLOTS_TOTAL shared by every repo on the box, one kept spare, RFC-0011 item 26: X3 8 since 2026-11-28, ci-1 8 since 2026-12-23). No data until the slot script writes them.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"

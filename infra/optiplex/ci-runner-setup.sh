@@ -29,7 +29,7 @@ HOST_CPUS=2          # logical CPUs left to the host: the two highest-numbered, 
 HOST_MEM_MB=3072
 RFS_IMG=/srv/ci-runner.xfs   # the runner folder's XFS image (reflink for the venv cache); sparse
 RFS_GB=240           # the cache caps (16 x CI_CACHE_GB 12) plus the work folders of 5 jobs
-SLOTS=5              # 8 for a day (2026-12-21) ran ci-1 at its 18-core cap with 4-5 heavy jobs (3 timed out at 45 min) while the X3 idled; later traced to ci-1 running at 800 MHz behind a barrel converter (docs/wip/optiplex-rollout.md); Common and Player stay on the X3 (label x3) until the adapter is replaced
+SLOTS=8              # since 2026-12-23: at full clock (the charger swap) Player's suite took 27 min here against 29 on a quiet X3, CPU pressure near 0; 30 days of busy CI ran at most 7 jobs at once 95% of the time. It was 5 from 2026-12-21, when ci-1 ran at 800 MHz behind a barrel converter (docs/wip/optiplex-rollout.md)
 LABEL=linux-x64      # RFC-0011 items 7-8: the capability label, not a machine label
 # The disk budget (item 21) is per runner: a cache cap and an engine cap, which entrypoint.sh enforces at every
 # container start (CI_CACHE_GB, CI_ENGINE_GB). The box has 512 GB, not the RFC's 1 TB, so the caps come from the

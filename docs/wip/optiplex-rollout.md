@@ -49,7 +49,7 @@ run on a real box yet.
    - An agent: `infra/optiplex/bootstrap.sh ci-1|svc-1` (Docker, the deploy checkout, Alloy, SSH key-only).
    - Done when both report to the mini (hub and Grafana).
 2. **`ci-1` runs CI, the X3 as extension.**
-   - `infra/optiplex/ci-runner-setup.sh` sets up the runners, with 5 slots and a cap from the box's own CPU
+   - `infra/optiplex/ci-runner-setup.sh` sets up the runners, with 8 slots (5 from 2026-12-21 to 12-23, while it was throttled) and a cap from the box's own CPU
      and memory.
    - Decision open: RFC-0011 B2 (2026-11-29) takes CI off the X3 entirely, because of its local models. The X3
      runs no models since 2026-12-07, so keeping it as extension is now an option.
