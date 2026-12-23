@@ -49,7 +49,8 @@ https://langfuse.tail6d0ed4.ts.net {
 # of its own, like vm/vlogs: tailnet-only is the control.
 https://searxng.tail6d0ed4.ts.net {
 	bind tailscale/searxng
-	reverse_proxy searxng:8080
+	# on svc-1 since 2026-12-23 (ADR-0016 wave 1): its tailnet address, port 18001
+	reverse_proxy 100.108.94.75:18001
 }
 
 # The translation service (chipi/translation-service, RFC-0018): MCP at /mcp for the harnesses, OpenAPI and HTTP for
