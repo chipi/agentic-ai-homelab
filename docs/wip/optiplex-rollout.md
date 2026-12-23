@@ -15,7 +15,11 @@ run on a real box yet.
   `[self-hosted, linux-x64]` since 12b0b8e, and the X3's three infra runners carry `linux-x64` too, added through
   the API. The first run went 5/5 green, two jobs on ci-1. That push went to main directly and bypassed the
   repo's pull-request rule (the agent did not check the ruleset first).
-- **ci-1 runs at 800 MHz (found 2026-12-21, waiting on the supplier).** It is powered by a 7020's 180 W Dell
+- **Fixed 2026-12-23: a Dell charger with ci-1's own plug.** The same loop now takes 0.80 s on ci-1, against 0.93 s on
+  the X3 (load 5); max clock 4,600 MHz. The swap: runners drained idle, ci-1 shut down 08:49Z, back 09:37Z; the XFS
+  runner folder mounted at boot, 16/16 runners online on GitHub, the two alert silences removed. Still to do:
+  rebase and merge #198 and #126, and redo the day's ci-1 measurements, both on the operator's go.
+- **ci-1 ran at 800 MHz (found 2026-12-21, fixed 2026-12-23).** It is powered by a 7020's 180 W Dell
   adapter through a barrel converter; the converter does not pass the adapter's ID line, so the BIOS cannot tell
   the wattage and holds the CPU at its minimum clock. Evidence: one busy core at 804 MHz (hardware maximum 4,600,
   turbo on, `max_perf_pct` 100, 49 °C, no thermal-throttle events), and a single-thread Python loop of 20 million
