@@ -89,6 +89,8 @@ runners first (delete them in each repo's Settings), then `sudo tailscale logout
   They publish on svc-1's tailnet address in 18000-18099, which only the mini's Caddy may reach
   (`tag:svc-host`, chipi/infra#178); `bootstrap.sh svc-1` sets `net.ipv4.ip_nonlocal_bind=1` so they start even
   before Tailscale has the address at boot.
+- **svc-1 also hosts the release load gate** (`rehearsal/`): a native runner for chipi/closelistening-integration,
+  as user `rehearsal`, capped at the P-cores and 24 GB, with a prod-matched corpus Postgres.
 - **What ran on ci-1 (2026-12-21) and what the first run fixed:** both scripts pass. The first run found four
   things, now fixed in the scripts: `/etc/os-release`'s `NAME` renamed the box to `Ubuntu`; 26.04 ships its own
   AppArmor profile for `rootlesskit`, and ours beside it broke both; Ubuntu keeps `sysctl` in `/usr/sbin`, which
