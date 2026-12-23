@@ -40,7 +40,8 @@ Docker volumes.
 
 **Waiting tenant (not on the mini):** Outpost (`chipi/outpost`, formerly robotics-lab), whole: the containers
 (Observatory, Mission Control, Workshop) and, natively, the host service, the gates, the referee and the CPU
-simulators; about 5 GB of data. Wave 1, after a trial on `svc-1`. Every other X3 stack stays (operator,
+simulators; about 5 GB of data. **Live on `svc-1` since 2026-12-23** (robotics lab, f61b9ddc, smoke 29 PASS) at
+`https://svc-1.tail6d0ed4.ts.net:8445` (its own `tailscale serve`). Every other X3 stack stays (operator,
 2026-12-23).
 
 ## Waves
@@ -72,8 +73,14 @@ After wave 3, the mini's Docker VM can shrink from 20 GB, which ends its swappin
 - **Install: done 2026-12-23.** Ubuntu 26.04.1 and `bootstrap.sh svc-1` (`BOOTSTRAP PASS`); its metrics and
   logs reach the mini.
 - **Power: done.** 64 GB in the BIOS, and the speed loop takes 0.75 s, so there's no power cap.
-- **Backups:** a restic sub-account for `svc-1` per [ADR-0014](../adr/ADR-0014-homelab-backups-storage-box.md),
-  with one restore tested before the first stateful move (wave 2).
+- **Backups: done 2026-12-23.** Sub-account `homelab_svc1` (infra #177), repository 2b0772cd, the password
+  age-encrypted in chipi/homelab-backup. `svc1-backup.timer` runs nightly at 04:30 UTC
+  (`infra/optiplex/svc1-backup.sh`). The first run: 28,263 files, 5.46 GB. A restore of its SQLite copies passed
+  `integrity_check`, and `homelab-backup-stale` sees `host="svc-1"`.
+- **Tailnet access: blocking wave 1's other services (2026-12-23).** The mini (`tag:homelab-host`) has no grant to
+  `svc-1`, so its Caddy can't proxy there (a probe on svc-1's tailnet address timed out from the caddy container).
+  infra prepares `tag:svc-host` and its grants (policy.hujson), for the operator's go; the grants apply before
+  `svc-1` is tagged.
 - **Routing:** the mini's Caddy proxies to `svc-1` over the tailnet during waves 1-3, and Caddy moves to `svc-1`
   after wave 3.
 - **UPS:** none (operator, 2026-12-23); the nightly backups bound what a power cut can lose.
