@@ -1,0 +1,20 @@
+# The GitHub Actions runner for chipi/closelistening-integration's release load gate, run natively as the
+# rehearsal user (svc-1): the gate needs a named docker context and the host's loopback, which a job inside a
+# runner container does not have. One job at a time; registered by setup.sh with a token file.
+[Unit]
+Description=Actions runner svc-1-rehearsal (chipi/closelistening-integration, label svc1-rehearsal)
+After=rehearsal-docker.service
+Wants=rehearsal-docker.service
+
+[Service]
+WorkingDirectory=%h/actions-runner
+Environment=PATH=/usr/local/bin:/usr/bin:/usr/sbin
+ExecStart=%h/actions-runner/run.sh
+Restart=always
+RestartSec=10
+KillMode=process
+KillSignal=SIGINT
+TimeoutStopSec=5min
+
+[Install]
+WantedBy=default.target

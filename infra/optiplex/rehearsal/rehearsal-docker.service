@@ -1,0 +1,27 @@
+# The rehearsal user's rootless Docker engine (svc-1), which Close Listening's release load gate drives by the
+# context svc1-rehearsal (setup.sh). Unlike the CI runners' engines (infra/x3/ci-runner/docker@.service) it keeps
+# rootlesskit's port driver: the gate reaches its api on the host's 127.0.0.1 (gate.py, --port).
+[Unit]
+Description=Docker engine (rootless) for the release rehearsal
+
+[Service]
+Environment=PATH=/usr/local/bin:/usr/bin:/usr/sbin
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=builtin
+ExecStart=/usr/local/bin/dockerd-rootless.sh --data-root %h/.local/share/docker
+ExecReload=/bin/kill -s HUP $MAINPID
+TimeoutSec=0
+RestartSec=2
+Restart=always
+StartLimitBurst=3
+StartLimitInterval=60s
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+Delegate=yes
+Type=notify
+NotifyAccess=all
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

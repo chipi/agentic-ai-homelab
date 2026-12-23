@@ -1,0 +1,66 @@
+# The release rehearsal's corpus Postgres on svc-1 (setup.sh), as prod's: chipi/infra infra/postgres/
+# docker-compose.postgres.yml's image, settings and limits, and its roles.sql. The names are what Player's load gate
+# expects (scripts/load_gate/gate.py: --corpus-pg-container rhx-postgres-postgres-1, --corpus-network rhx-db), and
+# the alias `postgres` is the host in the corpus_ro URL. The database the gate reads (rhx_clone_rebuild4) and the
+# rhx-corpus volume's content come from infra's refresh, not from here.
+#   docker --context svc1-rehearsal compose -p rhx-postgres -f docker-compose.postgres.yml --env-file /srv/rehearsal/secrets/pg.env up -d
+services:
+  postgres:
+    image: postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    init: true
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_SUPERUSER_PASSWORD:?set in /srv/rehearsal/secrets/pg.env}
+      POSTGRES_DB: closelistening
+    command:
+      - postgres
+      - -c
+      - shared_buffers=768MB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_parallel_maintenance_workers=2
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - max_connections=60
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - "log_line_prefix=%m [%p] %q%a %u@%d "
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_lock_waits=on
+      - -c
+      - log_temp_files=0
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks:
+      rhx-db:
+        aliases: [postgres]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+    shm_size: 256m
+    mem_limit: 3584m
+    memswap_limit: 3584m
+
+volumes:
+  pgdata:
+
+networks:
+  rhx-db:
+    name: rhx-db
