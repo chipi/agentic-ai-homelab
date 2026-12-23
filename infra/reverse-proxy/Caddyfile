@@ -58,7 +58,8 @@ https://searxng.tail6d0ed4.ts.net {
 # reaches only translate and translate-cloud. On translation_ui, created by its compose: deploy it first.
 https://translate.tail6d0ed4.ts.net {
 	bind tailscale/translate
-	reverse_proxy translation-service:8000
+	# on svc-1 since 2026-12-23 (ADR-0016 wave 1; chipi/translation-service docker-compose.svc-1.yml)
+	reverse_proxy 100.108.94.75:18030
 }
 
 # The second brain's three read-only MCP servers, for the chat UIs on the X3 (Open WebUI tool servers).
@@ -115,19 +116,23 @@ https://compare.tail6d0ed4.ts.net {
 # The eval projects' catalogs and MCP servers (infra/evh-serve): fleet-eval-data, podcast-scraper-eval-data
 # harness-bakeoff and robotics-evals, all private. Item text and outputs are served unwithheld: tailnet-only exposure is
 # the access control. /mcp is the MCP server; it streams, so it is not compressed.
+# On svc-1 since 2026-12-23 (ADR-0016 wave 1): each stack's nginx front on svc-1's tailnet address, catalog then mcp
+# (infra/evh-serve/docker-compose.front.yml, ports in instances/<name>.env).
 https://fleet-evals.tail6d0ed4.ts.net {
 	bind tailscale/fleet-evals
 	handle /mcp* {
-		reverse_proxy fleet-evals-mcp:8081
+		reverse_proxy 100.108.94.75:18013
 	}
 	handle {
 		encode zstd gzip
-		reverse_proxy fleet-evals-catalog:8080
+		reverse_proxy 100.108.94.75:18012
 	}
 }
 
 https://podcast-evals.tail6d0ed4.ts.net {
 	bind tailscale/podcast-evals
+	# still on the mini: its catalog has not built since 2026-12-21 (evh catalog, Errno 36, with eval and eval harness);
+	# svc-1's front is 18014 (catalog) and 18015 (mcp), switched when a build passes there
 	handle /mcp* {
 		reverse_proxy podcast-evals-mcp:8081
 	}
@@ -140,22 +145,22 @@ https://podcast-evals.tail6d0ed4.ts.net {
 https://bakeoff-evals.tail6d0ed4.ts.net {
 	bind tailscale/bakeoff-evals
 	handle /mcp* {
-		reverse_proxy bakeoff-evals-mcp:8081
+		reverse_proxy 100.108.94.75:18011
 	}
 	handle {
 		encode zstd gzip
-		reverse_proxy bakeoff-evals-catalog:8080
+		reverse_proxy 100.108.94.75:18010
 	}
 }
 
 https://robotics-evals.tail6d0ed4.ts.net {
 	bind tailscale/robotics-evals
 	handle /mcp* {
-		reverse_proxy robotics-evals-mcp:8081
+		reverse_proxy 100.108.94.75:18017
 	}
 	handle {
 		encode zstd gzip
-		reverse_proxy robotics-evals-catalog:8080
+		reverse_proxy 100.108.94.75:18016
 	}
 }
 
