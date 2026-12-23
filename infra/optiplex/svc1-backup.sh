@@ -8,7 +8,8 @@ DEPLOY=/srv/deploy/agentic-ai-homelab
 INST=$HOME/.config/outpost/installation.json
 STAGE=$HOME/.cache/svc1-backup
 rm -rf "$STAGE" && mkdir -p -m 700 "$STAGE" || { echo "SVC1 BACKUP FAIL: cannot make $STAGE"; exit 1; }
-paths=("$HOME/.config/outpost")
+# The Workshop's private catalog is bind-mounted read-write into its container: it holds the operator's own edits.
+paths=("$HOME/.config/outpost" "$HOME/Documents/Outpost/catalog")
 if [ -r "$INST" ]; then
   read -r DATA STATE < <(python3 -c 'import json,os,sys; d=json.load(open(sys.argv[1])); print(d["data"], os.path.expanduser(d["state"]))' "$INST")
   paths+=("$DATA" "$STATE" "$STAGE")
