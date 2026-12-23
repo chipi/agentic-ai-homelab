@@ -19,16 +19,23 @@
 ## Decision
 
 - **Wave 1, to prove the box:**
-  - Outpost, the waiting tenant from the X3;
+  - Outpost, the waiting tenant from the X3, whole: its three containers and, natively, `outpost-host`, the gates,
+    the referee and the CPU simulators (robotics lab's option A, `chipi/outpost` docs/wip/SVC-1-OPTIONS.md; the
+    operator, 2026-12-23: only Outpost leaves the X3, every other X3 stack stays). It moves after a trial on
+    `svc-1` (real-time factor and camera rendering without a GPU), by robotics lab, with the operator's go per
+    step;
   - searxng, translation-service, the four eval catalogs with their MCP servers, `sb-mcp`, the hub page and
     `evals-compare`.
 - **Wave 2:** Langfuse, GlitchTip, umami and n8n.
   - Each moves by a database dump and restore, or a volume copy, in its own window.
   - Wave 2 starts only after one restic restore from `svc-1` has been tested
     ([ADR-0014](ADR-0014-homelab-backups-storage-box.md)).
-  - flotilla (the fleet daemon, its workers and egress proxies) and delivery (chipi/infra) also move in wave 2,
-    each by its owner, unless something ties it to the mini.
-- **Wave 3, the core:** LiteLLM and the observability backend (Victoria* and Grafana) move after wave 2.
+  - delivery (chipi/infra) also moves in wave 2, by infra: one sender at a time, and a tailnet tag
+    `tag:svc-host` with a grant to prod's outbox port only.
+- **Wave 3, the core:** LiteLLM, the observability backend (Victoria* and Grafana) and flotilla move after wave 2.
+  - flotilla reaches its dependencies by their Docker networks and container names, so it moves in the same
+    window as LiteLLM and the backend (flotilla's recommendation, operator 2026-12-23). Until then it reaches
+    wave 2's services on `svc-1` across the tailnet.
   - LiteLLM: every client's `127.0.0.1:4001` on the mini changes to the new address.
   - The observability backend then watches the mini from outside; the alert for "the backend itself is down"
     needs a check that doesn't run on `svc-1`.
@@ -62,4 +69,6 @@
 
 ## Open
 
-- flotilla's and delivery's owners confirm their moves, and Outpost (robotics lab) confirms its own.
+- Outpost's trial on `svc-1`, and where its real bricks connect (USB or Bluetooth at `svc-1`, or real runs stay on
+  the X3).
+- How wave 2's services are reached by flotilla across the tailnet until wave 3.

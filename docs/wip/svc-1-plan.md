@@ -34,12 +34,14 @@ Docker volumes.
 | `homelab-home`, `evals-compare` | the hub page, the eval comparison page | 0.1 GB | — | wave 1 |
 | `home-automation` | Home Assistant, Mosquitto, the UniFi poller | 0.4 GB | 1.6 GB | stays |
 | `reverse-proxy` | Caddy with Tailscale: the `*.ts.net` names for most services | 0.3 GB | — | after wave 3 |
-| `flotilla` | the fleet daemon, workers, egress proxies | 0.2 GB | 1.2 GB | wave 2 (asked, flotilla moves it) |
+| `flotilla` | the fleet daemon, workers, egress proxies | 0.2 GB | 1.2 GB | wave 3, with LiteLLM and the backend (flotilla moves it) |
 | `delivery` | Close Listening's email and Web Push (chipi/infra) | 0.1 GB | — | wave 2 (asked, infra moves it) |
 | `homelab` | the mini's Alloy collector | 0.4 GB | — | stays (one per host) |
 
-**Waiting tenant (not on the mini):** Outpost (`chipi/outpost`, formerly robotics-lab): Mission Control and the
-Observatory, now on the X3's `default` engine. It was promised a home on the new boxes (2026-12-20). Wave 1.
+**Waiting tenant (not on the mini):** Outpost (`chipi/outpost`, formerly robotics-lab), whole: the containers
+(Observatory, Mission Control, Workshop) and, natively, the host service, the gates, the referee and the CPU
+simulators; about 5 GB of data. Wave 1, after a trial on `svc-1`. Every other X3 stack stays (operator,
+2026-12-23).
 
 ## Waves
 
