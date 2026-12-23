@@ -84,8 +84,8 @@ runners first (delete them in each repo's Settings), then `sudo tailscale logout
 
 ## Not covered
 
-- **svc-1 is not installed** and nothing here has run on it. Which services move there is ADR-0016 (three waves); its Alloy
-  and `optiplex-host` ship host metrics, journal warnings, unit health and storage errors only.
+- **svc-1 is installed (2026-12-23) but runs no services yet.** Which services move there is ADR-0016 (three
+  waves); its Alloy and `optiplex-host` ship host metrics, journal warnings, unit health and storage errors only.
 - **What ran on ci-1 (2026-12-21) and what the first run fixed:** both scripts pass. The first run found four
   things, now fixed in the scripts: `/etc/os-release`'s `NAME` renamed the box to `Ubuntu`; 26.04 ships its own
   AppArmor profile for `rootlesskit`, and ours beside it broke both; Ubuntu keeps `sysctl` in `/usr/sbin`, which

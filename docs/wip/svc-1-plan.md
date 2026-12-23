@@ -70,10 +70,9 @@ After wave 3, the mini's Docker VM can shrink from 20 GB, which ends its swappin
 
 ## Prerequisites (before wave 1)
 
-- **Install:** Ubuntu and `infra/optiplex/bootstrap.sh svc-1`: Docker, the deploy checkout, Alloy, SSH by key
-  only. This is the session where the operator needs help.
-- **Power:** check its adapter with the same speed loop as ci-1. A barrel converter caps the CPU at 800 MHz. Then
-  confirm 64 GB in the BIOS.
+- **Install: done 2026-12-23.** Ubuntu 26.04.1 and `bootstrap.sh svc-1` (`BOOTSTRAP PASS`); its metrics and
+  logs reach the mini.
+- **Power: done.** 64 GB in the BIOS, and the speed loop takes 0.75 s, so there's no power cap.
 - **Backups:** a restic sub-account for `svc-1` per [ADR-0014](../adr/ADR-0014-homelab-backups-storage-box.md),
   with one restore tested before the first stateful move (wave 2).
 - **Routing:** either Caddy on the mini proxies to `svc-1` over the tailnet (nothing changes for clients), or

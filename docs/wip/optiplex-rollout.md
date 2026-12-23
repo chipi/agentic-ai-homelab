@@ -45,7 +45,7 @@ run on a real box yet.
   - the X3 runners' `linux-x64` lives only on GitHub: registering one again drops it unless the X3's runner env
     files (`RUNNER_LABELS`) get it, which needs the operator's sudo on the X3;
   - the X3 keeps its 8 slots for now (the option to cut it to 2-3 is not taken);
-  - svc-1: not installed.
+  - svc-1: installed 2026-12-23: tailnet 100.108.94.75, service tag GPLFK34, i5-13500T, 64 GB DDR4-2666 dual channel, Ubuntu 26.04.1; `BOOTSTRAP PASS`; the speed loop 0.75 s (no power cap). Runs nothing yet; ADR-0016 has the moves.
 
 ## Steps
 

@@ -8,7 +8,7 @@ open (below).
 
 - **The two boxes.** The two Dell OptiPlex Micro 7010s arrived for CI and services
   ([optiplex-rollout](../wip/optiplex-rollout.md)). `ci-1` has run all self-hosted CI since 2026-12-23. `svc-1`
-  (64 GB DDR4, 512 GB NVMe, Ubuntu) is not installed yet.
+  (64 GB DDR4, 512 GB NVMe, Ubuntu 26.04) was installed the same day and runs no services yet.
 - **The mini is short of memory.** It has 32 GB; its Docker VM gets 20 GB of that, and its 61 containers use
   8.9 GB.
   - In the 30 days to 2026-12-07, memory use was 77% in the busiest 5% of the time and 91% at peak.
