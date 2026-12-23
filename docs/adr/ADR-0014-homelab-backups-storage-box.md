@@ -43,8 +43,11 @@ The operator decided on 2026-11-24:
    (`homelab/mini/`), `homelab_x3` (`homelab/x3/`), `homelab_dgx` (`homelab/dgx/`).
    - They are tofu-managed in chipi/infra, written by infra; `infra-apply` needs the operator's go.
    - A leaked host key reaches only that host's directory, and the box's snapshots cover even that.
-   - restic encrypts with a per-host repository password: a mode-600 file on the host, with a copy
-     in the operator's password manager.
+   - restic encrypts with a per-host repository password: a mode-600 file on the host. The off-host
+     copy is that password encrypted with the operator's age key (`offsite.recipients`) in the private
+     repo chipi/homelab-backup, `restic-passwords/<host>.pw.age` (operator, 2026-12-23; it replaced the
+     password-manager copy).
+   - `homelab_svc1` (`homelab/svc-1/`) was added for svc-1 on 2026-12-23 (ADR-0016).
    - Login is with an SSH key installed in the jail's `.ssh/authorized_keys`, never a password.
    - Known hosts come from infra's pinned `infra/postgres/storagebox_known_hosts`.
 3. **What is backed up:**
