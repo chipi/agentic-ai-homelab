@@ -932,6 +932,33 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: gt, params: [30] } }]
 
+      # The eval catalogs (infra/evh-serve, on svc-1): update.sh pushes, per catalog, the time of each attempt
+      # and of its last success (every 5 minutes). One alert per catalog when it has not updated for 30 minutes: the
+      # podcast catalog neither built nor rendered for two days (2026-12-21..23) with no alert (operator's go,
+      # 2026-12-23). A catalog that never passed has only its attempt series and counts as never updated.
+      - uid: evh-serve-stale
+        title: "Eval catalog has not updated for 30 min"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        labels: { severity: warning, kind: infra, service: evh-serve, environment: operations }
+        annotations:
+          summary: "{{ $labels.catalog }}'s eval catalog has not updated for {{ printf `%.0f` $values.q.Value }} min (a value near 10^7 means it never passed on this host). On svc-1: journalctl -u evh-serve -n 20, the FAIL line names the step (infra/evh-serve/README.md)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: '((time() - max by (catalog) (last_over_time(evh_serve_last_success_timestamp{service="evh-serve"}[30d]))) or on (catalog) (max by (catalog) (last_over_time(evh_serve_last_attempt_timestamp{service="evh-serve"}[1h])) * 0 + 6e8)) / 60'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [30] } }]
+
       # --- Mac mini CPU temperature (warning >85°C, critical >95°C) ---------------
       # The mini runs 24/7; healthy idle ~60°C, thermal-throttles ~100°C. 85 = warn
       # headroom; 95 = imminent throttle. Source: mini_cpu_temp_celsius (osx-cpu-temp

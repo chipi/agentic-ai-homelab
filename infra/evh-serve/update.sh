@@ -55,10 +55,24 @@ one() {
   else say "UP TO DATE ${sha:0:7} (harness ${ref:0:8})"; fi
 }
 
+# EVH_VM_URL (svc-1's evh-serve.service): per instance, the time of this attempt and, when it passed, of its last
+# success, for the evh-serve-stale alert. An instance that never passed still has its attempt series, so it alerts.
+metrics=""
+run() {
+  local now; now=$(date +%s)
+  metrics+="evh_serve_last_attempt_timestamp{catalog=\"$1\"} $now"$'\n'
+  if one "$@"; then metrics+="evh_serve_last_success_timestamp{catalog=\"$1\"} $now"$'\n'; return 0; fi
+  return 1
+}
 rc=0
 if [ -n "${1:-}" ]; then
-  one "$1" "${2:-}" || rc=1
+  run "$1" "${2:-}" || rc=1
 else
-  for f in "$HERE"/instances/*.env; do one "$(basename "$f" .env)" || rc=1; done
+  for f in "$HERE"/instances/*.env; do run "$(basename "$f" .env)" || rc=1; done
+fi
+if [ -n "${EVH_VM_URL:-}" ]; then
+  code=$(printf %s "$metrics" | curl -s -m 10 -o /dev/null -w '%{http_code}' --data-binary @- \
+    "$EVH_VM_URL?extra_label=service=evh-serve&extra_label=environment=operations&extra_label=host=$(hostname -s)")
+  case "$code" in 2??) ;; *) echo "$(ts) WARN metrics push to $EVH_VM_URL: HTTP ${code:-none}" ;; esac
 fi
 exit $rc

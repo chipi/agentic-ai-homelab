@@ -101,8 +101,9 @@ at `<name>-catalog:8080` and `<name>-mcp:8081`.
 
 ## Not covered
 
-- No alert on a `FAIL` line. On `svc-1` a failed run is a failed unit, so its journal lines reach VictoriaLogs
-  (`service="evh-serve.service"`), but no rule reads them; the podcast catalog's failure went unseen on the mini for
+- The alert `evh-serve-stale` (since 2026-12-23) fires per catalog when it has not updated for 30 minutes:
+  `update.sh` pushes `evh_serve_last_attempt_timestamp` and `evh_serve_last_success_timestamp{catalog}` when
+  `EVH_VM_URL` is set (`evh-serve.service`). The mini's runs never pushed, so its catalog's failure went unseen for
   two days (2026-12-21 to 12-23).
 - The image holds only the harness. A project whose catalog adapter imports more needs a Dockerfile change.
 - A `reset --hard` while a page is read can show that page half old, half new, for one request.

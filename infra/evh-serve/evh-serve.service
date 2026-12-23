@@ -8,4 +8,5 @@ Type=oneshot
 User=marko
 Environment=EVH_EXTRA_COMPOSE=docker-compose.front.yml
 Environment=FRONT_BIND=100.108.94.75
+Environment=EVH_VM_URL=https://vm.tail6d0ed4.ts.net/api/v1/import/prometheus
 ExecStart=/bin/bash /srv/deploy/agentic-ai-homelab/infra/evh-serve/update.sh
