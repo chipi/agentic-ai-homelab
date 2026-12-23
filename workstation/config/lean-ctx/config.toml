@@ -35,6 +35,10 @@ shell_allowlist_extra = [
     "impeccable",  # the impeccable skill's launcher (~/.claude/skills/impeccable/scripts/impeccable), which runs its bundled binary in scripts/bin (operator, 2026-12-23, asked by fintel)
     "ffprobe",  # reads media durations and streams (FFmpeg; fintel's FOMC prototype) (operator, 2026-12-23, asked by fintel)
     "pdftotext",  # poppler: text out of a PDF, e.g. the Fed's transcript (operator, 2026-12-23, asked by fintel)
+    "rsync",  # copying Outpost's LDraw library and data to svc-1 for its trial and move (operator, 2026-12-23, asked by robotics lab)
+    "coredumpctl",  # read-only backtraces of outpost-gate's core dumps (operator, 2026-12-23, asked by robotics lab)
+    "nvidia-smi",  # read-only GPU state (operator, 2026-12-23, asked by robotics lab)
+    "observatory",  # Outpost's Observatory CLI, apps/observatory's console script (operator, 2026-12-23, asked by robotics lab)
     "gitleaks",
     "docker",
     "python3.12",
