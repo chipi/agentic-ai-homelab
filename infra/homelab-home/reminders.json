@@ -19,5 +19,19 @@
     "warn_days": 14,
     "link": "https://login.tailscale.com/admin/settings/keys",
     "about": "made 2026-11-14 for 90 days; only adding a node needs it (infra/reverse-proxy/.env on the mini)"
+  },
+  {
+    "text": "Review ci-1's first week at 8 slots: queue times, CPU pressure and the per-job thread caps; is a ci-2 needed?",
+    "due": "2026-12-30",
+    "warn_days": 2,
+    "link": "https://hub.tail6d0ed4.ts.net/#ci",
+    "about": "all self-hosted CI on ci-1 since 2026-12-23 (docs/wip/optiplex-rollout.md); the slot count and caps were set from 30 days of demand, not from a busy week at full clock"
+  },
+  {
+    "text": "The X3's standby CI runners hit GitHub's 14-day offline limit: start them once (standby.sh on, then off) or let GitHub remove them",
+    "due": "2027-01-05",
+    "warn_days": 4,
+    "link": "https://github.com/chipi/closelistening-player/settings/actions/runners",
+    "about": "offline since 2026-12-23 ~12:50Z; GitHub removes a self-hosted runner after 14 days offline, then each needs register.sh (infra/x3/ci-runner/standby.sh, needs the operator's sudo)"
   }
 ]
