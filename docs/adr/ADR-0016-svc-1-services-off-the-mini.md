@@ -1,7 +1,7 @@
 # ADR-0016 — svc-1 takes services off the Mac mini, in three waves
 
-**Status:** Accepted (2026-12-23, operator: "Plan looks good"). Wave 3, the UPS and the final routing are still
-open (below).
+**Status:** Accepted (2026-12-23, operator: "Plan looks good"). The open questions were decided the same day
+(operator): wave 3 moves, no UPS, Caddy moves after wave 3, and flotilla and delivery are asked to move.
 **Date:** 2026-12-23
 
 ## Context
@@ -24,29 +24,33 @@ open (below).
     `evals-compare`.
 - **Wave 2:** Langfuse, GlitchTip, umami and n8n.
   - Each moves by a database dump and restore, or a volume copy, in its own window.
-  - Wave 2 starts only after a UPS with NUT is on `svc-1` and one restic restore from `svc-1` has been tested
+  - Wave 2 starts only after one restic restore from `svc-1` has been tested
     ([ADR-0014](ADR-0014-homelab-backups-storage-box.md)).
-- **Wave 3, the core:** LiteLLM and the observability backend (Victoria* and Grafana). Not decided: each gets its
-  own decision after wave 2.
-- **What stays on the mini:**
-  - Home Assistant, which stays near the house's devices;
-  - the mini's Alloy collector;
-  - Caddy, as the front door for now;
-  - flotilla and delivery, unless their owners move them.
-- **Routing:** first, the mini's Caddy proxies to `svc-1` over the tailnet, so clients' URLs don't change. A Caddy
-  of `svc-1`'s own is a later decision.
+  - flotilla (the fleet daemon, its workers and egress proxies) and delivery (chipi/infra) also move in wave 2,
+    each by its owner, unless something ties it to the mini.
+- **Wave 3, the core:** LiteLLM and the observability backend (Victoria* and Grafana) move after wave 2.
+  - LiteLLM: every client's `127.0.0.1:4001` on the mini changes to the new address.
+  - The observability backend then watches the mini from outside; the alert for "the backend itself is down"
+    needs a check that doesn't run on `svc-1`.
+- **No UPS** (operator, 2026-12-23). This lifts the rollout note's UPS gate. A power cut can lose the last
+  writes of wave 2's databases (Postgres, ClickHouse, MinIO); the nightly restic backups and Postgres's own
+  crash recovery are what bound that loss.
+- **What stays on the mini:** Home Assistant, which stays near the house's devices, and the mini's Alloy collector.
+- **Routing:** during waves 1-3, the mini's Caddy proxies to `svc-1` over the tailnet, so clients' URLs don't
+  change mid-move. After wave 3, Caddy itself moves to `svc-1`.
 - **How each service moves:** in its own window, with a backup first. The old stack stays on the mini, stopped
   with its volumes intact, for a week after the move. That copy is the rollback.
 
 ## Consequences
 
 - **Positive:**
-  - The mini gets about 3 GB of container memory back after waves 1-2, more after wave 3.
+  - The mini gets about 3 GB of container memory back after waves 1-2, and nearly all of its 8.9 GB after wave 3.
   - Its Docker VM can shrink, which ends its swapping.
   - Outpost gets the home it was promised.
 - **Negative:**
   - One more host to patch, back up and monitor.
-  - A service behind the mini's Caddy now depends on two boxes and the tailnet between them.
+  - Until Caddy moves, a service behind the mini's Caddy depends on two boxes and the tailnet between them.
+  - Without a UPS, a power cut can lose the databases' last writes on `svc-1`.
 - **Neutral:** owners outside homelab confirm their own services: Outpost (robotics lab), flotilla, and delivery
   (infra).
 
@@ -58,6 +62,4 @@ open (below).
 
 ## Open
 
-- Wave 3: whether LiteLLM and the observability backend move at all.
-- The UPS: its model and its date.
-- Caddy on `svc-1` itself, after wave 2.
+- flotilla's and delivery's owners confirm their moves, and Outpost (robotics lab) confirms its own.

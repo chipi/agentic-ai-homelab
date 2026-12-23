@@ -33,9 +33,9 @@ Docker volumes.
 | `second-brain` | `sb-mcp` | 0.02 GB | 0.4 GB | wave 1 |
 | `homelab-home`, `evals-compare` | the hub page, the eval comparison page | 0.1 GB | — | wave 1 |
 | `home-automation` | Home Assistant, Mosquitto, the UniFi poller | 0.4 GB | 1.6 GB | stays |
-| `reverse-proxy` | Caddy with Tailscale: the `*.ts.net` names for most services | 0.3 GB | — | stays for now |
-| `flotilla` | the fleet daemon, workers, egress proxies | 0.2 GB | 1.2 GB | stays (flotilla's call) |
-| `delivery` | Close Listening's email and Web Push (chipi/infra) | 0.1 GB | — | stays (infra's call) |
+| `reverse-proxy` | Caddy with Tailscale: the `*.ts.net` names for most services | 0.3 GB | — | after wave 3 |
+| `flotilla` | the fleet daemon, workers, egress proxies | 0.2 GB | 1.2 GB | wave 2 (asked, flotilla moves it) |
+| `delivery` | Close Listening's email and Web Push (chipi/infra) | 0.1 GB | — | wave 2 (asked, infra moves it) |
 | `homelab` | the mini's Alloy collector | 0.4 GB | — | stays (one per host) |
 
 **Waiting tenant (not on the mini):** Outpost (`chipi/outpost`, formerly robotics-lab): Mission Control and the
@@ -55,16 +55,13 @@ volumes intact, until the new one has run for a week.
    - Each is a Postgres dump and restore, or a volume copy for ClickHouse and MinIO, plus changing its URL in
      Caddy.
    - Each is down for its own copy window.
-3. **Wave 3: the core, each on its own decision.**
+3. **Wave 3: the core, after wave 2 (operator, 2026-12-23).**
    - **LiteLLM:** every agent and service calls it. A move changes `127.0.0.1:4001` for every client on the mini.
    - **The observability backend:** today it runs on the mini, the host it watches most. On `svc-1` it would watch
      the mini from outside; the mini's alert for "the backend is down" then needs a second home.
 
-**What stays on the mini:**
-- Home Assistant, which is next to the house's devices.
-- Caddy, until routing is decided (below).
-- flotilla and delivery, whose owners decide.
-- The mini's own collector.
+**What stays on the mini:** Home Assistant, which is next to the house's devices, and the mini's own collector.
+flotilla and delivery are asked to move in wave 2; Caddy moves after wave 3.
 
 After wave 3, the mini's Docker VM can shrink from 20 GB, which ends its swapping.
 
@@ -75,17 +72,17 @@ After wave 3, the mini's Docker VM can shrink from 20 GB, which ends its swappin
 - **Power: done.** 64 GB in the BIOS, and the speed loop takes 0.75 s, so there's no power cap.
 - **Backups:** a restic sub-account for `svc-1` per [ADR-0014](../adr/ADR-0014-homelab-backups-storage-box.md),
   with one restore tested before the first stateful move (wave 2).
-- **Routing:** either Caddy on the mini proxies to `svc-1` over the tailnet (nothing changes for clients), or
-  `svc-1` gets its own Caddy. Recommended: proxy from the mini first, decide later.
-- **UPS:** the rollout note makes a line-interactive UPS with NUT on `svc-1` a requirement before the first
-  production service moves. Wave 1 can go without it; waves 2 and 3 can't.
+- **Routing:** the mini's Caddy proxies to `svc-1` over the tailnet during waves 1-3, and Caddy moves to `svc-1`
+  after wave 3.
+- **UPS:** none (operator, 2026-12-23); the nightly backups bound what a power cut can lose.
 - **Monitoring:** Alloy on `svc-1`, and its alerts (`optiplex-host-stale` and the storage errors) already cover
   `box="svc-1"`.
 
-## Open for the operator
+## Decided (operator, 2026-12-23)
 
-1. **The split:** is the table's split right (waves 1-3, and what stays)?
-2. **The core:** does wave 3 happen at all, or do LiteLLM and the observability backend stay on the mini for good?
-3. **Routing:** proxy from the mini's Caddy, or a Caddy on `svc-1`?
-4. **The UPS:** the model and the date. That date sets when wave 2 can start.
-5. **Other owners:** flotilla, delivery (infra) and Outpost (robotics lab) each confirm their own part.
+1. **The split:** as in the table.
+2. **The core:** LiteLLM and the observability backend move, after wave 2.
+3. **Routing:** the mini's Caddy proxies during the moves, then Caddy moves to `svc-1`.
+4. **UPS:** none.
+5. **Other owners:** flotilla and delivery (infra) are asked to move in wave 2; Outpost (robotics lab) confirms
+   its own.

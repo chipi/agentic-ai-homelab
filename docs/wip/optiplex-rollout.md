@@ -124,5 +124,5 @@ or context, and where data and state live):
   - The Dells have vPro: Intel AMT is turned on in the BIOS and MEBx at install (KVM redirection, no user
     consent), with a reserved IP, reachable from the house network only.
   - The DGX gets an IP-KVM and a metered smart plug when it moves.
-- **UPS:** none at first. A line-interactive, pure-sine UPS of ~1000-1500 VA, with NUT on `svc-1`, is a
-  prerequisite before the first prod service moves to `svc-1`.
+- **UPS:** none (operator, 2026-12-23, ADR-0016). The earlier plan made one a prerequisite for the first prod
+  service on `svc-1`; the operator decided against it.
