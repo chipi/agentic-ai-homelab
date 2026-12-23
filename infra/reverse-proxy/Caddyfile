@@ -42,7 +42,8 @@ https://litellm.tail6d0ed4.ts.net {
 
 https://langfuse.tail6d0ed4.ts.net {
 	bind tailscale/langfuse
-	reverse_proxy langfuse-langfuse-web-1:3000
+	# on svc-1 since 2026-12-23 (ADR-0016 wave 2; infra/langfuse/docker-compose.svc-1.yml)
+	reverse_proxy 100.108.94.75:18061
 }
 
 # SearXNG (infra/searxng), the chat route's web search: the chat UIs on the X3 call its JSON API. No login

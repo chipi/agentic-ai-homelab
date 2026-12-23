@@ -32,6 +32,53 @@ prometheus.remote_write "sink" {
   external_labels = { cluster = "homelab" }
 }
 
+// ---------- svc-1's services (ADR-0016 wave 2) ----------
+// Their exporters publish on svc-1's loopback. One file serves both boxes, so each target carries the box it lives on
+// and the relabel keeps only this box's: on ci-1 these scrapes have no target (no up=0, no infra-target-down).
+//
+// Langfuse's datastores (moved from the mini's collector, where the reasons for the scrape are written down):
+// redis_connected_clients is the one to watch (langfuse#13601). Host :9122 is Langfuse's redis exporter, :9121
+// GlitchTip's; both report 9121/tcp container-side.
+discovery.relabel "svc1_langfuse_redis" {
+  targets = [{ __address__ = "127.0.0.1:9122", box = sys.env("ALLOY_INSTANCE") }]
+  rule {
+    source_labels = ["box"]
+    regex         = "svc-1"
+    action        = "keep"
+  }
+  rule {
+    regex  = "box"
+    action = "labeldrop"
+  }
+}
+
+prometheus.scrape "langfuse_redis" {
+  targets         = discovery.relabel.svc1_langfuse_redis.output
+  forward_to      = [prometheus.relabel.instance.receiver]
+  job_name        = "langfuse-redis"
+  scrape_interval = "30s"
+}
+
+discovery.relabel "svc1_langfuse_postgres" {
+  targets = [{ __address__ = "127.0.0.1:9188", box = sys.env("ALLOY_INSTANCE") }]
+  rule {
+    source_labels = ["box"]
+    regex         = "svc-1"
+    action        = "keep"
+  }
+  rule {
+    regex  = "box"
+    action = "labeldrop"
+  }
+}
+
+prometheus.scrape "langfuse_postgres" {
+  targets         = discovery.relabel.svc1_langfuse_postgres.output
+  forward_to      = [prometheus.relabel.instance.receiver]
+  job_name        = "langfuse-postgres"
+  scrape_interval = "30s"
+}
+
 // Warnings and worse (PRIORITY 0-4, ORed by journald) from every unit and the kernel: OOM kills, NVMe and
 // filesystem errors, a failed unit, a runner engine that crashes. The full journal stays on the box (its size
 // is capped by bootstrap.sh); info-level lines from the CI runners would be most of the volume.
