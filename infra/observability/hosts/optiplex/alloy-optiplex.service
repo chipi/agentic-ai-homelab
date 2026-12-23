@@ -1,5 +1,5 @@
 [Unit]
-Description=Alloy collector (host metrics and journal warnings -> the mini)
+Description=Alloy collector (host metrics, journal warnings and container logs -> the mini)
 After=network-online.target
 Wants=network-online.target
 
@@ -9,7 +9,8 @@ Environment=ALLOY_INSTANCE=%H
 ExecStart=/opt/alloy/alloy run /srv/deploy/agentic-ai-homelab/infra/observability/hosts/optiplex/config.alloy --storage.path=/var/lib/alloy-optiplex --server.http.listen-addr=127.0.0.1:12346
 DynamicUser=yes
 StateDirectory=alloy-optiplex
-SupplementaryGroups=systemd-journal
+# docker: the container logs (loki.source.docker reads the engine's socket, as the mini's collector does)
+SupplementaryGroups=systemd-journal docker
 Restart=on-failure
 RestartSec=10
 

@@ -1,0 +1,22 @@
+# svc-1 (ADR-0016 wave 1): catalog and mcp stay on the internal network (the guard in docker-compose.yml). This front
+# is the one container also on a bridge network: it publishes both on svc-1's tailnet address, where the mini's Caddy
+# proxies <name>.tail6d0ed4.ts.net. update.sh adds this file when EVH_EXTRA_COMPOSE names it (evh-serve.service).
+services:
+  front:
+    image: nginx:alpine
+    container_name: ${NAME:?}-front
+    restart: unless-stopped
+    mem_limit: 64m
+    environment:
+      NAME: ${NAME:?}
+    volumes:
+      - ./front.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "${FRONT_BIND:?}:${CATALOG_PORT:?}:8080"
+      - "${FRONT_BIND:?}:${MCP_PORT:?}:8081"
+    networks: [default, front]
+    depends_on: [catalog, mcp]
+
+networks:
+  front:
+    name: ${NAME:?}_front

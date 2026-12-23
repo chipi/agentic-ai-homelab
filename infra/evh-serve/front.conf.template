@@ -1,0 +1,28 @@
+# nginx's image substitutes ${NAME} (a defined env var) at start; its own $variables are left alone.
+# The upstream is a variable, so nginx asks Docker's DNS at request time: a recreated catalog or mcp (a new harness
+# image) gets a new address, and a name resolved once at start would go stale.
+resolver 127.0.0.11 valid=10s ipv6=off;
+server {
+  listen 8080;
+  set $catalog http://${NAME}-catalog:8080;
+  location / {
+    proxy_pass $catalog;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+  }
+}
+server {
+  listen 8081;
+  set $mcp http://${NAME}-mcp:8081;
+  location / {
+    # MCP over streamable HTTP: no buffering either way, keep long streams open
+    proxy_pass $mcp;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 1h;
+  }
+}

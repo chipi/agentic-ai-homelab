@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Keeps each eval project's catalog and MCP server current on the mini. Run by launchd every 5 minutes
-# (com.homelab.evh-serve), and safe to run by hand at any time:
+# Keeps each eval project's catalog and MCP server current. On svc-1 since 2026-12-23 (ADR-0016), run by
+# evh-serve.timer every 5 minutes (before that the mini's launchd com.homelab.evh-serve), and safe to run by hand at any time:
 #   update.sh                     every instance in instances/
 #   update.sh fleet-evals         one instance
 #   update.sh fleet-evals --force rebuild the catalog at the same commit
@@ -29,7 +29,9 @@ one() {
   local key="$KEYS/${inst}_deploy_key"
   [ -f "$key" ] || { say "FAIL no deploy key at $key"; return 1; }
   local own_ref; own_ref="$(sed -nE 's/^HARNESS_REF=([0-9a-f]{40})$/\1/p' "$env")"
-  dc() { docker compose -p "$inst" --project-directory "$HERE" -f "$HERE/docker-compose.yml" --env-file "$env" "$@"; }
+  # EVH_EXTRA_COMPOSE (svc-1's evh-serve.service): docker-compose.front.yml, which publishes catalog and mcp
+  local extra=(); [ -n "${EVH_EXTRA_COMPOSE:-}" ] && extra=(-f "$HERE/$EVH_EXTRA_COMPOSE")
+  dc() { docker compose -p "$inst" --project-directory "$HERE" -f "$HERE/docker-compose.yml" "${extra[@]}" --env-file "$env" "$@"; }
 
   local out sha pin deployed ref
   out="$(HARNESS_REF="${own_ref:-none}" dc run --rm -T sync < "$key" 2>&1)" || { say "FAIL sync: $(echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }
@@ -48,7 +50,7 @@ one() {
     out="$(dc run --rm -T catalog-build 2>&1)" || { say "FAIL catalog build at ${sha:0:7}; the previous catalog still serves: $(echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }
     built=1
   fi
-  out="$(dc up -d --quiet-pull catalog mcp 2>&1)" || { say "FAIL catalog/mcp up: $(echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+  out="$(dc up -d --quiet-pull catalog mcp ${EVH_EXTRA_COMPOSE:+front} 2>&1)" || { say "FAIL catalog/mcp up: $(echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }
   if [ -n "$built" ]; then say "OK ${deployed:0:7}${deployed:+ }-> ${sha:0:7} (harness ${ref:0:8})"
   else say "UP TO DATE ${sha:0:7} (harness ${ref:0:8})"; fi
 }

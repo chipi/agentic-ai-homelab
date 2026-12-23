@@ -1,0 +1,9 @@
+[Unit]
+Description=Eval catalogs and MCP servers every 5 minutes (svc-1)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

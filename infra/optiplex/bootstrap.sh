@@ -9,7 +9,7 @@
 #   sudo bash bootstrap.sh ci-1      # or svc-1
 # Then, on ci-1: sudo bash /srv/deploy/agentic-ai-homelab/infra/optiplex/ci-runner-setup.sh
 #
-# Undo: systemctl disable --now optiplex-host.timer alloy-optiplex svc1-backup.timer (svc-1); rm /etc/systemd/system/optiplex-host.{service,timer}; rm /etc/systemd/system/alloy-optiplex.service
+# Undo: systemctl disable --now optiplex-host.timer alloy-optiplex svc1-backup.timer evh-serve.timer (svc-1); rm /etc/sysctl.d/60-svc1-nonlocal-bind.conf (svc-1); rm /etc/systemd/system/optiplex-host.{service,timer}; rm /etc/systemd/system/alloy-optiplex.service
 #       /etc/systemd/system/multi-user.target.wants/alloy-optiplex.service; rm -r /opt/alloy /opt/alloy-1.17.0
 #       /var/lib/alloy-optiplex; rm /etc/ssh/sshd_config.d/00-homelab-hardening.conf and systemctl reload ssh;
 #       rm /etc/systemd/journald.conf.d/50-homelab.conf /etc/apt/apt.conf.d/20auto-upgrades
@@ -200,6 +200,13 @@ else
 fi
 
 if [ "$BOX" = svc-1 ]; then
+  step "non-local bind: services publish on svc-1's tailnet address (ADR-0016), which can appear after Docker at boot"
+  echo 'net.ipv4.ip_nonlocal_bind = 1' > /etc/sysctl.d/60-svc1-nonlocal-bind.conf
+  if sysctl -q -p /etc/sysctl.d/60-svc1-nonlocal-bind.conf && [ "$(sysctl -n net.ipv4.ip_nonlocal_bind)" = 1 ]; then ok "net.ipv4.ip_nonlocal_bind = 1"
+  else bad "net.ipv4.ip_nonlocal_bind"; fi
+fi
+
+if [ "$BOX" = svc-1 ]; then
   step "nightly backup: svc1-backup.timer at 04:30 UTC (restic to the Storage Box, ADR-0014)"
   if [ -r /home/marko/.config/homelab-backup/restic.env ]; then
     systemctl link "$HU/svc1-backup.service" "$HU/svc1-backup.timer" >/dev/null 2>&1 || true
@@ -208,6 +215,19 @@ if [ "$BOX" = svc-1 ]; then
     else bad "svc1-backup.timer: systemctl status svc1-backup.timer"; fi
   else
     bad "no /home/marko/.config/homelab-backup/restic.env (ADR-0014's per-host repository; see infra/backup/README.md)"
+  fi
+fi
+
+if [ "$BOX" = svc-1 ]; then
+  step "eval catalogs: evh-serve.timer every 5 minutes (infra/evh-serve, ADR-0016 wave 1)"
+  E=$DEPLOY/infra/evh-serve
+  if ls /home/marko/.config/evh-serve/*_deploy_key >/dev/null 2>&1; then
+    systemctl link "$E/evh-serve.service" "$E/evh-serve.timer" >/dev/null 2>&1 || true
+    systemctl daemon-reload
+    if systemctl enable --now evh-serve.timer >/dev/null 2>&1; then ok "evh-serve.timer enabled, next: $(systemctl show -p NextElapseUSecRealtime --value evh-serve.timer)"
+    else bad "evh-serve.timer: systemctl status evh-serve.timer"; fi
+  else
+    bad "no deploy keys in /home/marko/.config/evh-serve (infra/evh-serve/README.md)"
   fi
 fi
 

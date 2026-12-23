@@ -69,6 +69,59 @@ loki.source.file "ci_runner_sync" {
   forward_to    = [loki.write.sink.receiver]
 }
 
+// Container stdout and stderr from the system engine, as the mini's collector ships them (svc-1's services,
+// ADR-0016; on ci-1 the system engine runs no containers, the runners' engines are rootless). service is set after the
+// source, never in discovery.relabel: loki.source.docker keys its read positions by the target's labels, and a new
+// target label re-reads every container's whole log (the mini, 2026-10-14).
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.relabel.containers.receiver]
+}
+
+loki.relabel "containers" {
+  rule {
+    source_labels = ["container"]
+    regex         = "(.+?)(-[0-9]+)?"
+    target_label  = "service"
+  }
+  rule {
+    target_label = "environment"
+    replacement  = "operations"
+  }
+  forward_to = [loki.process.containers.receiver]
+}
+
+// The log standard's container stages (infra/observability/LOG-STANDARD.md; the mini's homelab_std, keep them
+// identical): a gateway key never reaches VictoriaLogs, which cannot delete; the trace id becomes structured metadata.
+// The mini's flotilla _msg stage comes here when flotilla moves (ADR-0016 wave 3).
+loki.process "containers" {
+  stage.replace {
+    expression = "\\b(sk-[A-Za-z0-9_-]{16,})"
+    replace    = "sk-REDACTED"
+  }
+  stage.regex {
+    expression = "(?:trace_id[=\":\\s]+|trace=|00-|sentry-trace[=\":\\s]+)(?P<trace_id>[a-f0-9]{32})"
+  }
+  stage.structured_metadata {
+    values = { trace_id = "" }
+  }
+  forward_to = [loki.write.sink.receiver]
+}
+
 loki.write "sink" {
   endpoint {
     url = "https://vlogs.tail6d0ed4.ts.net/insert/loki/api/v1/push"
