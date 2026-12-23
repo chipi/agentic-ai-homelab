@@ -3,8 +3,8 @@
 # results; its JSON API (`/search?q=...&format=json`) is what a chat UI or an agent's search tool
 # calls. No account, no key, no state (no volume).
 #
-# On the mini, beside n8n. Listens on localhost by default (SEARXNG_LISTEN); n8n reaches it on the
-# `searxng` network. Widen the listen address only when a caller off the mini needs it.
+# On svc-1 since 2026-12-23 (ADR-0016 wave 1): SEARXNG_LISTEN is svc-1's tailnet address and SEARXNG_PORT 18001, and the
+# mini's Caddy proxies searxng.tail6d0ed4.ts.net there. Elsewhere it listens on localhost:8095 by default.
 services:
   searxng:
     # Pinned by digest (2026.12.3-44427d4a8, Docker Hub 2026-12-03). Upgrade deliberately: README.
@@ -17,7 +17,7 @@ services:
     volumes:
       - ./settings.yml:/etc/searxng/settings.yml:ro
     ports:
-      - "${SEARXNG_LISTEN:-127.0.0.1}:8095:8080"
+      - "${SEARXNG_LISTEN:-127.0.0.1}:${SEARXNG_PORT:-8095}:8080"  # svc-1: its tailnet address, 18001 (ADR-0016)
     networks: [searxng]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/healthz || exit 1"]
