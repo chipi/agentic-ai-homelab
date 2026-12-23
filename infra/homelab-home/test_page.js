@@ -288,13 +288,22 @@ const check = (name, cond, detail) => {
 
   // ci-1 (2026-12-21): a host view beside the X3's, without the GPU cards
   {
-    const ci1 = src.slice(src.indexOf('<div class="col sub" data-sub=ci-1>'), src.indexOf('<div class="col sub" data-sub=prod>'));
+    const ci1 = src.slice(src.indexOf('<div class="col sub" data-sub=ci-1>'), src.indexOf('<div class="col sub" data-sub=svc-1>'));
     check('gen.sh: ci-1 has a nav link and an overview link, a sub-tab, a host column with its own cards and service group, and no GPU or Docker-disk card',
-      (src.match(/href="#hosts\/ci-1"/g) || []).length === 2 && /SUBS=\['prod','mini','dgx','x3','ci-1','delivery'\]/.test(src) && /data-dot=st_ci-1/.test(src) && /id=svc_ci-1 class=svcs/.test(ci1) && /id=ci1_cpu/.test(ci1) && /id=ci1_disk/.test(ci1)
+      (src.match(/href="#hosts\/ci-1"/g) || []).length === 2 && /SUBS=\['prod','mini','dgx','x3','ci-1','svc-1','delivery'\]/.test(src) && /data-dot=st_ci-1/.test(src) && /id=svc_ci-1 class=svcs/.test(ci1) && /id=ci1_cpu/.test(ci1) && /id=ci1_disk/.test(ci1)
       && !/GPU busy|GPU memory|eng_ci-1|Docker disk/.test(ci1) && /var-node=ci-1/.test(src), ci1.slice(0, 200));
     check('gen.sh: ci-1 reads its node metrics by instance, its units by service_up{box="ci-1"}, its freshness by HubStatus.boxes, and is refreshed with the page',
       /async function ci1\(\)\{\s*const X='\{instance="ci-1"\}'/.test(src) && !/x_gpu|node_drm/.test(src.slice(src.indexOf('async function ci1()'), src.indexOf('async function ci1()') + 2000).split('async function prod')[0]) && /service_up\{box="ci-1"\}/.test(src) && /'ci-1':\[\s*\['Runners','CI runner sync',\[\],\[\],'ci-runner-sync'\]/.test(src)
-      && /\['st_ci-1',B\['ci-1'\]\]/.test(src) && /x3\(\);ci1\(\);prod\(\)/.test(src) && /for\(const box of \['prod','mini','dgx','x3','ci-1'\]\)/.test(src));
+      && /\['st_ci-1',B\['ci-1'\]\]/.test(src) && /x3\(\);ci1\(\);svc1\(\);prod\(\)/.test(src) && /for\(const box of \['prod','mini','dgx','x3','ci-1','svc-1'\]\)/.test(src));
+  }
+
+  {
+    const s1 = src.slice(src.indexOf('<div class="col sub" data-sub=svc-1>'), src.indexOf('<div class="col sub" data-sub=prod>'));
+    check('gen.sh: svc-1 has a nav link and an overview link, a sub-tab, a host column with its own cards and service group, and no GPU or Docker-disk card',
+      (src.match(/href="#hosts\/svc-1"/g) || []).length === 2 && /data-dot=st_svc-1/.test(src) && /id=svc_svc-1 class=svcs/.test(s1) && /id=svc1_cpu/.test(s1) && /id=svc1_disk/.test(s1)
+      && !/GPU busy|GPU memory|eng_svc-1|Docker disk/.test(s1) && /var-node=svc-1/.test(src), s1.slice(0, 200));
+    check('gen.sh: svc-1 reads its node metrics by instance, its units by service_up{box="svc-1"}, its freshness by HubStatus.boxes',
+      /async function svc1\(\)\{\s*const X='\{instance="svc-1"\}'/.test(src) && /service_up\{box="svc-1"\}/.test(src) && /\['st_svc-1',B\['svc-1'\]\]/.test(src));
   }
 
   // prod service cards: the Database card (postgres-exporter), the Background jobs freshness and the
