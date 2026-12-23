@@ -1,0 +1,9 @@
+[Unit]
+Description=second-brain's weekly run, Sundays 05:30 Amsterdam time as on the mini
+
+[Timer]
+OnCalendar=Sun *-*-* 05:30:00 Europe/Amsterdam
+Persistent=true
+
+[Install]
+WantedBy=timers.target

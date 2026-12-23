@@ -1,0 +1,27 @@
+# On svc-1 since its ADR-0016 wave 2 move (update.sh adds this file when SB_EXTRA_COMPOSE names it, as
+# second-brain.service does). sb-mcp stays on internal networks only; its front, the one container also on a bridge
+# network, publishes it on svc-1's tailnet address, port 18065, for the mini's Caddy (second-brain.tail6d0ed4.ts.net
+# /mcp). The metrics push goes to VictoriaMetrics through the mini's Caddy, svc-1 having no backend_default.
+services:
+  push:
+    networks: !override [out]
+    command: !override
+      - >-
+        set -e; for f in /out/*.prom; do
+        curl -fsS --max-time 30 --data-binary "@$$f"
+        'https://vm.tail6d0ed4.ts.net/api/v1/import/prometheus?extra_label=job=second-brain&extra_label=instance=homelab';
+        done
+  front:
+    image: nginx:alpine
+    container_name: sb-mcp-front
+    restart: unless-stopped
+    mem_limit: 32m
+    volumes:
+      - ./svc-1/front.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "100.108.94.75:18065:8790"
+    networks: [library_ui, out]
+
+networks:
+  out:
+    name: second-brain_out

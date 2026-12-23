@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# second-brain on the mini: the read server and its weekly index build. Run by launchd on Sundays
-# (com.homelab.second-brain), and safe to run by hand at any time:
+# second-brain: the read server and its weekly index build. On svc-1 (ADR-0016 wave 2) run by second-brain.timer on
+# Sundays (before that the mini's launchd com.homelab.second-brain), and safe to run by hand at any time:
 #   update.sh        the weekly run: images, token, sync the content, fetch, fulltext, build, push the
 #                    metrics, keep the server up
 #   update.sh up     images, token and the server only (install, or after a change here)
@@ -27,7 +27,9 @@ set -a
 # shellcheck disable=SC1091
 . "$HERE/second-brain.env"
 set +a
-dc() { docker compose --project-directory "$HERE" -f "$HERE/docker-compose.yml" --env-file "$HERE/second-brain.env" "$@"; }
+# SB_EXTRA_COMPOSE (svc-1's second-brain.service): docker-compose.svc-1.yml, sb-mcp's front and the push through Caddy
+extra=(); [ -n "${SB_EXTRA_COMPOSE:-}" ] && extra=(-f "$HERE/$SB_EXTRA_COMPOSE")
+dc() { docker compose --project-directory "$HERE" -f "$HERE/docker-compose.yml" ${extra[@]+"${extra[@]}"} --env-file "$HERE/second-brain.env" "$@"; }
 tail2() { tail -2 <<<"$1" | tr '\n' ' '; }
 
 for t in serve build; do
@@ -63,7 +65,7 @@ if [ "${1:-}" != up ]; then
     || say "WARN could not prune old index folders"
 fi
 
-out="$(dc up -d --quiet-pull mcp 2>&1)" || fail "sb-mcp up: $(tail2 "$out")"
+out="$(dc up -d --quiet-pull mcp ${SB_EXTRA_COMPOSE:+front} 2>&1)" || fail "sb-mcp up: $(tail2 "$out")"
 if [ "${1:-}" != up ]; then
   out="$(dc run --rm -T push 2>&1)" || fail "metrics push (the index is built and served): $(tail2 "$out")"
   say "OK content ${sha:0:7}, sb ${SB_REF:0:7}"

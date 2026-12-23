@@ -31,7 +31,7 @@ one() {
   local own_ref; own_ref="$(sed -nE 's/^HARNESS_REF=([0-9a-f]{40})$/\1/p' "$env")"
   # EVH_EXTRA_COMPOSE (svc-1's evh-serve.service): docker-compose.front.yml, which publishes catalog and mcp
   local extra=(); [ -n "${EVH_EXTRA_COMPOSE:-}" ] && extra=(-f "$HERE/$EVH_EXTRA_COMPOSE")
-  dc() { docker compose -p "$inst" --project-directory "$HERE" -f "$HERE/docker-compose.yml" "${extra[@]}" --env-file "$env" "$@"; }
+  dc() { docker compose -p "$inst" --project-directory "$HERE" -f "$HERE/docker-compose.yml" ${extra[@]+"${extra[@]}"} --env-file "$env" "$@"; }
 
   local out sha pin deployed ref
   out="$(HARNESS_REF="${own_ref:-none}" dc run --rm -T sync < "$key" 2>&1)" || { say "FAIL sync: $(echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }

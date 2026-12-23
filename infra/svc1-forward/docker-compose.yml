@@ -1,0 +1,27 @@
+# The mini's old ports for the services that moved to svc-1 in ADR-0016 wave 2, forwarded to svc-1, so their callers
+# keep working unchanged: prod's LiteLLM sends Langfuse traces to homelab:4000 (chipi/infra deploy-litellm.sh), the
+# mini's LiteLLM reaches Langfuse and GlitchTip by host.docker.internal, and the GlitchTip scripts and mini-metrics
+# probe 127.0.0.1. Removed when those callers move to the services' names (wave 3, when Caddy moves).
+# Each starts in its service's window, once the mini's own copy has stopped and freed the port:
+#   docker compose -p svc1-forward up -d glitchtip
+x-forward: &forward
+  image: nginx:alpine
+  restart: unless-stopped
+  mem_limit: 32m
+
+services:
+  glitchtip:
+    <<: *forward
+    container_name: svc1-forward-glitchtip
+    volumes: ["./glitchtip.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:8090:8090"]
+  langfuse:
+    <<: *forward
+    container_name: svc1-forward-langfuse
+    volumes: ["./langfuse.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["0.0.0.0:4000:4000"]      # as Langfuse's web published it: prod's LiteLLM reaches it over the tailnet
+  umami:
+    <<: *forward
+    container_name: svc1-forward-umami
+    volumes: ["./umami.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["127.0.0.1:3001:3001"]

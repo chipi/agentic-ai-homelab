@@ -1,0 +1,14 @@
+# On svc-1 since its ADR-0016 wave 2 move. The web on svc-1's tailnet address, port 18060, for the mini's Caddy
+# (glitchtip.tail6d0ed4.ts.net); the network on a fixed subnet that flotilla's egress proxy allows (svc-1's eval
+# networks hold the 172.19 the mini's had).
+#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+services:
+  web:
+    ports: !override
+      - "100.108.94.75:18060:8080"
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.230.1.0/24

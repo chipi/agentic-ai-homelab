@@ -1,0 +1,18 @@
+# On svc-1 since its ADR-0016 wave 2 move. umami on svc-1's tailnet address, port 18062, for the mini's Caddy
+# (umami.tail6d0ed4.ts.net) and the mini's 127.0.0.1:3001 (infra/svc1-forward); umami-db on 18063 for the mini's
+# Grafana (its Umami datasource, role grafana_ro); the network on a fixed subnet that flotilla's egress proxy allows
+# (svc-1's eval networks hold the 172.24 the mini's had). The tailnet policy lets only the mini reach 18000-18099.
+#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+services:
+  umami:
+    ports: !override
+      - "100.108.94.75:18062:3000"
+  umami-db:
+    ports:
+      - "100.108.94.75:18063:5432"
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.230.3.0/24

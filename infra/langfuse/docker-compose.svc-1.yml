@@ -1,0 +1,9 @@
+# On svc-1 since its ADR-0016 wave 2 move. The web's address comes from .env (LANGFUSE_LISTEN=100.108.94.75,
+# LANGFUSE_PORT=18061), for the mini's Caddy (langfuse.tail6d0ed4.ts.net) and the mini's LiteLLM; the network on a
+# fixed subnet that flotilla's egress proxy allows (svc-1's eval networks hold the 172.20 the mini's had).
+#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.230.2.0/24
