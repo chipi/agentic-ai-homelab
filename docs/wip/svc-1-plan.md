@@ -22,7 +22,7 @@ Docker volumes.
 | Project | What it is | Memory | Data | Proposal |
 |---|---|---|---|---|
 | `backend` | VictoriaMetrics, VictoriaLogs, VictoriaTraces, Grafana | 1.9 GB | 12.3 GB | wave 3 |
-| `langfuse` | LLM tracing: web, worker, ClickHouse, MinIO, Postgres, Redis | 2.0 GB | 10.1 GB | wave 2 |
+| `langfuse` | LLM tracing: web, worker, ClickHouse, MinIO, Postgres, Redis | 2.0 GB | 10.1 GB | wave 2, with flotilla |
 | `litellm` | the LLM gateway every agent calls, with its Postgres | 1.2 GB | 0.9 GB | wave 3 |
 | `glitchtip` | error tracking: web, worker, Postgres, Redis | 0.6 GB | 1.8 GB | wave 2 |
 | `umami` | web analytics, with its Postgres | 0.3 GB | 0.5 GB | wave 2 |
@@ -30,12 +30,12 @@ Docker volumes.
 | `*-evals` (bakeoff, fleet, podcast, robotics) | eval catalogs and their MCP servers | 0.6 GB | 4.0 GB | wave 1: moved 2026-12-23, except podcast (its catalog is broken since 12-21) |
 | `searxng` | web search for agents | 0.1 GB | — | wave 1: moved 2026-12-23 |
 | `translation-service` | the translation MCP's front end (models on the DGX) | 0.1 GB | — | wave 1: moved 2026-12-23 |
-| `second-brain` | `sb-mcp` | 0.02 GB | 0.4 GB | wave 3, with flotilla (its reads worker calls `sb-mcp` by name) |
+| `second-brain` | `sb-mcp` | 0.02 GB | 0.4 GB | wave 2, with flotilla (its reads worker calls `sb-mcp` by name) |
 | `homelab-home` | the hub page | 0.05 GB | — | wave 3, with the backend (it proxies to it by name) |
 | `evals-docs`, `evals-compare` | the eval docs and comparison pages (eval's deploy) | 0.05 GB | — | planned by eval after its audit |
 | `home-automation` | Home Assistant, Mosquitto, the UniFi poller | 0.4 GB | 1.6 GB | stays |
 | `reverse-proxy` | Caddy with Tailscale: the `*.ts.net` names for most services | 0.3 GB | — | after wave 3 |
-| `flotilla` | the fleet daemon, workers, egress proxies | 0.2 GB | 1.2 GB | wave 3, with LiteLLM and the backend (flotilla moves it) |
+| `flotilla` | the fleet daemon, workers, egress proxies | 0.2 GB | 1.2 GB | wave 2 (operator, 2026-12-23): its workers reach GlitchTip, umami, n8n, Langfuse and `sb-mcp` by name (flotilla moves it) |
 | `delivery` | Close Listening's email and Web Push (chipi/infra) | 0.1 GB | — | wave 2 (asked, infra moves it) |
 | `homelab` | the mini's Alloy collector | 0.4 GB | — | stays (one per host) |
 

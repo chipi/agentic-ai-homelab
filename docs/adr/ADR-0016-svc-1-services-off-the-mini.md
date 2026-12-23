@@ -41,12 +41,18 @@ later (below); the tailnet grants are chipi/infra#178.
     - `evals-docs` and `evals-compare` are eval's deploy (`chipi/podcast-scraper-eval-data`, `deploy/homelab`).
       Eval plans their move after its audit; it is not yet scheduled (operator, in eval's session, 2026-12-23).
 - **Wave 2:** Langfuse, GlitchTip, umami and n8n.
+  - **Amended 2026-12-23 (operator): flotilla and `sb-mcp` move with wave 2**, not wave 3. flotilla's workers reach
+    GlitchTip (`glitchtip-web-1:8080`), umami (`umami:3000`), n8n (`n8n:5678`), Langfuse (its egress on
+    `langfuse_default`) and `sb-mcp` by container name, so the group moves together and those ties stay on
+    `svc-1`'s Docker networks. The group's links back to the mini are LiteLLM and the observability backend, by
+    their tailnet names. delivery has no such tie and starts first, in parallel (infra).
   - Each moves by a database dump and restore, or a volume copy, in its own window.
   - Wave 2 starts only after one restic restore from `svc-1` has been tested
     ([ADR-0014](ADR-0014-homelab-backups-storage-box.md)).
   - delivery (chipi/infra) also moves in wave 2, by infra: one sender at a time, and a tailnet tag
     `tag:svc-host` with a grant to prod's outbox port only.
-- **Wave 3, the core:** LiteLLM, the observability backend (Victoria* and Grafana) and flotilla move after wave 2.
+- **Wave 3, the core:** LiteLLM, the observability backend (Victoria* and Grafana) and flotilla move after wave 2
+  (flotilla moved to wave 2 on 2026-12-23, above; the hub page moves with the backend).
   - flotilla reaches its dependencies by their Docker networks and container names, so it moves in the same
     window as LiteLLM and the backend (flotilla's recommendation, operator 2026-12-23). Until then it reaches
     wave 2's services on `svc-1` across the tailnet.
