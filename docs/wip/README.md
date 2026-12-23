@@ -8,6 +8,7 @@ here is tracked in git, so it's findable and diffable.
 - `NEXT_STEPS.md` — the live punch list. Read it when picking what to work on next.
 - `optiplex-rollout.md` — bringing up the two OptiPlexes (2026-12-07); the provisioning is on branch
   `optiplex-provision`.
+- `svc-1-plan.md` — what moves from the Mac mini to `svc-1`, in three waves (proposal, 2026-12-23).
 - `lean-ctx-usefulness-2026-12-19.md` — whether lean-ctx still earns its place: what it really does to the
   agents' context (transcripts and a with/without run), what it costs, and options.
 - `lean_ctx_measure.py` — the lean-ctx numbers for any window of sessions (baseline and the governor re-measurement,
