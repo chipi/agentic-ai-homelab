@@ -7,24 +7,24 @@ others), merges their results and answers with JSON. It holds no account, key or
 
 | | |
 |---|---|
-| Host | the mini, beside n8n |
-| Address | `127.0.0.1:8095` on the mini; `http://searxng:8080` on the `searxng` Docker network |
+| Host | `svc-1` (since 2026-12-23, [ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md) wave 1; the mini before) |
+| Address | `https://searxng.tail6d0ed4.ts.net` (the mini's Caddy) → `100.108.94.75:18001` on `svc-1` |
 | API | `GET /search?q=<query>&format=json`, giving `results[]` with `title`, `url`, `content`, `engine` |
 | Health | `GET /healthz` |
 | Config | `settings.yml` (defaults plus the JSON format, no limiter); the secret is in `.env` |
 
-## Deploy (on the mini)
+## Deploy (on `svc-1`)
 
 ```bash
-cd ~/agentic-ai-homelab/infra/searxng
-(umask 077; printf 'SEARXNG_SECRET=%s\n' "$(openssl rand -hex 32)" > .env)   # once
+cd /srv/deploy/agentic-ai-homelab/infra/searxng
+(umask 077; printf 'SEARXNG_SECRET=%s\nSEARXNG_LISTEN=100.108.94.75\nSEARXNG_PORT=18001\n' "$(openssl rand -hex 32)" > .env)   # once
 docker compose up -d
-curl -s 'http://127.0.0.1:8095/search?q=test&format=json' | jq '.results | length'
+curl -s 'https://searxng.tail6d0ed4.ts.net/search?q=test&format=json' | jq '.results | length'
 ```
 
-A caller on another Docker stack joins the `searxng` network (`networks: { searxng: { external: true } }`)
-and calls `http://searxng:8080`. A caller off the mini needs `SEARXNG_LISTEN` set to the mini's tailnet
-address in `.env`, plus an ACL rule. Neither exists yet.
+Callers use `https://searxng.tail6d0ed4.ts.net`; the tailnet policy lets only the mini (its Caddy) reach `svc-1`'s
+port. Elsewhere the compose listens on `127.0.0.1:8095` by default. The mini's stopped `searxng` container is the
+rollback until 2026-12-30: `docker start searxng` there, and point the Caddyfile back at `searxng:8080`.
 
 ## Limits
 

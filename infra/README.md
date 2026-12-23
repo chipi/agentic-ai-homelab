@@ -36,7 +36,7 @@ deliberately tunnels (e.g. `telemetry.closelistening.app` → GlitchTip).
 | **delivery** | Outbound comms — multi-tenant digest email (Resend) + self-hosted Web Push. **Moved to chipi/infra** (`infra/delivery/`) 2026-10-30; runs from `~/chipi-infra` on the mini | mini | tailnet-only, egress-only; loopback `/metrics` `:9110-9112` | chipi/infra | — |
 | **homelab-home** | Tailnet start page (mini · DGX · prod columns) | mini | `https://hub.tail6d0ed4.ts.net` | reads other stacks' `.env` | [homelab-home/](homelab-home/README.md) |
 | **second-brain** | `sb serve`, second-brain's read-only paper library (chipi/second-brain-content), for flotilla's reads worker; index rebuilt weekly | mini | `sb-mcp:8790/mcp` on the internal `mcp` network only (bearer token) | read-only deploy key + token, `~/.config/second-brain` | [second-brain/](second-brain/README.md) |
-| **evh-serve** | Live eval catalogs and MCP servers for fleet-eval-data, podcast-scraper-eval-data and harness-bakeoff (all private), synced every 5 min | mini | `https://{fleet,podcast,bakeoff}-evals.tail6d0ed4.ts.net`, MCP at `/mcp` (tailnet only) | read-only deploy keys, `~/.config/evh-serve` | [evh-serve/](evh-serve/README.md) |
+| **evh-serve** | Live eval catalogs and MCP servers for fleet-eval-data, podcast-scraper-eval-data, harness-bakeoff and robotics-evals (all private), synced every 5 min | svc-1 (podcast-evals: mini) | `https://{fleet,podcast,bakeoff,robotics}-evals.tail6d0ed4.ts.net`, MCP at `/mcp` (tailnet only) | read-only deploy keys, `~/.config/evh-serve` | [evh-serve/](evh-serve/README.md) |
 | **reverse-proxy** | Per-service Tailscale nodes (Caddy) serving HTTPS for observability + admin UIs | mini | web nodes `{grafana,glitchtip,umami,langfuse,litellm,hub,vm,vlogs,vtraces,evals,fleet-evals}.tail6d0ed4.ts.net` | — | [reverse-proxy/](reverse-proxy/README.md) |
 | **mini-metrics** | Mac-mini host metrics → VictoriaMetrics | mini | pushes to VM `:8428` | — | [mini-metrics/](mini-metrics/README.md) |
 | **node-exporter** | Prometheus host exporter for the mini (`node_*`), scraped by alloy-homelab | mini | `:9100` loopback | — | [node-exporter/](node-exporter/README.md) |
@@ -52,7 +52,7 @@ deliberately tunnels (e.g. `telemetry.closelistening.app` → GlitchTip).
 | **hetzner-status** | Hetzner status bulletins, correlated with our infra → VM | mini | pushes to VM `:8428` | — | [hetzner-status/](hetzner-status/README.md) |
 | **cloudflare-edge** | Cloudflare's view of our zones and its own status → VM | mini | pushes to VM `:8428` | — | [cloudflare-edge/](cloudflare-edge/README.md) |
 | **n8n** | Plumbing between the operator's tools and flotilla | mini | see its README | `n8n/.env` | [n8n/](n8n/README.md) |
-| **searxng** | Web search backend for the chat route | mini | see its README | — | [searxng/](searxng/README.md) |
+| **searxng** | Web search backend for the chat route | svc-1 | `https://searxng.tail6d0ed4.ts.net` | — | [searxng/](searxng/README.md) |
 | **ali-tryout** | The Alibaba token plan's models in coding harnesses (claude-gw and others), via LiteLLM | X3, laptop | — | `~/ali-tryout-litellm.key` | [ali-tryout/](ali-tryout/README.md) |
 | **fastcontext** | FastContext-1.0-4B-RL on a Mac's Ollama (serving config) | laptop | — | — | [fastcontext/](fastcontext/README.md) |
 | **x3** | What runs on the X3 workstation for the homelab (units, CI runners, staging engine) | X3 | — | — | [x3/](x3/README.md) |

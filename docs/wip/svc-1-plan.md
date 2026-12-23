@@ -27,11 +27,12 @@ Docker volumes.
 | `glitchtip` | error tracking: web, worker, Postgres, Redis | 0.6 GB | 1.8 GB | wave 2 |
 | `umami` | web analytics, with its Postgres | 0.3 GB | 0.5 GB | wave 2 |
 | `n8n` | workflows, with its Postgres and an egress proxy | 0.5 GB | 0.1 GB | wave 2 |
-| `*-evals` (bakeoff, fleet, podcast, robotics) | eval catalogs and their MCP servers | 0.6 GB | 4.0 GB | wave 1 |
-| `searxng` | web search for agents | 0.1 GB | — | wave 1 |
-| `translation-service` | the translation MCP's front end (models on the DGX) | 0.1 GB | — | wave 1 |
-| `second-brain` | `sb-mcp` | 0.02 GB | 0.4 GB | wave 1 |
-| `homelab-home`, `evals-compare` | the hub page, the eval comparison page | 0.1 GB | — | wave 1 |
+| `*-evals` (bakeoff, fleet, podcast, robotics) | eval catalogs and their MCP servers | 0.6 GB | 4.0 GB | wave 1: moved 2026-12-23, except podcast (its catalog is broken since 12-21) |
+| `searxng` | web search for agents | 0.1 GB | — | wave 1: moved 2026-12-23 |
+| `translation-service` | the translation MCP's front end (models on the DGX) | 0.1 GB | — | wave 1: moved 2026-12-23 |
+| `second-brain` | `sb-mcp` | 0.02 GB | 0.4 GB | wave 3, with flotilla (its reads worker calls `sb-mcp` by name) |
+| `homelab-home` | the hub page | 0.05 GB | — | wave 3, with the backend (it proxies to it by name) |
+| `evals-docs`, `evals-compare` | the eval docs and comparison pages (eval's deploy) | 0.05 GB | — | planned by eval after its audit |
 | `home-automation` | Home Assistant, Mosquitto, the UniFi poller | 0.4 GB | 1.6 GB | stays |
 | `reverse-proxy` | Caddy with Tailscale: the `*.ts.net` names for most services | 0.3 GB | — | after wave 3 |
 | `flotilla` | the fleet daemon, workers, egress proxies | 0.2 GB | 1.2 GB | wave 3, with LiteLLM and the backend (flotilla moves it) |
@@ -77,10 +78,10 @@ After wave 3, the mini's Docker VM can shrink from 20 GB, which ends its swappin
   age-encrypted in chipi/homelab-backup. `svc1-backup.timer` runs nightly at 04:30 UTC
   (`infra/optiplex/svc1-backup.sh`). The first run: 28,263 files, 5.46 GB. A restore of its SQLite copies passed
   `integrity_check`, and `homelab-backup-stale` sees `host="svc-1"`.
-- **Tailnet access: blocking wave 1's other services (2026-12-23).** The mini (`tag:homelab-host`) has no grant to
-  `svc-1`, so its Caddy can't proxy there (a probe on svc-1's tailnet address timed out from the caddy container).
-  infra prepares `tag:svc-host` and its grants (policy.hujson), for the operator's go; the grants apply before
-  `svc-1` is tagged.
+- **Tailnet access: done 2026-12-23.** `svc-1` is `tag:svc-host` (chipi/infra#178, merged on the operator's go):
+  the mini's Caddy may reach its ports 18000-18099, `svc-1` may push to the mini's Caddy names (`:443`), and the
+  operator's devices keep SSH and `:8445`. A test page on 18050 answered the caddy container after the tag; it had
+  timed out before.
 - **Routing:** the mini's Caddy proxies to `svc-1` over the tailnet during waves 1-3, and Caddy moves to `svc-1`
   after wave 3.
 - **UPS:** none (operator, 2026-12-23); the nightly backups bound what a power cut can lose.

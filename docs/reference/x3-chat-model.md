@@ -191,8 +191,8 @@ What the new cases change:
     model calls (`describe_image`: an image and a question in, text out). The operator never talks to it
     directly, and the text model writes every answer.
 - **Web browsing's search backend is SearXNG**, self-hosted and free (operator, 2026-12-04).
-  - It has been live on the mini since 2026-12-04 ([`infra/searxng`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/searxng)):
-    `127.0.0.1:8095`, and `http://searxng:8080` on its Docker network. It holds about 96 MiB.
+  - It has been live since 2026-12-04 ([`infra/searxng`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/searxng)),
+    on the mini until 2026-12-23 and on `svc-1` since (ADR-0016 wave 1). It holds about 96 MiB.
   - Open WebUI on the X3 uses it, through `https://searxng.tail6d0ed4.ts.net` (the mini's reverse proxy).
   - Its **Chat** model is the everyday model: a general prompt, and web search on by default and run
     before every answer.

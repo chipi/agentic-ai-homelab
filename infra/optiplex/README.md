@@ -84,8 +84,11 @@ runners first (delete them in each repo's Settings), then `sudo tailscale logout
 
 ## Not covered
 
-- **svc-1 is installed (2026-12-23) but runs no services yet.** Which services move there is ADR-0016 (three
-  waves); its Alloy and `optiplex-host` ship host metrics, journal warnings, unit health and storage errors only.
+- **svc-1's services** (ADR-0016): Outpost (robotics lab), searxng, translation-service and three eval catalogs
+  since 2026-12-23. Its Alloy ships their container logs; no alert checks them (none did on the mini either).
+  They publish on svc-1's tailnet address in 18000-18099, which only the mini's Caddy may reach
+  (`tag:svc-host`, chipi/infra#178); `bootstrap.sh svc-1` sets `net.ipv4.ip_nonlocal_bind=1` so they start even
+  before Tailscale has the address at boot.
 - **What ran on ci-1 (2026-12-21) and what the first run fixed:** both scripts pass. The first run found four
   things, now fixed in the scripts: `/etc/os-release`'s `NAME` renamed the box to `Ubuntu`; 26.04 ships its own
   AppArmor profile for `rootlesskit`, and ours beside it broke both; Ubuntu keeps `sysctl` in `/usr/sbin`, which
@@ -97,7 +100,8 @@ runners first (delete them in each repo's Settings), then `sudo tailscale logout
 - The X3's own `x3-host.sh` and `x3_host_last_push_timestamp` stay as they are; the OptiPlex boxes push
   `optiplex_host_last_push_timestamp{box}`.
 - `dir-usage` (the X3's per-directory disk scan) does not run on the OptiPlex boxes.
-- Tailscale ACLs and ufw: no ports are opened on either box; SSH over Tailscale only.
+- ufw: none. ci-1 opens no ports and takes SSH over Tailscale only; svc-1 is `tag:svc-host` (above).
 - BIOS power limit above 35 W (RFC-0011 B2 asks to check it), fan and thermal behaviour under a sustained burst.
 - Swap: Ubuntu's default swapfile only; `MemoryHigh` is the pressure valve.
-- Backups of either box (the runners hold nothing that is not rebuilt from the repos).
+- Backups of ci-1 (the runners hold nothing that is not rebuilt from the repos). svc-1 is backed up nightly
+  (`svc1-backup.timer`, ADR-0014).

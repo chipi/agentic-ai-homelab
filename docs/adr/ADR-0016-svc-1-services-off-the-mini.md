@@ -2,6 +2,8 @@
 
 **Status:** Accepted (2026-12-23, operator: "Plan looks good"). The open questions were decided the same day
 (operator): wave 3 moves, no UPS, Caddy moves after wave 3, and flotilla and delivery are asked to move.
+**Amended 2026-12-23** (wave 1 as moved): three of wave 1's services are tied to others by Docker network and move
+later (below); the tailnet grants are chipi/infra#178.
 **Date:** 2026-12-23
 
 ## Context
@@ -26,6 +28,18 @@
     step;
   - searxng, translation-service, the four eval catalogs with their MCP servers, `sb-mcp`, the hub page and
     `evals-compare`.
+  - **Moved 2026-12-23:** Outpost, searxng, translation-service (LiteLLM by its tailnet name), and the bakeoff,
+    fleet and robotics eval catalogs. Each listens on `svc-1`'s tailnet address in 18000-18099, which only the
+    mini's Caddy may reach (`tag:svc-host`); its stopped copy on the mini is the rollback until 2026-12-30.
+  - **`podcast-evals`** waits for a harness fix: its catalog has neither built nor rendered since 2026-12-21
+    (eval and eval harness). It moves when a build passes on `svc-1`.
+  - **Moved to later waves**, because they are reached by Docker network and container name:
+    - `sb-mcp` moves with flotilla in wave 3; flotilla's reads worker calls `http://sb-mcp:8790/mcp` (flotilla,
+      2026-12-23).
+    - The hub page moves with the observability backend in wave 3. Its nginx proxies to VictoriaMetrics, VictoriaLogs,
+      VictoriaTraces and Grafana by name, and the mini's status jobs write its files.
+    - `evals-docs` and `evals-compare` are eval's deploy (`chipi/podcast-scraper-eval-data`, `deploy/homelab`).
+      Eval plans their move after its audit; it is not yet scheduled (operator, in eval's session, 2026-12-23).
 - **Wave 2:** Langfuse, GlitchTip, umami and n8n.
   - Each moves by a database dump and restore, or a volume copy, in its own window.
   - Wave 2 starts only after one restic restore from `svc-1` has been tested
@@ -71,4 +85,5 @@
 
 - Outpost's trial on `svc-1`, and where its real bricks connect (USB or Bluetooth at `svc-1`, or real runs stay on
   the X3).
-- How wave 2's services are reached by flotilla across the tailnet until wave 3.
+- How wave 2's services are reached by flotilla across the tailnet until wave 3. n8n is one of them: it serves
+  two of flotilla's read servers (docs, tasks) on the `mcp` network (flotilla, 2026-12-23).
