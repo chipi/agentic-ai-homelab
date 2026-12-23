@@ -1,0 +1,22 @@
+# flotillad's UI on svc-1 (ADR-0016 wave 2), for the mini's Caddy (flotilla.tail6d0ed4.ts.net). flotillad stays on internal
+# networks only (ADR-0014), so it publishes no port; this front is the one container also on a bridge network, as the
+# eval catalogs' fronts are (infra/evh-serve/docker-compose.front.yml). It starts after flotilla's deploy.sh has
+# created flotilla_ui.
+#   docker compose -p flotilla-front up -d
+services:
+  front:
+    image: nginx:alpine
+    container_name: flotilla-front
+    restart: unless-stopped
+    mem_limit: 64m
+    volumes:
+      - ./front.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "100.108.94.75:18050:8486"
+    networks: [flotilla_ui, out]
+
+networks:
+  flotilla_ui:
+    external: true
+  out:
+    name: flotilla-front_out
