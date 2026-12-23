@@ -1,0 +1,11 @@
+[Unit]
+Description=svc-1 nightly backup to the Storage Box (ADR-0014)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=marko
+ExecStart=/bin/bash /srv/deploy/agentic-ai-homelab/infra/optiplex/svc1-backup.sh
+Nice=10
+IOSchedulingClass=idle

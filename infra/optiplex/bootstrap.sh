@@ -9,7 +9,7 @@
 #   sudo bash bootstrap.sh ci-1      # or svc-1
 # Then, on ci-1: sudo bash /srv/deploy/agentic-ai-homelab/infra/optiplex/ci-runner-setup.sh
 #
-# Undo: systemctl disable --now optiplex-host.timer alloy-optiplex; rm /etc/systemd/system/optiplex-host.{service,timer}; rm /etc/systemd/system/alloy-optiplex.service
+# Undo: systemctl disable --now optiplex-host.timer alloy-optiplex svc1-backup.timer (svc-1); rm /etc/systemd/system/optiplex-host.{service,timer}; rm /etc/systemd/system/alloy-optiplex.service
 #       /etc/systemd/system/multi-user.target.wants/alloy-optiplex.service; rm -r /opt/alloy /opt/alloy-1.17.0
 #       /var/lib/alloy-optiplex; rm /etc/ssh/sshd_config.d/00-homelab-hardening.conf and systemctl reload ssh;
 #       rm /etc/systemd/journald.conf.d/50-homelab.conf /etc/apt/apt.conf.d/20auto-upgrades
@@ -197,6 +197,18 @@ if [ -f "$HU/optiplex-host.service" ] && [ -f "$HU/optiplex-host.timer" ]; then
   fi
 else
   bad "no optiplex-host unit in the deploy checkout"
+fi
+
+if [ "$BOX" = svc-1 ]; then
+  step "nightly backup: svc1-backup.timer at 04:30 UTC (restic to the Storage Box, ADR-0014)"
+  if [ -r /home/marko/.config/homelab-backup/restic.env ]; then
+    systemctl link "$HU/svc1-backup.service" "$HU/svc1-backup.timer" >/dev/null 2>&1 || true
+    systemctl daemon-reload
+    if systemctl enable --now svc1-backup.timer >/dev/null 2>&1; then ok "svc1-backup.timer enabled, next: $(systemctl show -p NextElapseUSecRealtime --value svc1-backup.timer)"
+    else bad "svc1-backup.timer: systemctl status svc1-backup.timer"; fi
+  else
+    bad "no /home/marko/.config/homelab-backup/restic.env (ADR-0014's per-host repository; see infra/backup/README.md)"
+  fi
 fi
 
 [ -e /var/run/reboot-required ] && echo "NOTE  a reboot is pending (the kernel or libc changed); unattended upgrades never reboot: do it when the box is idle"

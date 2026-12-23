@@ -1,0 +1,10 @@
+[Unit]
+Description=svc-1 nightly backup at 04:30 UTC
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
