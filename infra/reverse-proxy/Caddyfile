@@ -89,7 +89,8 @@ https://umami.tail6d0ed4.ts.net {
 
 https://glitchtip.tail6d0ed4.ts.net {
 	bind tailscale/glitchtip
-	reverse_proxy glitchtip-web-1:8080
+	# on svc-1 since 2026-12-23 (ADR-0016 wave 2; infra/glitchtip/docker-compose.svc-1.yml)
+	reverse_proxy 100.108.94.75:18060
 }
 
 https://hub.tail6d0ed4.ts.net {
@@ -116,7 +117,7 @@ https://compare.tail6d0ed4.ts.net {
 # The eval projects' catalogs and MCP servers (infra/evh-serve): fleet-eval-data, podcast-scraper-eval-data
 # harness-bakeoff and robotics-evals, all private. Item text and outputs are served unwithheld: tailnet-only exposure is
 # the access control. /mcp is the MCP server; it streams, so it is not compressed.
-# On svc-1 since 2026-12-23 (ADR-0016 wave 1): each stack's nginx front on svc-1's tailnet address, catalog then mcp
+# On svc-1 since 2026-12-23 (ADR-0016 wave 1; podcast-evals once its catalog built there): each stack's nginx front on svc-1's tailnet address, catalog then mcp
 # (infra/evh-serve/docker-compose.front.yml, ports in instances/<name>.env).
 https://fleet-evals.tail6d0ed4.ts.net {
 	bind tailscale/fleet-evals
@@ -131,14 +132,12 @@ https://fleet-evals.tail6d0ed4.ts.net {
 
 https://podcast-evals.tail6d0ed4.ts.net {
 	bind tailscale/podcast-evals
-	# still on the mini: its catalog has not built since 2026-12-21 (evh catalog, Errno 36, with eval and eval harness);
-	# svc-1's front is 18014 (catalog) and 18015 (mcp), switched when a build passes there
 	handle /mcp* {
-		reverse_proxy podcast-evals-mcp:8081
+		reverse_proxy 100.108.94.75:18015
 	}
 	handle {
 		encode zstd gzip
-		reverse_proxy podcast-evals-catalog:8080
+		reverse_proxy 100.108.94.75:18014
 	}
 }
 
