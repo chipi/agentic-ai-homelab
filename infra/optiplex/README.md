@@ -66,6 +66,8 @@ For each repo, with the same runner counts as the X3 (player 5, common 3, infra 
    to them first (item 8), or accept that a repo's jobs wait for ci-1 only.
 3. When no workflow names `x3`: delete the X3 runners in each repo's Settings, then on the X3 stop and
    disable (not delete) their units, so they can be started again if ci-1 fails.
+   State on 2026-12-23: no workflow names `x3`. The X3 runners have had `linux-x64` removed through the
+   API, so they take no jobs, but they are still registered and running; step 3 waits for the operator.
 4. Rollback: workflows back to `[self-hosted, x3]`; start the X3 units and register them again.
 
 Record per-job durations from the CI collector on the X3 before the move, as B2 asks, to compare ci-1's first week.

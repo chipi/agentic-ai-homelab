@@ -17,8 +17,16 @@ run on a real box yet.
   repo's pull-request rule (the agent did not check the ruleset first).
 - **Fixed 2026-12-23: a Dell charger with ci-1's own plug.** The same loop now takes 0.80 s on ci-1, against 0.93 s on
   the X3 (load 5); max clock 4,600 MHz. The swap: runners drained idle, ci-1 shut down 08:49Z, back 09:37Z; the XFS
-  runner folder mounted at boot, 16/16 runners online on GitHub, the two alert silences removed. Still to do:
-  rebase and merge #198 and #126, and redo the day's ci-1 measurements, both on the operator's go.
+  runner folder mounted at boot, 16/16 runners online on GitHub, the two alert silences removed.
+- **All self-hosted CI on ci-1 since 2026-12-23 (operator: "all goes to ci-1"; the X3 is for dev work).**
+  - ci-1 runs 8 slots (b2a90c4). At full clock Player's suite took 27 min there against 29 on a quiet X3,
+    with CPU pressure near 0. In 30 days of busy CI, at most 7 jobs ran at once 95% of the time.
+  - Every Close Listening and infra self-hosted job asks for `[self-hosted, linux-x64]`: Player #126,
+    Integration #27, Common #198. Common #198 also fixed a test that compared float32 scores exactly;
+    ci-1's BLAS changed the 8th digit (the operator approved the tolerance).
+  - No X3 runner carries `linux-x64` any more (removed through the API), so no job lands there. The X3
+    runners stay registered and idle as a fallback: adding the label back moves jobs again.
+  - Still open: whether one box is enough. Read the queue times for a week before any ci-2.
 - **ci-1 ran at 800 MHz (found 2026-12-21, fixed 2026-12-23).** It is powered by a 7020's 180 W Dell
   adapter through a barrel converter; the converter does not pass the adapter's ID line, so the BIOS cannot tell
   the wattage and holds the CPU at its minimum clock. Evidence: one busy core at 804 MHz (hardware maximum 4,600,
@@ -26,10 +34,9 @@ run on a real box yet.
   additions took 4.42 s on ci-1 (idle) against 0.93 s on the X3 (load 19). Every heavy suite timed out there
   (Common `make test` at 75% after 35 min, Player's at 35% after 54 min). The supplier sent the wrong adapter;
   the operator is getting a Dell one with ci-1's own plug.
-  - Until then Common and Player stay on the X3 (their PRs #198 and #126, which move them to the shared label,
-    wait); ci-1 takes infra, Studio and Integration.
-  - After the swap: run the same loop (`python3 -c` timing `for i in range(20000000): s+=i`); about 1.0-1.3 s
-    means the cap is gone. Then rebase and merge #198 and #126.
+  - Until the swap, Common and Player stayed on the X3, and ci-1 took infra, Studio and Integration.
+  - The check: the same loop (`python3 -c` timing `for i in range(20000000): s+=i`); about 1.0-1.3 s means the
+    cap is gone (it gave 0.80 s).
   - The day's measurements on ci-1 (slots, thread caps, "ci-1 is slower per core", whether a ci-2 is needed)
     were taken at a fifth of its speed: redo them after the swap. svc-1 gets the same check if it is powered
     through a converter.
