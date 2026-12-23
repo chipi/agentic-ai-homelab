@@ -15,7 +15,7 @@ Ties into the global docs at
 |---|---|---|
 | **Mac mini** | `homelab` · tailnet `100.87.33.61` | The observability backend (Grafana + VictoriaMetrics/Logs/Traces), GlitchTip, Umami, Langfuse, the landing page, and the host/DGX collectors. The always-on hub. |
 | **DGX** | tailnet `dgx-llm-1` (100.69.49.126) | GPU/LLM inference services (Ollama, MOSS, Whisper, diarization, vLLM) + DCGM/cAdvisor exporters + `gpu-mode-swap`. SSH via Tailscale: `ssh markodragoljevic@dgx-llm-1` (personal) / `ssh ops@dgx-llm-1` (agents). |
-| **ci-1, svc-1** | tailnet `ci-1`, `svc-1` (two Dell OptiPlex Micro 7010, Ubuntu 24.04) | ci-1: the CI runner fleet of RFC-0011 B2. svc-1: the base only; which services move there is for an ADR. Provisioned from [`optiplex/`](optiplex/README.md). |
+| **ci-1, svc-1** | tailnet `ci-1`, `svc-1` (two Dell OptiPlex Micro 7010, Ubuntu 26.04) | ci-1: the CI runner fleet of RFC-0011 B2. svc-1: not installed; services move there off the mini in three waves ([ADR-0016](../docs/adr/ADR-0016-svc-1-services-off-the-mini.md)). Provisioned from [`optiplex/`](optiplex/README.md). |
 | **prod-podcast** | public VPS | The podcast apps (operator API + player) + a node Alloy shipping metrics/logs to the mini + a Caddy edge that tunnels the public endpoints (GlitchTip, Umami, orrery beacon). |
 
 **Network:** everything internal is **tailnet-only** — services bind to the mini's

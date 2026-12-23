@@ -6,7 +6,7 @@ Ubuntu Server 26.04 LTS (chosen 2026-12-21; the scripts also accept 24.04):
 | Box | For | Gets |
 |---|---|---|
 | `ci-1` | the CI box of [RFC-0011](../../docs/rfc/RFC-0011-ci-runner-fleet.md) B2: the private repos' runners, off the X3 | `bootstrap.sh`, then `ci-runner-setup.sh` |
-| `svc-1` | services; which ones move there is for an ADR to decide | `bootstrap.sh` only |
+| `svc-1` | services off the mini, in three waves ([ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md)) | `bootstrap.sh` only |
 
 | Piece | What it does |
 |---|---|
@@ -84,7 +84,7 @@ runners first (delete them in each repo's Settings), then `sudo tailscale logout
 
 ## Not covered
 
-- **svc-1 is not installed** and nothing here has run on it. Which services it runs is for an ADR; its Alloy
+- **svc-1 is not installed** and nothing here has run on it. Which services move there is ADR-0016 (three waves); its Alloy
   and `optiplex-host` ship host metrics, journal warnings, unit health and storage errors only.
 - **What ran on ci-1 (2026-12-21) and what the first run fixed:** both scripts pass. The first run found four
   things, now fixed in the scripts: `/etc/os-release`'s `NAME` renamed the box to `Ubuntu`; 26.04 ships its own

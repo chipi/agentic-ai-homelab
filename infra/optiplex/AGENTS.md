@@ -1,8 +1,8 @@
 # AGENTS.md — infra/optiplex (the two OptiPlex boxes as deployment surfaces)
 
 `ci-1` (tailnet `100.101.127.31`, service tag 4RLFK34) is the CI box of RFC-0011 B2: the private repos'
-self-hosted runners, beside the X3's. `svc-1` (not installed yet) takes services off the mini, which ones
-for an ADR to decide. Both run Ubuntu Server 26.04 LTS. Setup and the operator's steps:
+self-hosted runners; the X3's are on standby since 2026-12-23. `svc-1` (not installed yet) takes services off
+the mini in three waves (ADR-0016). Both run Ubuntu Server 26.04 LTS. Setup and the operator's steps:
 [`README.md`](README.md). Deploy, status, logs and undo: `docs/recipes/optiplex-deploy.md`.
 
 - **Deploy from `/srv/deploy/agentic-ai-homelab`, a checkout on `main` owned by the operator's account,

@@ -1,8 +1,8 @@
 # svc-1: what moves there from the Mac mini
 
-**Status:** proposal for discussion (2026-12-23). Once the operator decides, it becomes the ADR for the two
-OptiPlex boxes, as planned in step 4 of [optiplex-rollout](optiplex-rollout.md). Nothing moves before that ADR,
-the box's install and the prerequisites below.
+**Status:** accepted as [ADR-0016](../adr/ADR-0016-svc-1-services-off-the-mini.md) (2026-12-23, operator: "Plan
+looks good"). This note keeps the inventory and the working detail. Nothing moves before the box's install and
+the prerequisites below.
 
 ## Why
 
