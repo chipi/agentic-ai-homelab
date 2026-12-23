@@ -19,7 +19,7 @@ R=~/.claude/skills/host-run/scripts/run.sh
 
 $R homelab $V snapshot --project closelistening --out /tmp/cl-base.json     # before the deploy
 # ...deploy, then let it serve traffic for a while (10+ minutes)...
-$R homelab $V compare --project closelistening --baseline /tmp/cl-base.json --release sha-ded80e0
+$R homelab $V compare --project closelistening --baseline /tmp/cl-base.json --release 7a6f5cf
 $R homelab $V compare --project orrery --since 2026-10-17T08:21:00Z --sourcemaps
 ```
 
@@ -36,9 +36,14 @@ $R homelab $V compare --project orrery --since 2026-10-17T08:21:00Z --sourcemaps
   curl -s -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' https://evals.humancopilot.eu/mcp \
     -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"dataset-list","arguments":{}}}' | head -c 200
   ```
-- **`--release`:** the image tag the deploy shipped (`sha-<7>`, ADR-0010).
-  - For podcast, run from the deploy's **image tag**, not the workflow commit. On 2026-10-16
-    deploy-all ran from b0edbb9 and deployed `sha-ded80e0`.
+- **`--release`:** the `service.version` the deploy's services stamp.
+  - **closelistening:** pass the **release id** the deploy shipped (7 hex, the name of
+    chipi/closelistening-integration's `releases/<id>.json`). The script reads that file with the
+    mini's `gh` and expects `sha-<its public ref>`, which every service stamps. Release 7a6f5cf
+    resolves to `sha-c9103c1`. A `sha-<7>` value is used as given. The release id is not the
+    stamp: `--release 7a6f5cf` without the resolution would FAIL every trace check.
+  - For the other projects, pass the image tag the deploy shipped (`sha-<7>`, ADR-0010), not the
+    workflow commit.
   - orrery's web release is `gha-<short sha>` and isn't checked by this flag.
 
 | Check | PASS means |
@@ -51,6 +56,10 @@ $R homelab $V compare --project orrery --since 2026-10-17T08:21:00Z --sourcemaps
 | langfuse | app traces since the deploy all carry `--release`. LiteLLM's own `litellm-*` traces are ignored. |
 | umami | each site got events since the deploy, with the latest event's time. Zero events is INCONCLUSIVE while the time since the deploy is shorter than the quiet gap before it, from the site's last event to the deploy (sparse traffic: re-run `compare` later), and WARN once it is older. A failed Umami query is a FAIL, not "0 events" |
 | sourcemaps | every live `_app/immutable` JS with a debugId has a stored GlitchTip bundle. Unmatched stubs under 1 KB are INFO. |
+
+## Tests
+
+`cd scripts && python3 -m unittest test_verify` covers the `--release` resolution, with `gh` faked.
 
 ## Not covered
 

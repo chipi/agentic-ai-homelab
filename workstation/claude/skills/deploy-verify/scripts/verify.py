@@ -7,6 +7,10 @@ Langfuse locally. Stdlib only (Python 3.9).
     verify.py snapshot --project closelistening --out /tmp/cl-base.json      # before the deploy
     verify.py compare  --project closelistening --baseline /tmp/cl-base.json \
                        --release sha-ded80e0 [--since 2026-10-16T19:31:00Z] [--sourcemaps]
+    verify.py compare  --project closelistening --baseline /tmp/cl-base.json --release 7a6f5cf
+
+--release is the stamp the services carry (sha-<7>), or, for a project that deploys releases
+(closelistening), the release id: it is resolved through the release file to the stamp.
 
 compare ends with "DEPLOY-VERIFY: PASS|FAIL" (exit 1 on FAIL). It checks, per the project profile:
   logs      every service logged since the deploy, labelled environment=prod
@@ -37,6 +41,11 @@ PROFILES = {
         "langfuse_keys": "~/podcast-langfuse-prod.env",
         "umami_sites": ["Player"],
         "live_url": None,
+        # A deploy is a release. Its file names each repo's ref, and every service stamps
+        # service.version (and the Langfuse release) with sha-<the public ref>: deploy-player.yml
+        # and deploy-operator.yml set PODCAST_RELEASE from it. Measured 2026-12-23 under release
+        # 7a6f5cf: player-api, player-mcp, player-obs, podcast-api, podcast-pipeline all sha-c9103c1.
+        "release_file": {"repo": "chipi/closelistening-integration", "stamp_ref": "public"},
     },
     "orrery": {
         "log_services": ["orrery-web", "orrery-mcp", "orrery-lab-api"],
@@ -197,6 +206,24 @@ def snapshot(prof):
     return snap
 
 
+def resolve_release(prof, release):
+    """The stamp to expect: a release id (7 hex) resolved through the project's release file, or
+    the value as given. A release file that cannot be read stops the run: no stamp, no check."""
+    rf = prof.get("release_file")
+    if not rf or not release or not re.fullmatch(r"[0-9a-f]{7}", release):
+        return release
+    path = f"repos/{rf['repo']}/contents/releases/{release}.json"
+    p = subprocess.run(["gh", "api", "-H", "Accept: application/vnd.github.raw", path],
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        sys.exit(f"DEPLOY-VERIFY: FAIL cannot read release {release} ({path}): {p.stderr.strip()}")
+    ref = (json.loads(p.stdout).get("refs") or {}).get(rf["stamp_ref"]) or ""
+    if not re.fullmatch(r"[0-9a-f]{7,40}", ref):
+        sys.exit(f"DEPLOY-VERIFY: FAIL release {release} has no refs.{rf['stamp_ref']} ({path})")
+    print(f"release {release}: services stamp sha-{ref[:7]} (its refs.{rf['stamp_ref']})")
+    return f"sha-{ref[:7]}"
+
+
 def compare(prof, base, release, since):
     env = prof.get("environment", "prod")   # the label the project's live lines carry
     print(f"== logs since {since}")
@@ -352,8 +379,9 @@ def main():
     since = a.since or (base or {}).get("taken_at")
     if not since:
         sys.exit("compare needs --since or a --baseline with taken_at")
-    print(f"deploy-verify {a.project}: since {since}, expected release {a.release or '(not checked)'}")
-    compare(prof, base, a.release, since)
+    release = resolve_release(prof, a.release)
+    print(f"deploy-verify {a.project}: since {since}, expected release {release or '(not checked)'}")
+    compare(prof, base, release, since)
     if a.sourcemaps:
         if not prof["live_url"]:
             print("  [SKIP] no live_url for this project")
