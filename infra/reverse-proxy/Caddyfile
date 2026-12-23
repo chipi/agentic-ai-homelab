@@ -85,7 +85,8 @@ https://second-brain.tail6d0ed4.ts.net {
 
 https://umami.tail6d0ed4.ts.net {
 	bind tailscale/umami
-	reverse_proxy umami:3000
+	# on svc-1 since 2026-12-23 (ADR-0016 wave 2; infra/umami/docker-compose.svc-1.yml)
+	reverse_proxy 100.108.94.75:18062
 }
 
 https://glitchtip.tail6d0ed4.ts.net {

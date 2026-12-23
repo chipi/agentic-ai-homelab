@@ -3,8 +3,9 @@
 # dashboard (podcast_scraper config/grafana/dashboards/podcast-player).
 #
 # Role grafana_ro in the umami DB: SELECT on website_event, event_data, session,
-# session_data only (session tables added 2026-10-16 for the player's per-participant view). Reached by container name over umami_default (grafana joins that network,
-# docker-compose.yml), not via host.docker.internal. Password from .env UMAMI_PG_RO_PASSWORD.
+# session_data only (session tables added 2026-10-16 for the player's per-participant view). On svc-1 since
+# 2026-12-23 (ADR-0016 wave 2): umami-db published on svc-1's tailnet address, port 18063, which only the mini may
+# reach (infra/umami/docker-compose.svc-1.yml). Password from .env UMAMI_PG_RO_PASSWORD.
 apiVersion: 1
 
 datasources:
@@ -12,7 +13,7 @@ datasources:
     uid: umami-pg
     type: grafana-postgresql-datasource
     access: proxy
-    url: umami-db:5432
+    url: 100.108.94.75:18063
     user: grafana_ro
     jsonData:
       database: umami
