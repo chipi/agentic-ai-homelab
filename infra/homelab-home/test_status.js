@@ -205,7 +205,8 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   // analytics (Umami): local-day periods, dev sites left out, one failing site reported, not dropped
   const asked2 = [];
   const usrc = { now: L(4, 11) / 1000, umami: async p => { asked2.push(p);
-    if (p.startsWith('/api/websites?')) return { data: [{ id: 'a', name: 'site A', domain: 'a.eu' }, { id: 'b', name: 'site B', domain: 'b.com' }, { id: 'd', name: 'A (dev)', domain: 'localhost' }] };
+    // as Umami does: the sites a team owns come back only with includeTeams=true (the real ones all belong to teams)
+    if (p.startsWith('/api/websites?')) return { data: [...(/[?&]includeTeams=true/.test(p) ? [{ id: 'a', name: 'site A', domain: 'a.eu' }, { id: 'b', name: 'site B', domain: 'b.com' }] : []), { id: 'd', name: 'A (dev)', domain: 'localhost' }] };
     if (p.startsWith('/api/websites/b/')) throw new Error('boom');
     if (p.includes('/stats?')) return { visitors: 5, pageviews: 9, visits: 6, bounces: 3 };
     if (p.includes('/active')) return { visitors: 1 };

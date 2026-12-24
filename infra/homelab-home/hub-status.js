@@ -443,7 +443,8 @@
     const now = Math.round(src.now * 1000), day = new Date(now); day.setHours(0, 0, 0, 0);
     const today = day.getTime(), yday = new Date(day); yday.setDate(yday.getDate() - 1);
     const wk = now - 7 * 86400e3;
-    const sites = ((await src.umami('/api/websites?pageSize=100')).data || []).filter(w => w.domain && w.domain !== 'localhost');
+    // includeTeams: the real sites belong to Umami teams; without it the list is the admin's own (dev) sites only
+    const sites = ((await src.umami('/api/websites?pageSize=100&includeTeams=true')).data || []).filter(w => w.domain && w.domain !== 'localhost');
     const stat = async (id, a, b) => { const s = await src.umami('/api/websites/' + id + '/stats?startAt=' + a + '&endAt=' + b);
       return { visitors: s.visitors, pageviews: s.pageviews, visits: s.visits, bouncePct: s.visits ? Math.round(100 * s.bounces / s.visits) : null }; };
     const top = async (id, type, n) => (await src.umami('/api/websites/' + id + '/metrics?startAt=' + wk + '&endAt=' + now + '&type=' + type + '&limit=' + n))
