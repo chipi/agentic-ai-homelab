@@ -1,0 +1,28 @@
+# On svc-1 for ADR-0016 wave 3. Each store and Grafana on loopback for svc-1's own Alloy and jobs, and on svc-1's
+# tailnet address (18072-18075) for the mini's Caddy (vm., vlogs., vtraces., grafana.tail6d0ed4.ts.net). The
+# tailnet policy lets only the mini reach 18000-18099. Grafana's litellm-pg and umami-pg datasources reach their
+# databases by container name here (litellm_default and umami_default are svc-1 networks), so LiteLLM moves first.
+#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+services:
+  victoriametrics:
+    ports: !override
+      - "127.0.0.1:8428:8428"
+      - "100.108.94.75:18072:8428"
+  victorialogs:
+    ports: !override
+      - "127.0.0.1:9428:9428"
+      - "100.108.94.75:18073:9428"
+  victoriatraces:
+    ports: !override
+      - "127.0.0.1:10428:10428"
+      - "100.108.94.75:18074:10428"
+  grafana:
+    ports: !override
+      - "127.0.0.1:3000:3000"
+      - "100.108.94.75:18075:3000"
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.230.5.0/24

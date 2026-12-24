@@ -1,0 +1,20 @@
+# On svc-1 for ADR-0016 wave 3. The gateway on svc-1's tailnet address, port 18070, for the mini's Caddy
+# (litellm.tail6d0ed4.ts.net) and the mini's :4001 forward (infra/svc1-forward); Postgres on 18071 for the mini's
+# Grafana (its litellm-pg datasource) until the backend moves too; the exporter on loopback for svc-1's Alloy. The
+# tailnet policy lets only the mini reach 18000-18099.
+# litellm_clients exists on svc-1 (internal, made by hand) with n8n-litellm answering as `litellm`: stop n8n-litellm
+# before this gateway starts, or the name resolves to both.
+#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+services:
+  litellm:
+    ports: !override
+      - "100.108.94.75:18070:4000"
+  postgres:
+    ports: !override
+      - "100.108.94.75:18071:5432"
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.230.4.0/24

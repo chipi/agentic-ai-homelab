@@ -2002,6 +2002,32 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: gt, params: [600] } }]
+      # ADR-0016 wave 3: the mini's svc1-watchdog (infra/mini-metrics) checks the backend and LiteLLM on svc-1 every
+      # minute and posts to Slack itself when they fail; this is the other half, svc-1's Grafana noticing that the
+      # mini (and so its watchdog) went quiet.
+      - uid: mini-watchdog-stale
+        title: "Mac mini watchdog stale (no heartbeat in 5m)"
+        condition: threshold
+        for: 5m
+        noDataState: Alerting
+        execErrState: Alerting
+        labels: { severity: warning, kind: infra, host: homelab, service: svc1-watchdog, environment: operations }
+        annotations:
+          summary: "homelab_watchdog_last_run_timestamp{box=\"mini\"} is >5m old: the mini is down or off the tailnet, or its svc1-watchdog stopped, so nothing outside svc-1 is checking svc-1's backend and LiteLLM. On the mini: sudo launchctl print system/com.homelab.svc1-watchdog | grep -E 'state|last exit'; tail ~/Library/Logs/svc1-watchdog.log."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'time() - last_over_time(homelab_watchdog_last_run_timestamp{box="mini"}[1h])'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [300] } }]
       # x3-host.sh part 4 pushes, every minute, how many storage-error lines this boot's kernel log holds, by
       # kind. The rule compares now with an hour ago, so a reboot (the count drops) never fires it, and the
       # first push of a new series (nothing an hour ago) does not either. Not covered: errors in the first

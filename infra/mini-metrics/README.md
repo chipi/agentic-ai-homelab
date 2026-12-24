@@ -71,6 +71,28 @@ sudo chmod 644 /Library/LaunchDaemons/com.homelab.forward-watchdog.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/com.homelab.forward-watchdog.plist
 ```
 
+## svc-1 watchdog: `svc1-watchdog.sh`
+
+Grafana's alerts run inside the backend, so they cannot report the backend itself down. Once the backend and LiteLLM
+run on `svc-1` (ADR-0016 wave 3), this one-minute job (`com.homelab.svc1-watchdog`) checks their health URLs from
+the mini and, after 3 failed checks in a row, posts to Slack itself; it posts again on recovery. It pushes
+`homelab_watchdog_last_run_timestamp{box="mini"}`, and `svc-1`'s Grafana alerts when that goes quiet
+(`mini-watchdog-stale`), so each side watches the other.
+
+- **Settings:** `~/homelab-watchdog.env` (mode 600, not in git): `SLACK_WEBHOOK_URL`, and optionally
+  `WATCHDOG_TARGETS` (`name=url ...`) and `WATCHDOG_VM_URL`. The defaults are `svc-1`'s ports 18070, 18072 and 18075:
+  the mini reaches `svc-1`'s 18000-18099 directly, but not its own Caddy names. Until each piece moves, the file
+  points that target at the mini's loopback port.
+- **Test:** `bash test_svc1_watchdog.sh` (a fake `curl`; it also passes under the mini's bash 3.2).
+- **Log:** `~/Library/Logs/svc1-watchdog.log`; the failure counts are in `~/.local/state/homelab-watchdog/`.
+
+```sh
+sudo cp com.homelab.svc1-watchdog.plist /Library/LaunchDaemons/
+sudo chown root:wheel /Library/LaunchDaemons/com.homelab.svc1-watchdog.plist
+sudo chmod 644 /Library/LaunchDaemons/com.homelab.svc1-watchdog.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.homelab.svc1-watchdog.plist
+```
+
 ## OpenRouter spend and vendor credit: `openrouter-spend.sh`
 
 A 10-minute loop (`com.homelab.openrouter-spend`) that pushes OpenRouter's spend and credit (see the script's header)
