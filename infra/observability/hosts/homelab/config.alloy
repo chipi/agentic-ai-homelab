@@ -83,15 +83,8 @@ prometheus.scrape "delivery" {
 // ---------- n8n ----------
 // On svc-1 since 2026-12-24 (ADR-0016 wave 2): scraped by svc-1's collector (hosts/optiplex/config.alloy).
 
-// ---------- second-brain (infra/second-brain, sb serve for flotilla's reads worker) ----------
-// /metrics is unauthenticated (only /mcp takes the token); scraped over the internal `mcp` network.
-// The weekly build's own metrics are pushed (job="second-brain" too, from update.sh).
-prometheus.scrape "second_brain" {
-  targets         = [{ __address__ = "sb-mcp:8790", instance = "homelab" }]
-  forward_to      = [prometheus.remote_write.local.receiver]
-  job_name        = "second-brain"
-  scrape_interval = "30s"
-}
+// ---------- second-brain ----------
+// On svc-1 since 2026-12-24 (ADR-0016 wave 2): sb-mcp scraped by svc-1's collector (hosts/optiplex/config.alloy).
 
 // ---------- Home Assistant (chipi/home-automation) ----------
 // HA's /api/prometheus (its `prometheus:` integration, filtered to the entities worth
