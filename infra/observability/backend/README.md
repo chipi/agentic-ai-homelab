@@ -1,8 +1,12 @@
 # Self-hosted observability backend — VictoriaMetrics + VictoriaLogs + VictoriaTraces + Grafana
 
-The storage + viz half of the observability stack. Runs on the always-on
-**Mac mini** (`homelab`, tailnet `100.87.33.61`) — verified live 2026-07-25.
-**Not the DGX** (the DGX-hosted stopgap has been retired). The Alloy
+The storage + viz half of the observability stack. Runs on **`svc-1`** since 2026-12-24 11:35Z (ADR-0016 wave 3;
+before that the Mac mini). Each store and Grafana publishes on `svc-1`'s loopback and its tailnet address, ports
+18072 (VictoriaMetrics), 18073 (VictoriaLogs), 18074 (VictoriaTraces) and 18075 (Grafana)
+([`docker-compose.svc-1.yml`](docker-compose.svc-1.yml)). The mini's Caddy serves the names (`vm.`, `vlogs.`,
+`vtraces.`, `grafana.tail6d0ed4.ts.net`), and the mini's `svc1-forward` keeps its old raw ports (8428, 9428, 10428,
+3000) for prod, the DGX and the mini's own jobs. The mini's stopped copy is the rollback until 2026-12-31. **Not the
+DGX** (the DGX-hosted stopgap has been retired). The Alloy
 **collectors** in [`../`](../) run on every host and push metrics + logs here;
 apps push traces (OTLP).
 
@@ -41,6 +45,10 @@ public interface. Grafana reaches the stores over the internal compose bridge.
   container listens fine locally but tailnet peers time out.
 
 ## Bring-up
+
+On `svc-1`: `cd /srv/deploy/agentic-ai-homelab/infra/observability/backend && docker compose -f docker-compose.yml -f
+docker-compose.svc-1.yml up -d` (its `.env` came from the mini; the `*_LISTEN` values are overridden there). The
+generic steps:
 
 ```sh
 cd infra/observability/backend
