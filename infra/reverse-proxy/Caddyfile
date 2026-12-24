@@ -179,7 +179,8 @@ https://homeassistant.tail6d0ed4.ts.net {
 # the Host. The UI has its own users and sessions: this proxy terminates TLS and plays no part in identity.
 https://flotilla.tail6d0ed4.ts.net {
 	bind tailscale/flotilla
-	reverse_proxy flotillad:8486
+	# on svc-1 since 2026-12-24 (ADR-0016 wave 2): flotillad through infra/flotilla-front, which keeps this Host
+	reverse_proxy 100.108.94.75:18050
 }
 
 # n8n's editor (infra/n8n), over the internal n8n_ui network. n8n has its own login (the owner in

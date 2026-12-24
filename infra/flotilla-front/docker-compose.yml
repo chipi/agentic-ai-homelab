@@ -2,7 +2,7 @@
 # networks only (ADR-0014), so it publishes no port; this front is the one container also on a bridge network, as the
 # eval catalogs' fronts are (infra/evh-serve/docker-compose.front.yml). It starts after flotilla's deploy.sh has
 # created flotilla_ui.
-#   docker compose -p flotilla-front up -d
+#   docker compose -p flotilla-front up -d   (front and hosts; TS_AUTHKEY in .env)
 services:
   front:
     image: nginx:alpine
@@ -14,6 +14,30 @@ services:
     ports:
       - "100.108.94.75:18050:8486"
     networks: [flotilla_ui, out]
+
+  # flotilla's host-agent endpoint (chipi/flotilla ADR-0006), moved from the mini's reverse-proxy project: the agents'
+  # mutual TLS is flotillad's own, so this node only passes TCP 8487 through to flotillad. Its state volume is the
+  # mini's, copied, so it keeps its name (flotilla-hosts.tail6d0ed4.ts.net, in flotillad's hosts.server_names).
+  # TS_AUTHKEY (reusable, tag:homelab-svc) in this folder's .env; a node with state does not use it again.
+  hosts:
+    image: tailscale/tailscale@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4   # 1.104.7
+    container_name: flotilla-hosts
+    hostname: flotilla-hosts
+    restart: unless-stopped
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:?set TS_AUTHKEY (reusable, tag:homelab-svc) in .env}
+      - TS_HOSTNAME=flotilla-hosts
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - ./flotilla-hosts.serve.json:/config/serve.json:ro
+      - hosts_state:/var/lib/tailscale
+    networks: [flotilla_ui, out]
+
+volumes:
+  hosts_state:
+    name: reverse-proxy_flotilla_hosts_state
 
 networks:
   flotilla_ui:
