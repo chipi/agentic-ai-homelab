@@ -42,9 +42,17 @@ if grep -qx flotillad <<<"$running"; then
     echo "SVC1 BACKUP flotillad store copies: $(stat -c %s "$STAGE/flotillad-backup.tar.gz") bytes"
   else echo "SVC1 BACKUP FAIL: flotillad store copies"; rc=1; fi
 else echo "SVC1 BACKUP skip (not running): flotillad"; fi
+# delivery's state volume, through its running email container (this job runs as marko, who cannot read
+# /var/lib/docker), copied while delivery runs.
+if grep -qx delivery-email <<<"$running"; then
+  if docker cp delivery-email:/var/lib/delivery - | gzip > "$STAGE/delivery-state.tar.gz" && [ "$(stat -c %s "$STAGE/delivery-state.tar.gz")" -gt 100 ]; then
+    echo "SVC1 BACKUP delivery state: $(stat -c %s "$STAGE/delivery-state.tar.gz") bytes"
+  else echo "SVC1 BACKUP FAIL: delivery state"; rc=1; fi
+else echo "SVC1 BACKUP skip (not running): delivery-email"; fi
 [[ " ${paths[*]} " == *" $STAGE "* ]] || paths+=("$STAGE")
 while IFS= read -r e; do paths+=("$e"); done < <(find "$DEPLOY/infra" -name .env -type f)
-for f in "$HOME/n8n/owner.env" "$HOME/umami/.env" "$HOME/.config/second-brain"; do [ -e "$f" ] && paths+=("$f"); done
+# delivery (chipi/infra, moved 2026-12-24): its .env here, its state volume (sent-index, ledgers) copied above
+for f in "$HOME/n8n/owner.env" "$HOME/umami/.env" "$HOME/.config/second-brain" /work/infra/infra/delivery/.env; do [ -e "$f" ] && paths+=("$f"); done
 [ "$rc" = 0 ] || { echo "SVC1 BACKUP FAIL: a wave 2 dump failed; no snapshot taken"; exit 1; }
 # Through the mini's Caddy (tag:homelab-svc:443), as optiplex-host.sh and Alloy push; svc-1 has no grant to the raw port.
 BACKUP_VM_URL="${BACKUP_VM_URL:-https://vm.tail6d0ed4.ts.net/api/v1/import/prometheus}" \

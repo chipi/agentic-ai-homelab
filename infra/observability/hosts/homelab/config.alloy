@@ -36,24 +36,7 @@ prometheus.scrape "node" {
 // ---------- Langfuse datastores ----------
 // On svc-1 since 2026-12-23 (ADR-0016 wave 2): scraped by svc-1's collector (hosts/optiplex/config.alloy).
 
-// ---------- Delivery workers (podcast_scraper #1412 / ADR-144) ----------
-// Each delivery loop exposes Prometheus /metrics (email 9110 / push 9111 / events 9112).
-// Feeds the delivery_* series the "Delivery worker" Grafana board reads (bounce-rate =
-// the deliverability canary). Logs are already captured by the generic container source
-// below. Source of truth: chipi/infra/infra/observability/delivery.alloy.
-// Scraped VM-INTERNALLY by container name over the delivery docker network (alloy joins
-// delivery_default — see docker-compose.yml), NOT via the host's forwarded :9110-9112,
-// so the board survives a lima forward break (see the litellm_postgres note above).
-prometheus.scrape "delivery" {
-  targets = [
-    { __address__ = "delivery-email:9110", instance = "homelab", channel = "email" },
-    { __address__ = "delivery-push:9111", instance = "homelab", channel = "push" },
-    { __address__ = "delivery-events:9112", instance = "homelab", channel = "events" },
-  ]
-  forward_to      = [prometheus.remote_write.local.receiver]
-  job_name        = "delivery"
-  scrape_interval = "30s"
-}
+// Delivery's workers (email 9110, push 9111, events 9112): on svc-1's collector since 2026-12-24 (infra moved delivery).
 
 // ---------- n8n ----------
 // On svc-1 since 2026-12-24 (ADR-0016 wave 2): scraped by svc-1's collector (hosts/optiplex/config.alloy).

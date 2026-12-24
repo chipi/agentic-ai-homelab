@@ -102,6 +102,33 @@ prometheus.scrape "victoriatraces_self" {
   scrape_interval = "60s"
 }
 
+// Delivery's workers on svc-1 (chipi/infra moved delivery, 2026-12-24): each loop's /metrics on loopback, for the
+// "Delivery worker" board and the delivery-* alerts (by job="delivery"). Source of truth for the series:
+// chipi/infra/infra/observability/delivery.alloy.
+discovery.relabel "svc1_delivery" {
+  targets = [
+    { __address__ = "127.0.0.1:9110", channel = "email", box = sys.env("ALLOY_INSTANCE") },
+    { __address__ = "127.0.0.1:9111", channel = "push", box = sys.env("ALLOY_INSTANCE") },
+    { __address__ = "127.0.0.1:9112", channel = "events", box = sys.env("ALLOY_INSTANCE") },
+  ]
+  rule {
+    source_labels = ["box"]
+    regex         = "svc-1"
+    action        = "keep"
+  }
+  rule {
+    regex  = "box"
+    action = "labeldrop"
+  }
+}
+
+prometheus.scrape "delivery" {
+  targets         = discovery.relabel.svc1_delivery.output
+  forward_to      = [prometheus.relabel.instance.receiver]
+  job_name        = "delivery"
+  scrape_interval = "30s"
+}
+
 // LiteLLM's postgres-exporter on svc-1 (ADR-0016 wave 3): up{job="litellm-postgres"} feeds the "LiteLLM gateway down"
 // alert (rules.yaml), which fires on its absence. LiteLLM's own /metrics is enterprise-gated (401).
 discovery.relabel "svc1_litellm_postgres" {
