@@ -3,8 +3,8 @@
 # spend tables directly (LiteLLM_DailyUserSpend / _SpendLogs / _VerificationToken).
 # grafana_ro role: SELECT-only. Password lands via LITELLM_PG_RO_PASSWORD in
 # backend .env (compose passes it through; same $__env pattern as alerting).
-# host.docker.internal:5433 — litellm-postgres publishes on host loopback;
-# Docker Desktop routes container→host loopback (same as Langfuse callbacks).
+# LiteLLM and Grafana both run on svc-1 (ADR-0016 wave 3); litellm-postgres publishes on svc-1's tailnet address,
+# port 18071 (infra/litellm/docker-compose.svc-1.yml), which Grafana's container reaches there.
 apiVersion: 1
 
 datasources:
@@ -12,7 +12,7 @@ datasources:
     uid: litellm-pg
     type: grafana-postgresql-datasource
     access: proxy
-    url: 100.108.94.75:18071   # LiteLLM's Postgres on svc-1 (ADR-0016 wave 3); litellm-postgres:5432 once the backend moves
+    url: 100.108.94.75:18071
     user: grafana_ro
     jsonData:
       database: litellm

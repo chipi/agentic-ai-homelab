@@ -31,18 +31,7 @@ prometheus.scrape "node" {
 // LiteLLM's postgres-exporter (the "LiteLLM gateway down" alert's up{job="litellm-postgres"}): on svc-1's
 // collector since ADR-0016 wave 3 (hosts/optiplex/config.alloy).
 
-// ---------- VictoriaTraces' own counters (trace intake freshness) ----------
-// Nothing showed whether traces still ARRIVE: prod's apis push OTLP straight to the mini
-// (:10428, no TLS node, no Alloy in between), so a broken path is silent. VictoriaTraces
-// counts what it ingests (vt_bytes_ingested_total{type="opentelemetry_traces_otlphttp_protobuf"});
-// alert ingest-traces-stalled fires when it stops growing. Container name, same network
-// as victoriametrics/victorialogs. Added 2026-11-01 (post-outage ingest review).
-prometheus.scrape "victoriatraces_self" {
-  targets         = [{ __address__ = "victoriatraces:10428", instance = "homelab", service = "victoriatraces" }]
-  forward_to      = [prometheus.remote_write.local.receiver]
-  job_name        = "victoriatraces"
-  scrape_interval = "60s"
-}
+// VictoriaTraces' own counters (ingest-traces-stalled): on svc-1's collector since ADR-0016 wave 3.
 
 // ---------- Langfuse datastores ----------
 // On svc-1 since 2026-12-23 (ADR-0016 wave 2): scraped by svc-1's collector (hosts/optiplex/config.alloy).
@@ -437,7 +426,7 @@ loki.process "homelab_std" {
 // ---------- PUSH: metrics → local VictoriaMetrics ----------
 prometheus.remote_write "local" {
   endpoint {
-    url = coalesce(sys.env("REMOTE_WRITE_URL"), "http://victoriametrics:8428/api/v1/write")
+    url = coalesce(sys.env("REMOTE_WRITE_URL"), "http://100.108.94.75:18072/api/v1/write")   // the backend on svc-1 (ADR-0016 wave 3)
   }
   external_labels = {
     instance = "homelab",
@@ -448,7 +437,7 @@ prometheus.remote_write "local" {
 // ---------- PUSH: logs → local VictoriaLogs ----------
 loki.write "local" {
   endpoint {
-    url = coalesce(sys.env("LOGS_WRITE_URL"), "http://victorialogs:9428/insert/loki/api/v1/push")
+    url = coalesce(sys.env("LOGS_WRITE_URL"), "http://100.108.94.75:18073/insert/loki/api/v1/push")
   }
   external_labels = {
     instance = "homelab",

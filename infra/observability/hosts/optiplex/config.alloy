@@ -79,6 +79,29 @@ prometheus.scrape "langfuse_postgres" {
   scrape_interval = "30s"
 }
 
+// VictoriaTraces' own counters on svc-1 (ADR-0016 wave 3). Prod's apis push OTLP straight to it, so nothing else shows
+// whether traces still arrive: ingest-traces-stalled fires when vt_bytes_ingested_total{job="victoriatraces"} stops
+// growing.
+discovery.relabel "svc1_victoriatraces" {
+  targets = [{ __address__ = "127.0.0.1:10428", service = "victoriatraces", box = sys.env("ALLOY_INSTANCE") }]
+  rule {
+    source_labels = ["box"]
+    regex         = "svc-1"
+    action        = "keep"
+  }
+  rule {
+    regex  = "box"
+    action = "labeldrop"
+  }
+}
+
+prometheus.scrape "victoriatraces_self" {
+  targets         = discovery.relabel.svc1_victoriatraces.output
+  forward_to      = [prometheus.relabel.instance.receiver]
+  job_name        = "victoriatraces"
+  scrape_interval = "60s"
+}
+
 // LiteLLM's postgres-exporter on svc-1 (ADR-0016 wave 3): up{job="litellm-postgres"} feeds the "LiteLLM gateway down"
 // alert (rules.yaml), which fires on its absence. LiteLLM's own /metrics is enterprise-gated (401).
 discovery.relabel "svc1_litellm_postgres" {

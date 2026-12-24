@@ -27,6 +27,26 @@ services:
     container_name: svc1-forward-litellm
     volumes: ["./litellm.conf:/etc/nginx/nginx.conf:ro"]
     ports: ["0.0.0.0:4001:4001"]      # as LiteLLM published it: prod, the DGX and the mini's env files use homelab:4001
+  victoriametrics:
+    <<: *forward
+    container_name: svc1-forward-victoriametrics
+    volumes: ["./victoriametrics.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["0.0.0.0:8428:8428"]      # as the backend published them: the mini's jobs on localhost, prod on homelab:8428
+  victorialogs:
+    <<: *forward
+    container_name: svc1-forward-victorialogs
+    volumes: ["./victorialogs.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["0.0.0.0:9428:9428"]
+  victoriatraces:
+    <<: *forward
+    container_name: svc1-forward-victoriatraces
+    volumes: ["./victoriatraces.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["0.0.0.0:10428:10428"]
+  grafana:
+    <<: *forward
+    container_name: svc1-forward-grafana
+    volumes: ["./grafana.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["0.0.0.0:3000:3000"]
   umami:
     <<: *forward
     container_name: svc1-forward-umami
