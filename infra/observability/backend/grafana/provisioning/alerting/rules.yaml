@@ -2163,7 +2163,7 @@ groups:
         noDataState: OK
         labels: { severity: critical, kind: infra }
         annotations:
-          summary: "LiteLLM gateway down for 5m (its stack's exporter gone, or no 200 from /health/liveliness in 3 min) — production LLM routing (fleets + consumers on homelab:4001) is dead. cd ~/agentic-ai-homelab/infra/litellm && docker compose up -d."
+          summary: "LiteLLM gateway down for 5m (its stack's exporter gone, or no 200 from /health/liveliness in 3 min) — production LLM routing (fleets + consumers on homelab:4001 and litellm.tail6d0ed4.ts.net) is dead. The gateway runs on svc-1 (ADR-0016 wave 3): ssh svc-1, cd /srv/deploy/agentic-ai-homelab/infra/litellm && docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d; if only homelab:4001 fails, the mini's forward: cd ~/agentic-ai-homelab/infra/svc1-forward && docker compose up -d litellm."
         data:
           - refId: q
             relativeTimeRange: { from: 300, to: 0 }
@@ -5036,7 +5036,7 @@ groups:
         execErrState: Alerting
         labels: { severity: warning, kind: infra, host: homelab, instance: homelab, service: second-brain, environment: operations }
         annotations:
-          summary: "The weekly second-brain build has not completed in over 8 days; sb-mcp still serves the previous index. Check /tmp/second-brain.log on the mini for the FAIL line (sync, fetch, fulltext, build or the push), then run infra/second-brain/update.sh by hand."
+          summary: "The weekly second-brain build has not completed in over 8 days; sb-mcp still serves the previous index. On svc-1 (ADR-0016 wave 2), find the FAIL line (sync, fetch, fulltext, build or the push): journalctl -u second-brain -n 50; then sudo systemctl start second-brain.service."
         data:
           - refId: q
             relativeTimeRange: { from: 864000, to: 0 }
