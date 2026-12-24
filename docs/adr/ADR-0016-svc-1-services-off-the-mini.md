@@ -87,11 +87,11 @@ later (below); the tailnet grants are chipi/infra#178.
     needs a check that doesn't run on `svc-1`.
   - **Planned 2026-12-24 (operator: "Yes, start the preparation").** Order, each in its own window with a backup
     first and the mini's stopped copy as the rollback:
-    1. Preparation, no downtime: `svc-1` compose files on fixed ports and subnets, a chipi/infra policy PR (prod
-       and the DGX reach `svc-1`'s new ports in place of their raw `tag:homelab-host:4001/8428/10428` grants), the
-       watchdog, a restic restore test.
-    2. LiteLLM (0.9 GB of Postgres, about 5-10 min for every client); a forward keeps the mini's `:4001` for
-       callers still on `homelab:4001`.
+    1. Preparation, no downtime: `svc-1` compose files on fixed ports and subnets (LiteLLM 18070-18071, the
+       backend 18072-18075), the watchdog, a restic restore test. No policy change: at each cutover `svc1-forward`
+       takes the mini's old port (4001, 8428, 9428, 10428) on to `svc-1`, so prod's and the DGX's raw callers keep
+       working until infra moves them to the tailnet names.
+    2. LiteLLM (0.9 GB of Postgres, about 5-10 min for every client).
     3. The backend (14.5 GB, ingest, dashboards and alerting down about 10-30 min). The mini's Alloy and its
        about 13 `localhost:8428`/`:9428` jobs move to the tailnet names.
     4. The hub, its jobs with it (operator): the inputs that stay on the mini are read over the tailnet.
