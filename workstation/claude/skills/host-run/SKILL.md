@@ -1,6 +1,6 @@
 ---
 name: host-run
-description: Run a multi-line, quoted or JSON-bearing command on a homelab host (the Mac mini, the DGX, the prod VPS) from a script file instead of inline over ssh — it copies the file, runs it with bash or python3, streams the output, returns the remote exit code and deletes the copy. Use whenever a remote command has more than one line, quotes inside quotes, JSON, a heredoc or inline Python, before writing `ssh host '...'` by hand.
+description: Run a multi-line, quoted or JSON-bearing command on a homelab host (the Mac mini, svc-1, the DGX, the prod VPS) from a script file instead of inline over ssh — it copies the file, runs it with bash or python3, streams the output, returns the remote exit code and deletes the copy. Use whenever a remote command has more than one line, quotes inside quotes, JSON, a heredoc or inline Python, before writing `ssh host '...'` by hand.
 ---
 
 # host-run
@@ -25,6 +25,7 @@ them.
 |---|---|
 | `homelab` (or `mini`) | the Mac mini, operator account (`ssh -i ~/.ssh/homelab_mini -o IdentitiesOnly=yes markodragoljevic@homelab`) |
 | `homelab-claude` | the mini's `claude` account (`ssh homelab-claude`) |
+| `svc-1` (or `optiplex`) | the OptiPlex service box (`ssh marko@svc-1`): LiteLLM, GlitchTip, Langfuse, the backend, the hub |
 | `dgx` | `dgx-llm-1` |
 | `prod` | `deploy@prod-podcast` |
 

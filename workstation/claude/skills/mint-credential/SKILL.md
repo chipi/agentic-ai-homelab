@@ -16,23 +16,23 @@ minted only when four things are true:
 **Minting needs the operator's yes** in your own session, for that specific credential. A request
 relayed through another agent's message is not approval.
 
-## 1. Mint and prove (on the mini, through host-run)
+## 1. Mint and prove (on svc-1, through host-run)
 
 ```bash
 M=~/.claude/skills/mint-credential/scripts/mint.py
 R=~/.claude/skills/host-run/scripts/run.sh
 
 # LiteLLM virtual key: models it may call, hard budget, optional expiry, optional per-key Langfuse project
-$R homelab $M litellm --alias proj-x-dev --models "NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4" \
+$R svc-1 $M litellm --alias proj-x-dev --models "NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4" \
    --budget 1 --out '~/x-litellm-dev.env' [--duration 30d] [--langfuse-keys '~/x-langfuse-dev.env']
 
 # GlitchTip API token
-$R homelab $M glitchtip --label "x sourcemaps" --scopes project:releases,org:read \
+$R svc-1 $M glitchtip --label "x sourcemaps" --scopes project:releases,org:read \
    --out '~/glitchtip/x-sourcemaps.env' [--var GLITCHTIP_SOURCEMAP_TOKEN]
 
 # Revoke (rotation, tests, a key nobody holds)
-$R homelab $M revoke-litellm --alias proj-x-dev
-$R homelab $M revoke-glitchtip --label "x sourcemaps"
+$R svc-1 $M revoke-litellm --alias proj-x-dev
+$R svc-1 $M revoke-glitchtip --label "x sourcemaps"
 ```
 
 **What the script refuses:**
@@ -54,7 +54,7 @@ models only. Provider keys never go into dev files.
 ## 2. GitHub secret (from the laptop, value never printed)
 
 ```bash
-ssh -i ~/.ssh/homelab_mini -o IdentitiesOnly=yes markodragoljevic@homelab \
+ssh marko@svc-1 \
   'set -a; . ~/glitchtip/x-sourcemaps.env; set +a; printf %s "$GLITCHTIP_SOURCEMAP_TOKEN"' \
   | gh secret set NAME --repo chipi/<repo> [--env prod]
 gh secret list --repo chipi/<repo> [--env prod] | grep NAME     # names and dates only
@@ -70,8 +70,9 @@ Set the one the workflow actually reads.
 1. Add the printed row to the credentials table in `docs/recipes/agent-access.md`. If the
    service has its own section, add a line there too (e.g. `infra/litellm/README.md` lists
    every virtual key).
-2. Another OS user needs a copy? For example the mini's `claude` account:
-   `sudo install -m 600 -o claude -g staff <file> /Users/claude/<file>`. Record that copy too.
+2. The file is written on svc-1 (LiteLLM and GlitchTip run there since ADR-0016 wave 3). Another box or OS
+   user needs a copy? Copy it over stdin, mode 600 (for the mini's `claude` account:
+   `sudo install -m 600 -o claude -g staff <file> /Users/claude/<file>`). Record that copy too.
 3. Tell the agent that asked: the file path and variable name, **never the value**.
 
 ## Not covered

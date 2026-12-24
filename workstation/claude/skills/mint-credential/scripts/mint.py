@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mint-credential: mint a scoped credential, store it, prove it, and say where it lives.
 
-Runs ON the Mac mini (via host-run). Never prints a secret value.
+Runs ON svc-1 (via host-run), where LiteLLM and GlitchTip run since ADR-0016 wave 3. Never prints a secret value.
 
     mint.py litellm   --alias proj-x-dev --models "NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4" --budget 1 \
                       --out ~/x-litellm-dev.env [--duration 30d] [--langfuse-keys ~/x-langfuse-dev.env]
@@ -20,8 +20,11 @@ GlitchTip show a value only once, so a credential that isn't in that table is ef
 """
 import argparse, json, os, subprocess, sys, urllib.error, urllib.request
 
-LL = "http://127.0.0.1:4001"
-GT = "http://127.0.0.1:8090"
+# svc-1's deploy checkout, LiteLLM's port on svc-1's tailnet address, GlitchTip's name (MINT_INFRA, MINT_LITELLM, MINT_GLITCHTIP override).
+INFRA = os.environ.get("MINT_INFRA", "/srv/deploy/agentic-ai-homelab/infra")
+LL = os.environ.get("MINT_LITELLM", "http://100.108.94.75:18070")
+# GlitchTip by its https name: its CSRF cookie is Secure, so the superuser login fails over plain http.
+GT = os.environ.get("MINT_GLITCHTIP", "https://glitchtip.tail6d0ed4.ts.net")
 results = []
 
 
@@ -65,7 +68,7 @@ def write_secret_file(path, lines):
 
 
 def master():
-    return {"Authorization": "Bearer " + envfile("~/agentic-ai-homelab/infra/litellm/.env")["LITELLM_MASTER_KEY"]}
+    return {"Authorization": "Bearer " + envfile(INFRA + "/litellm/.env")["LITELLM_MASTER_KEY"]}
 
 
 def litellm_key_by_alias(alias):
@@ -85,7 +88,7 @@ def cmd_litellm(a):
     md = {"owner": a.owner}
     if a.langfuse_keys:
         lf = envfile(a.langfuse_keys)
-        host = envfile("~/agentic-ai-homelab/infra/litellm/.env").get("LANGFUSE_HOST")
+        host = envfile(INFRA + "/litellm/.env").get("LANGFUSE_HOST")   # the address LiteLLM itself reaches Langfuse at
         md["logging"] = [{"callback_name": "langfuse", "callback_type": "success_and_failure",
                           "callback_vars": {"langfuse_public_key": lf["LANGFUSE_PUBLIC_KEY"],
                                             "langfuse_secret_key": lf["LANGFUSE_SECRET_KEY"],
@@ -125,8 +128,8 @@ def cmd_litellm(a):
 
 def gt_superuser(method, path, body=""):
     script = r'''
-set -a; . ~/agentic-ai-homelab/infra/glitchtip/.env; set +a
-GT=http://127.0.0.1:8090; CJ=$(mktemp)
+set -a; . "$4/glitchtip/.env"; set +a
+GT=$5; CJ=$(mktemp)
 curl -s -c $CJ -b $CJ -o /dev/null $GT/_allauth/browser/v1/config; CSRF=$(awk '$6=="csrftoken"{print $7}' $CJ)
 curl -s -c $CJ -b $CJ -o /dev/null -H 'Content-Type: application/json' -H "X-CSRFToken: $CSRF" -H "Referer: $GT/" \
   -d "{\"email\":\"$DJANGO_SUPERUSER_EMAIL\",\"password\":\"$DJANGO_SUPERUSER_PASSWORD\"}" $GT/_allauth/browser/v1/auth/login
@@ -135,7 +138,7 @@ curl -s -c $CJ -b $CJ -w "\n%{http_code}" -X "$1" -H "X-CSRFToken: $CSRF" -H "Re
   -H 'Content-Type: application/json' ${3:+-d "$3"} "$GT$2"
 rm -f $CJ
 '''
-    out = subprocess.run(["bash", "-c", script, "gt", method, path, body], capture_output=True, text=True, timeout=60)
+    out = subprocess.run(["bash", "-c", script, "gt", method, path, body, INFRA, GT], capture_output=True, text=True, timeout=60)
     text, _, code = out.stdout.rpartition("\n")
     return code.strip(), text
 
@@ -199,7 +202,7 @@ def main():
     l.add_argument("--budget", type=float, required=True); l.add_argument("--duration")
     l.add_argument("--budget-duration", help="reset the budget this often (1d, 30d); the key does not expire")
     l.add_argument("--out", required=True); l.add_argument("--langfuse-keys")
-    l.add_argument("--base", default="http://homelab:4001/v1")
+    l.add_argument("--base", default="https://litellm.tail6d0ed4.ts.net/v1")
     l.add_argument("--owner", default="minted by mint-credential")
     g = sub.add_parser("glitchtip")
     g.add_argument("--label", required=True); g.add_argument("--scopes", required=True)
