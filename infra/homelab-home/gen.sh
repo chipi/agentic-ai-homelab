@@ -5,7 +5,7 @@ mkdir -p "$(dirname "$OUT")"
 # The assistant's tools: OpenAPI descriptions of /status.json and of GlitchTip's read API (the chat UIs call them).
 for f in openapi.json glitchtip-openapi.json; do cp "$(dirname "$OUT")/../$f" "$(dirname "$OUT")/$f"; done
 get(){ [ -f "$1" ] && grep -E "^$2=" "$1" | head -1 | cut -d= -f2- || echo "?"; }
-REPO=~/agentic-ai-homelab/infra
+REPO="$(cd "$(dirname "$0")/.." && pwd)"   # infra/ of the checkout this runs from (the mini's, or svc-1's /srv/deploy)
 GF_U=$(get "$REPO/observability/backend/.env" GRAFANA_ADMIN_USER); GF_P=$(get "$REPO/observability/backend/.env" GRAFANA_ADMIN_PASSWORD)
 # GlitchTip, Langfuse, umami and n8n run on svc-1 (ADR-0016 wave 2), where their .env files are; the mini keeps only
 # their UI logins, under the same names, in one mode-600 file for this page (README "Credentials").
@@ -537,7 +537,7 @@ cat <<MID3
 <p class=sec id=fresh></p>
 </section>
 MID3
-UMAMI_SITES=$(/usr/local/bin/docker exec umami-db psql -U umami -d umami -At -F '|' \
+UMAMI_SITES=$(${HUB_DOCKER:-docker} exec umami-db psql -U umami -d umami -At -F '|' \
   -c "select domain, website_id from website where deleted_at is null and domain <> 'localhost'" 2>/dev/null \
   | awk -F'|' 'NF==2{printf "%s[\"%s\",\"%s\"]", (n++?",":""), $1, $2}')
 # The operator's own Umami ids (the Player's distinct_id), for the Projects tab's "Beta users": a

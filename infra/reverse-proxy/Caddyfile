@@ -98,7 +98,7 @@ https://glitchtip.tail6d0ed4.ts.net {
 
 https://hub.tail6d0ed4.ts.net {
 	bind tailscale/hub
-	reverse_proxy homelab-home:80
+	reverse_proxy 100.108.94.75:18076
 }
 
 # Private eval research — docs site and the run_compare Streamlit UI. Source:

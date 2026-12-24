@@ -1,0 +1,11 @@
+[Unit]
+Description=hub: the CI view (ci.json, ci-runs, ci-logs), every 5 minutes (infra/homelab-home/ci-job.js; svc-1, ADR-0016 wave 3)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=marko
+EnvironmentFile=/srv/deploy/agentic-ai-homelab/infra/homelab-home/svc-1/hub.env
+ExecStart=/usr/bin/node /srv/deploy/agentic-ai-homelab/infra/homelab-home/ci-job.js
+TimeoutStartSec=15min

@@ -1,0 +1,11 @@
+[Unit]
+Description=hub: the morning briefing, 07:00 Amsterdam time as on the mini (infra/homelab-home/briefing-job.js; svc-1, ADR-0016 wave 3)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=marko
+EnvironmentFile=/srv/deploy/agentic-ai-homelab/infra/homelab-home/svc-1/hub.env
+ExecStart=/usr/bin/node /srv/deploy/agentic-ai-homelab/infra/homelab-home/briefing-job.js
+TimeoutStartSec=15min

@@ -1,0 +1,8 @@
+# On svc-1 since ADR-0016 wave 3: the page on svc-1's tailnet address, port 18076, for the mini's Caddy
+# (hub.tail6d0ed4.ts.net); the tailnet policy lets only the mini reach 18000-18099. Its jobs are systemd timers
+# (svc-1/hub-*.timer).
+#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+services:
+  homelab-home:
+    ports: !override
+      - "100.108.94.75:18076:80"
