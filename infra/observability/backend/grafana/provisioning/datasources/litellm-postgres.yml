@@ -12,7 +12,7 @@ datasources:
     uid: litellm-pg
     type: grafana-postgresql-datasource
     access: proxy
-    url: host.docker.internal:5433
+    url: 100.108.94.75:18071   # LiteLLM's Postgres on svc-1 (ADR-0016 wave 3); litellm-postgres:5432 once the backend moves
     user: grafana_ro
     jsonData:
       database: litellm

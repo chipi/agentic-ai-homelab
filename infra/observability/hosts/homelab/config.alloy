@@ -28,22 +28,8 @@ prometheus.scrape "node" {
   scrape_interval = "30s"
 }
 
-// ---------- LiteLLM stack health: postgres-exporter ----------
-// LiteLLM's own /metrics is enterprise-gated (401), so the stack's postgres-
-// exporter sidecar is the health probe. Feeds up{job="litellm-postgres"}, which
-// the "LiteLLM gateway down" alert (rules.yaml) watches as a dead-man's switch —
-// without this scrape the metric is absent and the alert fires false NoData.
-// Scraped VM-INTERNALLY by container name over the litellm docker network (alloy
-// joins litellm_default — see docker-compose.yml), NOT via the host's forwarded
-// :9189. host.docker.internal round-trips through lima's SSH forward, which dies
-// on any network transition (see recipes/colima-lima-forwarding-recovery.md) —
-// that break once vanished this metric and false-fired the gateway-down alert.
-prometheus.scrape "litellm_postgres" {
-  targets         = [{ __address__ = "litellm-postgres-exporter:9187", instance = "homelab" }]
-  forward_to      = [prometheus.remote_write.local.receiver]
-  job_name        = "litellm-postgres"
-  scrape_interval = "30s"
-}
+// LiteLLM's postgres-exporter (the "LiteLLM gateway down" alert's up{job="litellm-postgres"}): on svc-1's
+// collector since ADR-0016 wave 3 (hosts/optiplex/config.alloy).
 
 // ---------- VictoriaTraces' own counters (trace intake freshness) ----------
 // Nothing showed whether traces still ARRIVE: prod's apis push OTLP straight to the mini

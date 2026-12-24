@@ -79,6 +79,28 @@ prometheus.scrape "langfuse_postgres" {
   scrape_interval = "30s"
 }
 
+// LiteLLM's postgres-exporter on svc-1 (ADR-0016 wave 3): up{job="litellm-postgres"} feeds the "LiteLLM gateway down"
+// alert (rules.yaml), which fires on its absence. LiteLLM's own /metrics is enterprise-gated (401).
+discovery.relabel "svc1_litellm_postgres" {
+  targets = [{ __address__ = "127.0.0.1:9189", box = sys.env("ALLOY_INSTANCE") }]
+  rule {
+    source_labels = ["box"]
+    regex         = "svc-1"
+    action        = "keep"
+  }
+  rule {
+    regex  = "box"
+    action = "labeldrop"
+  }
+}
+
+prometheus.scrape "litellm_postgres" {
+  targets         = discovery.relabel.svc1_litellm_postgres.output
+  forward_to      = [prometheus.relabel.instance.receiver]
+  job_name        = "litellm-postgres"
+  scrape_interval = "30s"
+}
+
 // n8n (N8N_METRICS=true) through its front on svc-1's tailnet address, n8n itself being on internal networks only.
 // up{job="n8n"} == 0 fires the generic infra-target-down.
 discovery.relabel "svc1_n8n" {

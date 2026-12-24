@@ -22,6 +22,11 @@ services:
     container_name: svc1-forward-langfuse
     volumes: ["./langfuse.conf:/etc/nginx/nginx.conf:ro"]
     ports: ["0.0.0.0:4000:4000"]      # as Langfuse's web published it: prod's LiteLLM reaches it over the tailnet
+  litellm:
+    <<: *forward
+    container_name: svc1-forward-litellm
+    volumes: ["./litellm.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["0.0.0.0:4001:4001"]      # as LiteLLM published it: prod, the DGX and the mini's env files use homelab:4001
   umami:
     <<: *forward
     container_name: svc1-forward-umami

@@ -37,7 +37,7 @@ https://vtraces.tail6d0ed4.ts.net {
 
 https://litellm.tail6d0ed4.ts.net {
 	bind tailscale/litellm
-	reverse_proxy litellm:4000
+	reverse_proxy 100.108.94.75:18070
 }
 
 https://langfuse.tail6d0ed4.ts.net {

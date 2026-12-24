@@ -2,9 +2,7 @@
 # - front: the one container also on a bridge network, publishing n8n on svc-1's tailnet address, port 18064, for the
 #   mini's Caddy (n8n.tail6d0ed4.ts.net, and second-brain.tail6d0ed4.ts.net's /mcp/case1-*) and svc-1's Alloy
 #   (/metrics). Caddy keeps refusing the webhooks.
-# - litellm: answers as `litellm` on litellm_clients and forwards to the gateway's tailnet name, so n8n's flows keep
-#   calling http://litellm:4000/v1 while LiteLLM stays on the mini (wave 3). litellm_clients is made by hand on svc-1,
-#   --internal, as on the mini (README).
+# - LiteLLM itself is on svc-1 since wave 3 and joins litellm_clients, so n8n's flows call http://litellm:4000/v1 there.
 #   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
 services:
   front:
@@ -17,17 +15,6 @@ services:
     ports:
       - "100.108.94.75:18064:5678"
     networks: [ui, out]
-  litellm:
-    image: nginx:alpine
-    container_name: n8n-litellm
-    restart: unless-stopped
-    mem_limit: 32m
-    volumes:
-      - ./svc-1/litellm.conf:/etc/nginx/conf.d/default.conf:ro
-    networks:
-      litellm_clients:
-        aliases: [litellm]
-      out: {}
 
 networks:
   # the mini's subnet, which flotilla's reads proxy allows (smokescreen-reads allow_ranges)
