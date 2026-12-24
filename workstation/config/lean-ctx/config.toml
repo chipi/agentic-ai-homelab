@@ -113,6 +113,7 @@ shell_allowlist_extra = [
     "age",  # decrypting backups for restores, without the operator's terminal (operator, 2026-12-19)
     "brush_app",  # Brush v0.3.0 (Apache-2.0) Gaussian splat trainer in ~/.cache/recce/tools/brush, checksum verified; recce's splats of the owner's captures (operator ran `lean-ctx allow`, 2026-12-24, asked by recce)
     "lab.sh",  # the robotics lab's mini labs (A/B duck batches under the simulator lock), e.g. ~/.cache/rls/fix2/lab.sh (operator, 2026-12-24, asked by robotics lab)
+    "install-agent.sh",  # recce's render-agent installer (recce/scripts/install-agent.sh, and the copy a Studio serves, saved under that name): installs into ~/.local/share/recce-agent, pairs, and (re)starts the launchd agent net.recce.agent. By name, so any file called install-agent.sh runs; `sh` and `curl | sh` stay refused (operator, 2026-12-24, asked by recce)
 ]
 
 [autonomy]
