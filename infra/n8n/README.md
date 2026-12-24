@@ -538,3 +538,19 @@ Not covered (second brain agent):
   event reports it; there is no per-document access control inside Docs and Tasks.
 - **The mini:** nothing here has run there; credentials, files, networks and the Slack app are the operator's steps above. Secret files on the
   mini must be readable by the container user (`node`, uid 1000) through the bind mount.
+
+## On svc-1
+
+Since 2026-12-24 (05:50Z) n8n runs on svc-1 (`100.108.94.75`), not the mini
+([ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md) wave 2). "Run (on the mini)" above is the
+earlier state.
+
+- Start: `docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d` in this folder on svc-1.
+- `n8n-front` publishes `18064`: the editor, the second-brain case 1 MCP paths and `/metrics` (scraped by svc-1's
+  collector, job `n8n`). The mini's Caddy proxies to it.
+- `n8n-litellm` answers as `litellm` on `litellm_clients` and forwards to `https://litellm.tail6d0ed4.ts.net`, so
+  flows keep calling `http://litellm:4000/v1`. Create the network once by hand:
+  `docker network create --internal litellm_clients`. The plumbing network is pinned to `192.168.32.0/20`.
+- `owner.env` is in `~/n8n` on svc-1.
+- `sb-bridge` was not running on the mini and did not move.
+- Rollback: the mini's copy is stopped with its volumes intact until 2026-12-30.

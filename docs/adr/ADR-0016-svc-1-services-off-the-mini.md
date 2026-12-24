@@ -4,6 +4,8 @@
 (operator): wave 3 moves, no UPS, Caddy moves after wave 3, and flotilla and delivery are asked to move.
 **Amended 2026-12-23** (wave 1 as moved): three of wave 1's services are tied to others by Docker network and move
 later (below); the tailnet grants are chipi/infra#178.
+**Amended 2026-12-24** (wave 2 as moved): Langfuse, GlitchTip, umami, n8n, second-brain and flotilla are on `svc-1`;
+`podcast-evals` moved too (below).
 **Date:** 2026-12-23
 
 ## Context
@@ -31,8 +33,9 @@ later (below); the tailnet grants are chipi/infra#178.
   - **Moved 2026-12-23:** Outpost, searxng, translation-service (LiteLLM by its tailnet name), and the bakeoff,
     fleet and robotics eval catalogs. Each listens on `svc-1`'s tailnet address in 18000-18099, which only the
     mini's Caddy may reach (`tag:svc-host`); its stopped copy on the mini is the rollback until 2026-12-30.
-  - **`podcast-evals`** waits for a harness fix: its catalog has neither built nor rendered since 2026-12-21
-    (eval and eval harness). It moves when a build passes on `svc-1`.
+  - **`podcast-evals`** waited for a harness fix: its catalog had neither built nor rendered since 2026-12-21
+    (eval and eval harness). **Moved 2026-12-23:** its catalog builds on `svc-1` since eval-harness `dfec6f13`
+    (eval-data `a206cb1`, 22:24Z); Caddy routes it to 18014 and 18015; the mini's copy is stopped.
   - **Moved to later waves**, because they are reached by Docker network and container name:
     - `sb-mcp` moves with flotilla in wave 3; flotilla's reads worker calls `http://sb-mcp:8790/mcp` (flotilla,
       2026-12-23).
@@ -47,6 +50,33 @@ later (below); the tailnet grants are chipi/infra#178.
     `svc-1`'s Docker networks. The group's links back to the mini are LiteLLM and the observability backend, by
     their tailnet names. delivery has no such tie and starts first, in parallel (infra).
   - Each moves by a database dump and restore, or a volume copy, in its own window.
+  - **Moved 2026-12-23 and 12-24** (times UTC; the mini's stopped copy is the rollback until 2026-12-30):
+
+    | Service | On `svc-1` since | Port on `svc-1` |
+    |---|---|---|
+    | GlitchTip | 12-23 21:56 | 18060 (web) |
+    | Langfuse | 12-23 23:01 | 18061 (web) |
+    | umami | 12-23 23:05 | 18062 (app), 18063 (`umami-db`, for the mini's Grafana datasource) |
+    | second-brain (`sb-mcp`) | 12-24 05:48 | 18065 (`sb-mcp-front`) |
+    | n8n | 12-24 05:50 | 18064 (`n8n-front`: editor, case 1 MCP paths, `/metrics`) |
+    | flotilla | 12-24 about 06:16 | 18050 (`flotilla-front`), TCP 8487 (`flotilla-hosts`) |
+
+    Each stack has a `docker-compose.svc-1.yml` or its own front under `infra/`. Their Docker networks sit in
+    fixed subnets (glitchtip 10.230.1.0/24, langfuse 10.230.2.0/24, umami 10.230.3.0/24, `mcp` 192.168.160.0/20,
+    n8n's plumbing 192.168.32.0/20). The mini's Caddy proxies glitchtip, langfuse, umami, n8n, second-brain and
+    flotilla to those ports.
+  - **`svc1-forward`** (`infra/svc1-forward`, on the mini): nginx stream forwards on the default bridge, because the
+    mini's Docker has no free subnet. They keep the mini's old ports for callers that use them:
+    `0.0.0.0:4000` to Langfuse (prod's LiteLLM uses `LANGFUSE_HOST=http://homelab:4000`), `127.0.0.1:8090` to
+    GlitchTip (the mini's LiteLLM `SENTRY_DSN` via `host.docker.internal`, the glitchtip resolve-stale and
+    sourcemaps scripts, mini-metrics `service_up` probes) and `127.0.0.1:3001` to umami. They go when those
+    callers use the tailnet names (wave 3, when Caddy moves).
+  - **n8n and second-brain differ:** n8n-litellm answers as `litellm` on `litellm_clients` and forwards to
+    `https://litellm.tail6d0ed4.ts.net`, so flows keep calling `http://litellm:4000/v1`; `litellm_clients` was made
+    by hand on `svc-1`. second-brain runs from systemd (`second-brain.service` and `.timer`, Sundays 05:30
+    Europe/Amsterdam) and pushes metrics to `https://vm.tail6d0ed4.ts.net`; the mini's launchd job is disabled.
+    `sb-bridge` was not running on the mini and did not move.
+  - **Langfuse's** redis and postgres exporter scrapes moved to `svc-1`'s collector.
   - Wave 2 starts only after one restic restore from `svc-1` has been tested
     ([ADR-0014](ADR-0014-homelab-backups-storage-box.md)).
   - delivery (chipi/infra) also moves in wave 2, by infra: one sender at a time, and a tailnet tag
@@ -67,6 +97,17 @@ later (below); the tailnet grants are chipi/infra#178.
   change mid-move. After wave 3, Caddy itself moves to `svc-1`.
 - **How each service moves:** in its own window, with a backup first. The old stack stays on the mini, stopped
   with its volumes intact, for a week after the move. That copy is the rollback.
+
+## Wave 2 notes
+
+- **Restart Caddy after a Caddyfile change; do not only reload.** After the GlitchTip route changed, a reload left
+  prod's long-lived connections on the old route. Public telemetry ingest for closelistening and orrery returned
+  502 from 21:53 to 22:00:40Z on 2026-12-23 (7.5 minutes).
+- **The triage outage** ran from about 21:50Z on 12-23 to about 06:20Z on 12-24: the fleets stopped across the moves.
+  That is longer than the 3-4 hours estimated, mostly because the homelab session stalled from 23:09 to 05:47Z.
+- **Langfuse was down 22:04-23:02Z.** The first copy run hit a time limit on MinIO's 723,053 files and was resumed.
+- `gh` (2.46.0) is installed on `svc-1` for marko, logged in as chipi with the operator's browser login (scopes
+  repo, workflow, read:org, read:packages, gist), for flotilla's `deploy.sh` CI check.
 
 ## Consequences
 
@@ -91,5 +132,5 @@ later (below); the tailnet grants are chipi/infra#178.
 
 - Outpost's trial on `svc-1`, and where its real bricks connect (USB or Bluetooth at `svc-1`, or real runs stay on
   the X3).
-- How wave 2's services are reached by flotilla across the tailnet until wave 3. n8n is one of them: it serves
-  two of flotilla's read servers (docs, tasks) on the `mcp` network (flotilla, 2026-12-23).
+- Resolved 2026-12-24: flotilla moved with wave 2's services, so it reaches them on `svc-1`'s Docker networks. n8n
+  still serves two of its read servers (docs, tasks) on the `mcp` network.

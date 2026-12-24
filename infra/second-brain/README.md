@@ -1,4 +1,4 @@
-# second-brain: the paper library's read server on the mini
+# second-brain: the paper library's read server (on svc-1 since 2026-12-24)
 
 [second-brain](https://github.com/chipi/second-brain) (`sb`) is a paper library: manifests in the private
 chipi/second-brain-content, texts fetched from arXiv, NASA NTRS and open-access DOIs, and a SQLite FTS5
@@ -72,3 +72,17 @@ The alerts and the dashboard arrive with the checkout (Grafana provisioning; ale
 - The batch steps reach the internet without an allowlist (bridge network, like evh-serve's `sync`).
 - An index build during a `search` swaps `current` atomically; a request already reading the old
   index finishes on it.
+
+## On svc-1
+
+Since 2026-12-24 (05:48Z) this runs on svc-1 (`100.108.94.75`), not the mini
+([ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md) wave 2). The launchd install above is the earlier
+state; the mini's `com.homelab.second-brain` is disabled.
+
+- `sb-mcp-front` (`docker-compose.svc-1.yml`, `svc-1/front.conf`) publishes `18065`; the mini's Caddy proxies
+  `second-brain.tail6d0ed4.ts.net/mcp` to it. The `mcp` network is still `192.168.160.0/20`.
+- systemd runs it: `second-brain.service` and `second-brain.timer` (Sundays 05:30 Europe/Amsterdam), with
+  `SB_EXTRA_COMPOSE=docker-compose.svc-1.yml`. By hand: `SB_EXTRA_COMPOSE=docker-compose.svc-1.yml ./update.sh up`.
+- The metrics push goes to `https://vm.tail6d0ed4.ts.net`.
+- The deploy key and token are in `~/.config/second-brain` on svc-1.
+- Rollback: the mini's copy is stopped with its volumes intact until 2026-12-30; re-enable the launchd job there.

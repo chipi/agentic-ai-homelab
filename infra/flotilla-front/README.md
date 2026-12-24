@@ -11,3 +11,10 @@ one nginx container on `flotilla_ui` and its own bridge network, publishing `100
 - The Host header passes through unchanged: flotillad answers only its `ui_host`.
 - The upstream resolves per request, so a redeployed flotillad needs no restart here.
 - The tailnet policy lets only the mini's Caddy reach svc-1's 18000-18099 (`tag:svc-host`).
+
+## flotilla-hosts
+
+`flotilla-hosts` is a Tailscale node in the same compose: TCP 8487 to `flotillad:8487` (serve config
+`flotilla-hosts.serve.json`). It moved from `infra/reverse-proxy` on 2026-12-24 with its state volume
+`reverse-proxy_flotilla_hosts_state`, copied from the mini, so it kept its identity and name. `TS_AUTHKEY` is in this
+folder's `.env`. The volume stays on the mini as the rollback until 2026-12-30.

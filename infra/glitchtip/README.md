@@ -56,7 +56,7 @@ sentry_sdk.init(
 
 The DSN host must be the tailnet IP:port the app can reach.
 
-## Where it runs
+## Where it ran (the mini, until 2026-12-23; now see "On svc-1" below)
 
 On the always-on **Mac mini** (`homelab`) — verified live 2026-07-25; reach the
 admin UI at `https://glitchtip.tail6d0ed4.ts.net` (via Tailscale certificate node/Caddy).
@@ -116,3 +116,17 @@ To add an app: add a row to `APPS` and add the artifact step to its deploy job.
 
 - Systems index: [`infra/README.md`](../README.md)
 - Global docs: [Pillar 2 — Local AI infra](https://github.com/chipi/agentic-ai-homelab/blob/main/docs/local-ai-infra.md)
+
+## On svc-1
+
+Since 2026-12-23 (21:56Z) this stack runs on svc-1 (`100.108.94.75`), not the mini
+([ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md) wave 2). The earlier "Where it runs" and `:8090`
+text above describes the mini.
+
+- Web: `100.108.94.75:18060`, from `docker-compose.svc-1.yml`; the network `glitchtip_default` is `10.230.1.0/24`.
+  The mini's Caddy proxies `glitchtip.tail6d0ed4.ts.net` to that port.
+- Start: `cd /srv/deploy/agentic-ai-homelab/infra/glitchtip && docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d`.
+- Callers that still use the mini's `127.0.0.1:8090` (the mini's LiteLLM `SENTRY_DSN`, the resolve-stale and
+  sourcemaps scripts, the `service_up` probes) go through [`infra/svc1-forward`](../svc1-forward/README.md).
+- Rollback: the mini's copy is stopped with its volumes intact until 2026-12-30. Stop the svc-1 stack, start the
+  mini's.

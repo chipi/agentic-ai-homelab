@@ -1,7 +1,7 @@
 # Umami — self-hosted web analytics
 
-Single, self-hosted analytics tool for orrery (and later podcast), running on the
-`homelab` Mac mini beside the observability stack. Decision + rationale:
+Single, self-hosted analytics tool for orrery (and later podcast), running on svc-1 since
+2026-12-23 (see "On svc-1" below), before that on the `homelab` Mac mini. Decision + rationale:
 [ADR-0007](../../docs/adr/ADR-0007-umami-self-host-analytics.md). Tracking issue: #8.
 
 ## Stack
@@ -72,3 +72,15 @@ internet. So:
 
 - Systems index: [`infra/README.md`](../README.md)
 - Global docs: [Pillar 2 — Local AI infra](https://github.com/chipi/agentic-ai-homelab/blob/main/docs/local-ai-infra.md)
+
+## On svc-1
+
+Since 2026-12-23 (23:05Z) this stack runs on svc-1 (`100.108.94.75`), not the mini
+([ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md) wave 2). The `:3001` and mini text above is the
+earlier state.
+
+- `umami` on `18062`; `umami-db` on `18063`, for the mini's Grafana Umami datasource (url `100.108.94.75:18063`).
+  The network `umami_default` is `10.230.3.0/24`. The mini's Caddy proxies `umami.tail6d0ed4.ts.net` to `18062`.
+- Start: `docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d` in this folder on svc-1.
+- The mini's `127.0.0.1:3001` is a forward to it ([`infra/svc1-forward`](../svc1-forward/README.md)).
+- Rollback: the mini's copy is stopped with its volumes intact until 2026-12-30.

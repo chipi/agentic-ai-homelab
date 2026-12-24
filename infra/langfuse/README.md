@@ -2,7 +2,7 @@
 
 Langfuse v3, self-hosted (ADR-0005). Captures how the harnesses (Claude Code,
 opencode, Pi) and apps talk to models: prompts, completions, token/cost,
-latency, session/trace trees. Tailnet-only, on the always-on **Mac mini**
+latency, session/trace trees. Tailnet-only; on svc-1 since 2026-12-23 (see "On svc-1" below), before that on the always-on **Mac mini**
 (`homelab`) — verified live 2026-07-25; reach the web UI at
 `https://langfuse.tail6d0ed4.ts.net` (via Tailscale certificate node/Caddy — 
 Next.js can't run under a stripped subpath; `:4000` is the internal backend port). 
@@ -131,3 +131,17 @@ from files there and prints none.
 
 - Systems index: [`infra/README.md`](../README.md)
 - Global docs: [Pillar 2 — Local AI infra](https://github.com/chipi/agentic-ai-homelab/blob/main/docs/local-ai-infra.md)
+
+## On svc-1
+
+Since 2026-12-23 (23:01Z) this stack runs on svc-1 (`100.108.94.75`), not the mini
+([ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md) wave 2). The mini text above is the earlier state.
+
+- Web: port `18061`. Set `LANGFUSE_LISTEN=100.108.94.75` and `LANGFUSE_PORT=18061` in `.env`. The network
+  `langfuse_default` is `10.230.2.0/24`. The mini's Caddy proxies `langfuse.tail6d0ed4.ts.net` to it.
+- Start: `docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d` in this folder on svc-1.
+- The redis and postgres exporters are scraped by svc-1's collector (`infra/observability/hosts/optiplex/config.alloy`,
+  only when `ALLOY_INSTANCE` is `svc-1`), at `127.0.0.1:9122` and `:9188`.
+- Callers of the mini's old `:4000` (prod's LiteLLM, `LANGFUSE_HOST=http://homelab:4000`) go through
+  [`infra/svc1-forward`](../svc1-forward/README.md).
+- Rollback: the mini's copy is stopped with its volumes intact until 2026-12-30.
