@@ -7,10 +7,13 @@ for f in openapi.json glitchtip-openapi.json; do cp "$(dirname "$OUT")/../$f" "$
 get(){ [ -f "$1" ] && grep -E "^$2=" "$1" | head -1 | cut -d= -f2- || echo "?"; }
 REPO=~/agentic-ai-homelab/infra
 GF_U=$(get "$REPO/observability/backend/.env" GRAFANA_ADMIN_USER); GF_P=$(get "$REPO/observability/backend/.env" GRAFANA_ADMIN_PASSWORD)
-GT_U=$(get "$REPO/glitchtip/.env" DJANGO_SUPERUSER_EMAIL); GT_P=$(get "$REPO/glitchtip/.env" DJANGO_SUPERUSER_PASSWORD)
-LF_U=$(get "$REPO/langfuse/.env" LANGFUSE_INIT_USER_EMAIL); LF_P=$(get "$REPO/langfuse/.env" LANGFUSE_INIT_USER_PASSWORD)
-UM_U=admin; UM_P=$(get ~/umami/.env UMAMI_ADMIN_PASSWORD)
-N8_U=$(get ~/n8n/owner.env N8N_OWNER_EMAIL); N8_P=$(get ~/n8n/owner.env N8N_OWNER_PASSWORD)
+# GlitchTip, Langfuse, umami and n8n run on svc-1 (ADR-0016 wave 2), where their .env files are; the mini keeps only
+# their UI logins, under the same names, in one mode-600 file for this page (README "Credentials").
+HUBC=~/hub-credentials.env
+GT_U=$(get $HUBC DJANGO_SUPERUSER_EMAIL); GT_P=$(get $HUBC DJANGO_SUPERUSER_PASSWORD)
+LF_U=$(get $HUBC LANGFUSE_INIT_USER_EMAIL); LF_P=$(get $HUBC LANGFUSE_INIT_USER_PASSWORD)
+UM_U=admin; UM_P=$(get $HUBC UMAMI_ADMIN_PASSWORD)
+N8_U=$(get $HUBC N8N_OWNER_EMAIL); N8_P=$(get $HUBC N8N_OWNER_PASSWORD)
 LL_K=$(get "$REPO/litellm/.env" LITELLM_MASTER_KEY)
 # the RFC-0008 chat UI evaluation on the X3 (both UIs, one login; mode-600 file on the mini)
 AE_U=$(get ~/assistant-ui-eval-accounts.env ASSISTANT_EVAL_USER); AE_P=$(get ~/assistant-ui-eval-accounts.env ASSISTANT_EVAL_PASSWORD)
@@ -392,9 +395,9 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   <table><thead><tr><th>Service</th><th>Port</th><th>User</th><th>Password</th></tr></thead><tbody>
 HDR
 row "Grafana"         "$G"            "$GF_U" "$GF_P" "3000"
-row "GlitchTip"       "https://glitchtip.$TS" "$GT_U" "$GT_P" "8090"
-row "Langfuse"        "$LF"           "$LF_U" "$LF_P" "4000"
-row "Umami"           "$UM"           "$UM_U" "$UM_P" "3001"
+row "GlitchTip"       "https://glitchtip.$TS" "$GT_U" "$GT_P" "svc-1 18060"
+row "Langfuse"        "$LF"           "$LF_U" "$LF_P" "svc-1 18061"
+row "Umami"           "$UM"           "$UM_U" "$UM_P" "svc-1 18062"
 row "LiteLLM"         "$LL/ui/"       "admin" "$LL_K" "4001"
 row "VictoriaMetrics" "$VM/vmui"      "&mdash;" "tailnet" "8428"
 row "VictoriaLogs"    "$VL"           "&mdash;" "tailnet" "9428"
@@ -402,7 +405,7 @@ row "VictoriaTraces"  "$VT"           "&mdash;" "tailnet" "10428"
 row "LibreChat (evaluation, X3)"  "https://omarchy.$TS:8443" "$AE_U" "$AE_P" "8443"
 row "Open WebUI (evaluation, X3)" "https://omarchy.$TS:8444" "$AE_U" "$AE_P" "8444"
 row "Home Assistant"  "https://homeassistant.$TS" "own account" "&mdash;" "8123"
-row "n8n"             "https://n8n.$TS" "$N8_U" "$N8_P" "5678"
+row "n8n"             "https://n8n.$TS" "$N8_U" "$N8_P" "svc-1 18064"
 # infra/evh-serve: each eval project's catalog; its MCP server is the same name's /mcp
 row "Fleet evals (MCP: /mcp)"    "https://fleet-evals.$TS"   "&mdash;" "tailnet" "&mdash;"
 row "Podcast evals (MCP: /mcp)"  "https://podcast-evals.$TS" "&mdash;" "tailnet" "&mdash;"

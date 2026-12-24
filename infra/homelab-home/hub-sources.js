@@ -27,7 +27,7 @@ const FILES = {
   glitchtip: E.HUB_GLITCHTIP_TOKEN_FILE || path.join(H, 'signal-fleet/fleet-gateway.env'),
   briefing: E.HUB_BRIEFING_KEY_FILE || path.join(H, 'hub-briefing-litellm.env'),
   ha: E.HUB_HA_TOKEN_FILE || path.join(H, 'home-automation-secrets/ha-token'),
-  umami: E.HUB_UMAMI_ENV_FILE || path.join(H, 'umami/.env'),
+  umami: E.HUB_UMAMI_ENV_FILE || path.join(H, 'hub-credentials.env'),   // umami runs on svc-1 (ADR-0016 wave 2)
   github: E.HUB_GITHUB_TOKEN_FILE || path.join(H, 'assistant-github-readonly.env'),
   // the triage fleet's published inbox (schema fleet_inbox/v1, signal-fleet/mvp/inbox.py), never its
   // ledgers or queue directory: those are the fleet's own and change with it

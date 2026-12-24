@@ -333,6 +333,15 @@ does not understand, so CI catches a typo.
 ## Not in git (mini-local, gitignored)
 `www/index.html` (generated), `.env`. (`.htpasswd` and `.basic-auth-cred` are left over from the basic auth removed on 2026-10-24.)
 
+## Credentials
+
+GlitchTip, Langfuse, umami and n8n run on svc-1 since ADR-0016 wave 2, and their `.env` files live there. The mini keeps
+only what this page shows or uses, in `~/hub-credentials.env` (mode 600, not in git), under the services' own names:
+`DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD` (GlitchTip), `LANGFUSE_INIT_USER_EMAIL`,
+`LANGFUSE_INIT_USER_PASSWORD`, `UMAMI_ADMIN_PASSWORD` (the table and `hub-sources.js`'s Umami source), `N8N_OWNER_EMAIL`,
+`N8N_OWNER_PASSWORD`. When one of those logins changes on svc-1, change it here too. The GlitchTip and Grafana tokens
+are still read from `~/signal-fleet/fleet-gateway.env`.
+
 ## Deploy / refresh (run-in-place from the repo — no copy-out)
 Runs from this repo checkout; `gen.sh` writes `www/index.html` next to itself
 and the compose mounts it. `www/` is gitignored
