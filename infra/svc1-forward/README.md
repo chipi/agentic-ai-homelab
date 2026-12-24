@@ -1,7 +1,6 @@
-# svc1-forward: the mini's old ports, forwarded to svc-1
+# svc1-forward: old mini ports to svc-1
 
-nginx stream forwards on the mini, for callers that still use the ports of services that moved to svc-1
-([ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md) wave 2). They run on the default bridge, because
+Forwards to services on svc-1 ([ADR-0016](../../docs/adr/ADR-0016-svc-1-services-off-the-mini.md)). They run on the default bridge, because
 the mini's Docker has no free subnet for a network of their own.
 
 | On the mini | Goes to | Callers |

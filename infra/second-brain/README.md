@@ -1,4 +1,4 @@
-# second-brain: the paper library's read server (on svc-1 since 2026-12-24)
+# second-brain: the paper library's read server
 
 [second-brain](https://github.com/chipi/second-brain) (`sb`) is a paper library: manifests in the private
 chipi/second-brain-content, texts fetched from arXiv, NASA NTRS and open-access DOIs, and a SQLite FTS5

@@ -51,20 +51,16 @@ later (below); the tailnet grants are chipi/infra#178.
     their tailnet names. delivery has no such tie and starts first, in parallel (infra).
   - Each moves by a database dump and restore, or a volume copy, in its own window.
   - **Moved 2026-12-23 and 12-24** (times UTC; the mini's stopped copy is the rollback until 2026-12-30):
-
-    | Service | On `svc-1` since | Port on `svc-1` |
-    |---|---|---|
-    | GlitchTip | 12-23 21:56 | 18060 (web) |
-    | Langfuse | 12-23 23:01 | 18061 (web) |
-    | umami | 12-23 23:05 | 18062 (app), 18063 (`umami-db`, for the mini's Grafana datasource) |
-    | second-brain (`sb-mcp`) | 12-24 05:48 | 18065 (`sb-mcp-front`) |
-    | n8n | 12-24 05:50 | 18064 (`n8n-front`: editor, case 1 MCP paths, `/metrics`) |
-    | flotilla | 12-24 about 06:16 | 18050 (`flotilla-front`), TCP 8487 (`flotilla-hosts`) |
-
-    Each stack has a `docker-compose.svc-1.yml` or its own front under `infra/`. Their Docker networks sit in
-    fixed subnets (glitchtip 10.230.1.0/24, langfuse 10.230.2.0/24, umami 10.230.3.0/24, `mcp` 192.168.160.0/20,
-    n8n's plumbing 192.168.32.0/20). The mini's Caddy proxies glitchtip, langfuse, umami, n8n, second-brain and
-    flotilla to those ports.
+    - GlitchTip: since 12-23 21:56, port 18060 (web)
+    - Langfuse: since 12-23 23:01, port 18061 (web)
+    - umami: since 12-23 23:05, port 18062 (app), 18063 (`umami-db`, for the mini's Grafana datasource)
+    - second-brain (`sb-mcp`): since 12-24 05:48, port 18065 (`sb-mcp-front`)
+    - n8n: since 12-24 05:50, port 18064 (`n8n-front`: editor, case 1 MCP paths, `/metrics`)
+    - flotilla: since 12-24 about 06:16, port 18050 (`flotilla-front`), TCP 8487 (`flotilla-hosts`)
+    - Each stack has a `docker-compose.svc-1.yml` or its own front under `infra/`. Their Docker networks sit in
+      fixed subnets (glitchtip 10.230.1.0/24, langfuse 10.230.2.0/24, umami 10.230.3.0/24, `mcp` 192.168.160.0/20,
+      n8n's plumbing 192.168.32.0/20). The mini's Caddy proxies glitchtip, langfuse, umami, n8n, second-brain and
+      flotilla to those ports.
   - **`svc1-forward`** (`infra/svc1-forward`, on the mini): nginx stream forwards on the default bridge, because the
     mini's Docker has no free subnet. They keep the mini's old ports for callers that use them:
     `0.0.0.0:4000` to Langfuse (prod's LiteLLM uses `LANGFUSE_HOST=http://homelab:4000`), `127.0.0.1:8090` to
