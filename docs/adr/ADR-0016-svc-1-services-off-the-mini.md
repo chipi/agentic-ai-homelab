@@ -101,7 +101,10 @@ later (below); the tailnet grants are chipi/infra#178.
        590 s). The mini's jobs keep `localhost:8428`/`:9428`/`:3000` through `svc1-forward`, the mini's Alloy writes
        to `svc-1` directly, and a Grafana silence covered the gap. Senders retried and resumed by 11:40Z; the
        DGX's Alloy dropped its log batches from the window. delivery moved the same morning (infra).
-    4. The hub, its jobs with it (operator): the inputs that stay on the mini are read over the tailnet.
+    4. The hub, its jobs with it (operator): the inputs that stay on the mini are read over the tailnet. **Moved
+       2026-12-24:** the page on 18076 since 12:40Z, its jobs as systemd timers (Node from Ubuntu's `nodejs`, the
+       operator's yes; running them in a container is the next step). The Spend tabs work again (LiteLLM's database
+       is local); Home Assistant through its tailnet name.
     5. The mini's port forwards (`svc1-forward`) go once no caller uses them.
     6. Caddy, last. Its tailnet nodes' state is in its config volume (`/config/tsnet-caddy-<name>`), so a copy
        keeps every name's identity, as flotilla-hosts' did. Home Assistant stays on the mini, behind a route back.
