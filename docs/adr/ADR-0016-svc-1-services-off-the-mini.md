@@ -107,7 +107,10 @@ later (below); the tailnet grants are chipi/infra#178.
        is local); Home Assistant through its tailnet name.
     5. The mini's port forwards (`svc1-forward`) go once no caller uses them.
     6. Caddy, last. Its tailnet nodes' state is in its config volume (`/config/tsnet-caddy-<name>`), so a copy
-       keeps every name's identity, as flotilla-hosts' did. Home Assistant stays on the mini, behind a route back.
+       keeps every name's identity, as flotilla-hosts' did. **Done 2026-12-24** (the operator chose a split over a
+       route back): `svc-1`'s Caddy serves the 18 names whose backends are on `svc-1` since 14:01:41Z; the mini's
+       Caddy keeps homeassistant, evals and compare, by container name, so Home Assistant needs no change. All
+       names were down 14:01:40-14:01:42Z; compare's first handshake after it failed while its certificate loaded.
   - **The watchdog (operator, 2026-12-24):** a launchd job on the mini checks VictoriaMetrics, Grafana and
     LiteLLM on `svc-1` every minute and posts to Slack itself after 3 failures; `svc-1`'s Grafana alerts on the
     mini's heartbeat. Each side watches the other. This also closes RFC-0005's open external dead-man: today
