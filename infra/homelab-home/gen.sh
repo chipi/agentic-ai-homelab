@@ -395,9 +395,9 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   <table><thead><tr><th>Service</th><th>Port</th><th>User</th><th>Password</th></tr></thead><tbody>
 HDR
 row "Grafana"         "$G"            "$GF_U" "$GF_P" "3000"
-row "GlitchTip"       "https://glitchtip.$TS" "$GT_U" "$GT_P" "svc-1 18060"
-row "Langfuse"        "$LF"           "$LF_U" "$LF_P" "svc-1 18061"
-row "Umami"           "$UM"           "$UM_U" "$UM_P" "svc-1 18062"
+row "GlitchTip"       "https://glitchtip.$TS" "$GT_U" "$GT_P" "18060 (svc-1)"
+row "Langfuse"        "$LF"           "$LF_U" "$LF_P" "18061 (svc-1)"
+row "Umami"           "$UM"           "$UM_U" "$UM_P" "18062 (svc-1)"
 row "LiteLLM"         "$LL/ui/"       "admin" "$LL_K" "4001"
 row "VictoriaMetrics" "$VM/vmui"      "&mdash;" "tailnet" "8428"
 row "VictoriaLogs"    "$VL"           "&mdash;" "tailnet" "9428"
@@ -405,7 +405,7 @@ row "VictoriaTraces"  "$VT"           "&mdash;" "tailnet" "10428"
 row "LibreChat (evaluation, X3)"  "https://omarchy.$TS:8443" "$AE_U" "$AE_P" "8443"
 row "Open WebUI (evaluation, X3)" "https://omarchy.$TS:8444" "$AE_U" "$AE_P" "8444"
 row "Home Assistant"  "https://homeassistant.$TS" "own account" "&mdash;" "8123"
-row "n8n"             "https://n8n.$TS" "$N8_U" "$N8_P" "svc-1 18064"
+row "n8n"             "https://n8n.$TS" "$N8_U" "$N8_P" "18064 (svc-1)"
 # infra/evh-serve: each eval project's catalog; its MCP server is the same name's /mcp
 row "Fleet evals (MCP: /mcp)"    "https://fleet-evals.$TS"   "&mdash;" "tailnet" "&mdash;"
 row "Podcast evals (MCP: /mcp)"  "https://podcast-evals.$TS" "&mdash;" "tailnet" "&mdash;"
