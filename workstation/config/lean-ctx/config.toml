@@ -112,6 +112,7 @@ shell_allowlist_extra = [
     "nice",
     "age",  # decrypting backups for restores, without the operator's terminal (operator, 2026-12-19)
     "brush_app",  # Brush v0.3.0 (Apache-2.0) Gaussian splat trainer in ~/.cache/recce/tools/brush, checksum verified; recce's splats of the owner's captures (operator ran `lean-ctx allow`, 2026-12-24, asked by recce)
+    "lab.sh",  # the robotics lab's mini labs (A/B duck batches under the simulator lock), e.g. ~/.cache/rls/fix2/lab.sh (operator, 2026-12-24, asked by robotics lab)
 ]
 
 [autonomy]
