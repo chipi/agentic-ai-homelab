@@ -4,7 +4,7 @@
 (operator): wave 3 moves, no UPS, Caddy moves after wave 3, and flotilla and delivery are asked to move.
 **Amended 2026-12-23** (wave 1 as moved): three of wave 1's services are tied to others by Docker network and move
 later (below); the tailnet grants are chipi/infra#178.
-**Amended 2026-12-24** (wave 2 as moved): Langfuse, GlitchTip, umami, n8n, second-brain and flotilla are on `svc-1`;
+**Amended 2026-12-24** (wave 2 as moved; wave 3 planned): Langfuse, GlitchTip, umami, n8n, second-brain and flotilla are on `svc-1`;
 `podcast-evals` moved too (below).
 **Date:** 2026-12-23
 
@@ -85,6 +85,23 @@ later (below); the tailnet grants are chipi/infra#178.
   - LiteLLM: every client's `127.0.0.1:4001` on the mini changes to the new address.
   - The observability backend then watches the mini from outside; the alert for "the backend itself is down"
     needs a check that doesn't run on `svc-1`.
+  - **Planned 2026-12-24 (operator: "Yes, start the preparation").** Order, each in its own window with a backup
+    first and the mini's stopped copy as the rollback:
+    1. Preparation, no downtime: `svc-1` compose files on fixed ports and subnets, a chipi/infra policy PR (prod
+       and the DGX reach `svc-1`'s new ports in place of their raw `tag:homelab-host:4001/8428/10428` grants), the
+       watchdog, a restic restore test.
+    2. LiteLLM (0.9 GB of Postgres, about 5-10 min for every client); a forward keeps the mini's `:4001` for
+       callers still on `homelab:4001`.
+    3. The backend (14.5 GB, ingest, dashboards and alerting down about 10-30 min). The mini's Alloy and its
+       about 13 `localhost:8428`/`:9428` jobs move to the tailnet names.
+    4. The hub, its jobs with it (operator): the inputs that stay on the mini are read over the tailnet.
+    5. The mini's port forwards (`svc1-forward`) go once no caller uses them.
+    6. Caddy, last. Its tailnet nodes' state is in its config volume (`/config/tsnet-caddy-<name>`), so a copy
+       keeps every name's identity, as flotilla-hosts' did. Home Assistant stays on the mini, behind a route back.
+  - **The watchdog (operator, 2026-12-24):** a launchd job on the mini checks VictoriaMetrics, Grafana and
+    LiteLLM on `svc-1` every minute and posts to Slack itself after 3 failures; `svc-1`'s Grafana alerts on the
+    mini's heartbeat. Each side watches the other. This also closes RFC-0005's open external dead-man: today
+    every "it is down" check runs inside the mini's own Grafana.
 - **No UPS** (operator, 2026-12-23). This lifts the rollout note's UPS gate. A power cut can lose the last
   writes of wave 2's databases (Postgres, ClickHouse, MinIO); the nightly restic backups and Postgres's own
   crash recovery are what bound that loss.
