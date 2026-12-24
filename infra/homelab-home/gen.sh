@@ -2254,4 +2254,7 @@ cat <<FTR
 </body></html>
 FTR
 } > "$OUT"
-chmod 600 "$OUT"
+# The page carries the logins table, so only its owner reads it: 600 on the mini (other accounts share its
+# group, staff). Where the owner's group is their own (svc-1's marko:marko), 640 lets the hub's nginx read it through
+# that group (docker-compose.svc-1.yml group_add) and nobody else.
+if [ "$(id -gn)" = "$(id -un)" ]; then chmod 640 "$OUT"; else chmod 600 "$OUT"; fi
