@@ -70,7 +70,8 @@ https://translate.tail6d0ed4.ts.net {
 https://second-brain.tail6d0ed4.ts.net {
 	bind tailscale/second-brain
 	handle /mcp {
-		reverse_proxy sb-mcp:8790
+		# on svc-1 since 2026-12-24 (ADR-0016 wave 2): sb-mcp's front (infra/second-brain/docker-compose.svc-1.yml)
+		reverse_proxy 100.108.94.75:18065
 	}
 	handle /mcp/case1-docs {
 		reverse_proxy n8n:5678
