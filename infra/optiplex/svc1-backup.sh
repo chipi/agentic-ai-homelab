@@ -1,6 +1,7 @@
 #!/bin/bash
-# svc-1's nightly backup (ADR-0014, ADR-0016): consistent copies of Outpost's live SQLite stores, then one restic
-# snapshot of Outpost's data, its state, its installation file and those copies, through infra/backup/restic-backup.sh
+# svc-1's nightly backup (ADR-0014, ADR-0016): consistent copies of Outpost's live SQLite stores and dumps of wave 2's
+# databases, then one restic snapshot of Outpost's data, its state, its installation file, wave 2's .env files and
+# those copies, through infra/backup/restic-backup.sh
 # (which pushes homelab_backup_last_success_timestamp{host="svc-1"} for the homelab-backup-stale alert).
 # Runs as marko from svc1-backup.timer; installed by bootstrap.sh svc-1.
 set -uo pipefail
@@ -22,6 +23,29 @@ if [ -r "$INST" ]; then
 else
   echo "SVC1 BACKUP skip (no Outpost installation file): $INST"
 fi
+# ADR-0016 wave 2's services, as the mini's dump-observability-dbs.sh dumped them there: their config databases, flotilla's
+# daily store copies, and the stacks' .env files (gitignored, so this is their off-box copy). A container that is not
+# running is skipped and named; a dump that errors or comes out empty fails the run.
+rc=0
+running=$(docker ps --format '{{.Names}}') || { echo "SVC1 BACKUP FAIL: docker unreachable"; exit 1; }
+for spec in glitchtip-postgres-1:glitchtip:glitchtip umami-db:umami:umami langfuse-postgres-1:postgres:postgres n8n-db:n8n:n8n; do
+  c=${spec%%:*}; rest=${spec#*:}; u=${rest%%:*}; db=${rest##*:}
+  if ! grep -qx "$c" <<<"$running"; then echo "SVC1 BACKUP skip (not running): $c"; continue; fi
+  out="$STAGE/$c.sql.gz"
+  if docker exec "$c" pg_dump -U "$u" "$db" | gzip > "$out" && [ "$(stat -c %s "$out")" -gt 200 ]; then
+    echo "SVC1 BACKUP dump $c: $(stat -c %s "$out") bytes"
+  else echo "SVC1 BACKUP FAIL: pg_dump $c"; rc=1; fi
+done
+# flotillad is distroless (no shell): docker cp streams its backup/ directory (flotilla-<day>.db, the last 7) as a tar.
+if grep -qx flotillad <<<"$running"; then
+  if docker cp flotillad:/var/lib/flotilla/backup - | gzip > "$STAGE/flotillad-backup.tar.gz" && [ "$(stat -c %s "$STAGE/flotillad-backup.tar.gz")" -gt 200 ]; then
+    echo "SVC1 BACKUP flotillad store copies: $(stat -c %s "$STAGE/flotillad-backup.tar.gz") bytes"
+  else echo "SVC1 BACKUP FAIL: flotillad store copies"; rc=1; fi
+else echo "SVC1 BACKUP skip (not running): flotillad"; fi
+[[ " ${paths[*]} " == *" $STAGE "* ]] || paths+=("$STAGE")
+while IFS= read -r e; do paths+=("$e"); done < <(find "$DEPLOY/infra" -name .env -type f)
+for f in "$HOME/n8n/owner.env" "$HOME/.config/second-brain"; do [ -e "$f" ] && paths+=("$f"); done
+[ "$rc" = 0 ] || { echo "SVC1 BACKUP FAIL: a wave 2 dump failed; no snapshot taken"; exit 1; }
 # Through the mini's Caddy (tag:homelab-svc:443), as optiplex-host.sh and Alloy push; svc-1 has no grant to the raw port.
 BACKUP_VM_URL="${BACKUP_VM_URL:-https://vm.tail6d0ed4.ts.net/api/v1/import/prometheus}" \
   exec bash "$DEPLOY/infra/backup/restic-backup.sh" svc-1 "${paths[@]}"
