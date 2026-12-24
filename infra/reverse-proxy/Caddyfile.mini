@@ -1,0 +1,40 @@
+# Durable homelab exposure — one tailnet node per service, real Tailscale certs.
+#
+# Each `bind tailscale/<name>` registers <name>.tail6d0ed4.ts.net as its own
+# tailnet node; the https:// address makes Caddy serve that node's auto-issued
+# Tailscale cert. MagicDNS resolves the names for every tailnet device — no
+# split DNS, no domain, no CA to trust. Nodes authenticate with $TS_AUTHKEY
+# (reusable, tagged tag:homelab-svc). Backends are reached container-to-container
+# over each stack's docker network (internal ports).
+#
+# The mini's Caddy since ADR-0016 wave 3: only the names whose backends run on the mini (Home Assistant stays there;
+# eval's docs and compare pages until eval moves them). Every other name is served by svc-1's Caddy (Caddyfile).
+{
+	tailscale {
+		auth_key {env.TS_AUTHKEY}
+	}
+}
+
+# Private eval research — docs site and the run_compare Streamlit UI. Source:
+# chipi/podcast-scraper-eval-data, deploy/homelab/. These pages quote real
+# episode transcripts and gold references, so tailnet-only exposure IS the
+# access control; they were on GitHub Pages before, which is public from a
+# private repo without Enterprise Cloud and cannot host Streamlit at all.
+https://evals.tail6d0ed4.ts.net {
+	bind tailscale/evals
+	reverse_proxy evals-docs:80
+}
+
+https://compare.tail6d0ed4.ts.net {
+	bind tailscale/compare
+	# Streamlit is websocket-driven; Caddy's reverse_proxy upgrades automatically.
+	reverse_proxy evals-compare:8501
+}
+
+# Home Assistant — chipi/home-automation, deploy/homelab/. HA trusts this proxy's
+# X-Forwarded-For only from its own network (trusted_proxies = home-automation_default).
+https://homeassistant.tail6d0ed4.ts.net {
+	bind tailscale/homeassistant
+	# HA's frontend is websocket-driven; Caddy's reverse_proxy upgrades automatically.
+	reverse_proxy home-assistant:8123
+}

@@ -1,0 +1,8 @@
+# svc-1's Caddy (ADR-0016 wave 3): the 18 names whose backends run on svc-1, every one a port on svc-1's tailnet
+# address (Caddyfile), so it joins no stack's network. Its volumes are copied from the mini's Caddy, so each name
+# keeps its tailnet node and certificate. The mini's own Caddy serves the other three (docker-compose.mini.yml).
+#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+services:
+  caddy:
+    networks: !override
+      - default

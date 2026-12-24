@@ -1,0 +1,13 @@
+# The mini's Caddy since ADR-0016 wave 3: only the names whose backends run on the mini (Caddyfile.mini:
+# homeassistant, evals, compare), reached by container name. svc-1's Caddy serves every other name; the two must
+# never serve the same name, since each name is one tailnet node.
+#   docker compose -f docker-compose.yml -f docker-compose.mini.yml up -d
+services:
+  caddy:
+    volumes: !override
+      - ./Caddyfile.mini:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: !override
+      - evals_default
+      - home-automation_default

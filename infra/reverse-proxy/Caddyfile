@@ -6,6 +6,9 @@
 # split DNS, no domain, no CA to trust. Nodes authenticate with $TS_AUTHKEY
 # (reusable, tagged tag:homelab-svc). Backends are reached container-to-container
 # over each stack's docker network (internal ports).
+#
+# On svc-1 since ADR-0016 wave 3: every backend here is a port on svc-1's tailnet address. The three names whose
+# backends stay on the mini (homeassistant, evals, compare) are served by the mini's own Caddy (Caddyfile.mini).
 {
 	tailscale {
 		auth_key {env.TS_AUTHKEY}
@@ -101,22 +104,6 @@ https://hub.tail6d0ed4.ts.net {
 	reverse_proxy 100.108.94.75:18076
 }
 
-# Private eval research — docs site and the run_compare Streamlit UI. Source:
-# chipi/podcast-scraper-eval-data, deploy/homelab/. These pages quote real
-# episode transcripts and gold references, so tailnet-only exposure IS the
-# access control; they were on GitHub Pages before, which is public from a
-# private repo without Enterprise Cloud and cannot host Streamlit at all.
-https://evals.tail6d0ed4.ts.net {
-	bind tailscale/evals
-	reverse_proxy evals-docs:80
-}
-
-https://compare.tail6d0ed4.ts.net {
-	bind tailscale/compare
-	# Streamlit is websocket-driven; Caddy's reverse_proxy upgrades automatically.
-	reverse_proxy evals-compare:8501
-}
-
 # The eval projects' catalogs and MCP servers (infra/evh-serve): fleet-eval-data, podcast-scraper-eval-data
 # harness-bakeoff and robotics-evals, all private. Item text and outputs are served unwithheld: tailnet-only exposure is
 # the access control. /mcp is the MCP server; it streams, so it is not compressed.
@@ -164,14 +151,6 @@ https://robotics-evals.tail6d0ed4.ts.net {
 		encode zstd gzip
 		reverse_proxy 100.108.94.75:18016
 	}
-}
-
-# Home Assistant — chipi/home-automation, deploy/homelab/. HA trusts this proxy's
-# X-Forwarded-For only from its own network (trusted_proxies = home-automation_default).
-https://homeassistant.tail6d0ed4.ts.net {
-	bind tailscale/homeassistant
-	# HA's frontend is websocket-driven; Caddy's reverse_proxy upgrades automatically.
-	reverse_proxy home-assistant:8123
 }
 
 # flotilla's operator UI — chipi/flotilla ADR-0014. flotillad's ui_listen, on the internal flotilla_ui

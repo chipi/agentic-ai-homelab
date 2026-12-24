@@ -54,6 +54,6 @@ while IFS= read -r e; do paths+=("$e"); done < <(find "$DEPLOY/infra" -name .env
 # delivery (chipi/infra, moved 2026-12-24): its .env here, its state volume (sent-index, ledgers) copied above
 for f in "$HOME/n8n/owner.env" "$HOME/umami/.env" "$HOME/.config/second-brain" /work/infra/infra/delivery/.env; do [ -e "$f" ] && paths+=("$f"); done
 [ "$rc" = 0 ] || { echo "SVC1 BACKUP FAIL: a wave 2 dump failed; no snapshot taken"; exit 1; }
-# Through the mini's Caddy (tag:homelab-svc:443), as optiplex-host.sh and Alloy push; svc-1 has no grant to the raw port.
+# Through Caddy's vm name (tag:homelab-svc:443), as optiplex-host.sh and Alloy push.
 BACKUP_VM_URL="${BACKUP_VM_URL:-https://vm.tail6d0ed4.ts.net/api/v1/import/prometheus}" \
   exec bash "$DEPLOY/infra/backup/restic-backup.sh" svc-1 "${paths[@]}"
