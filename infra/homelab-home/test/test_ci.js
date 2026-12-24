@@ -8,8 +8,8 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { execFile } = require('child_process');
-const CI = require('./hub-ci.js');
-const JOB = require('./ci-job.js');
+const CI = require('../src/hub-ci.js');
+const JOB = require('../src/ci-job.js');
 
 const FX = path.join(__dirname, 'fixtures-ci');
 const NOW = Date.parse('2026-11-26T22:03:00Z') / 1000;
@@ -32,7 +32,7 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
       && all(at('2026-11-29T07:00:00Z')).machines[0].runners.every(r => r.state === 'bad') && one(at('2026-11-29T03:15:00Z')).machines[0].runners[0].state === 'bad');
   }
   {
-    const J = require('./ci-job.js'), t = Date.parse('2026-12-31T00:00:00Z') / 1000;
+    const J = require('../src/ci-job.js'), t = Date.parse('2026-12-31T00:00:00Z') / 1000;
     const rel = [{ tag_name: 'v2.340.0', published_at: '2026-12-20T00:00:00Z' }, { tag_name: 'v2.339.0', published_at: '2026-11-15T00:00:00Z' }, { tag_name: 'v2.338.2', published_at: '2026-10-26T00:00:00Z' }, { tag_name: 'v2.341.0-rc', published_at: '2026-12-30T00:00:00Z', prerelease: true }];
     const [n, behind, l] = J.runnerVersionGauge('2.338.2', rel, t), [, cur, l2] = J.runnerVersionGauge('2.340.0', rel, t);
     check('runner version: days since the first release newer than the pin, the newest named; 0 when current; prereleases ignored',
@@ -486,7 +486,7 @@ const check = (name, cond, got) => { name = name.replace(/##\[/g, '## ['); if (c
   const srv = http.createServer((req, res) => { let b = ''; req.on('data', c => b += c); req.on('end', () => { bodies.push(b); res.end(); }); });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const env = Object.assign({}, process.env, { HUB_CI_FIXTURES: FX, HUB_CI_NOW: String(NOW), HUB_CI_OUT: path.join(dir, 'ci.json'), HUB_CI_REPOS: 'chipi/closelistening-studio,chipi/closelistening-common,chipi/closelistening-player,chipi/closelistening-integration,chipi/infra', HUB_CI_JOBS_BUDGET: '1000', HUB_VM: 'http://127.0.0.1:' + srv.address().port });
-  const run = () => new Promise(r => execFile(process.execPath, [path.join(__dirname, 'ci-job.js')], { env }, (err, out, errOut) => r({ code: err ? err.code : 0, out, errOut })));
+  const run = () => new Promise(r => execFile(process.execPath, [path.join(__dirname, '../src/ci-job.js')], { env }, (err, out, errOut) => r({ code: err ? err.code : 0, out, errOut })));
   let r = await run();
   const written = fs.existsSync(env.HUB_CI_OUT) ? JSON.parse(fs.readFileSync(env.HUB_CI_OUT, 'utf8')) : null;
   const pushed = bodies.join('');

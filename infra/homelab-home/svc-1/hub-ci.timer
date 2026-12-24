@@ -1,9 +1,0 @@
-[Unit]
-Description=hub: the CI view (ci.json, ci-runs, ci-logs), every 5 minutes
-
-[Timer]
-OnCalendar=*:2/5
-AccuracySec=10s
-
-[Install]
-WantedBy=timers.target

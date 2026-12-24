@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // hub-engines.js: the Docker disk tables from fixture VictoriaMetrics vectors. Run: node test_engines.js
 'use strict';
-const E = require('./hub-engines.js');
+const E = require('../src/hub-engines.js');
 let fail = 0;
 const check = (name, ok, got) => { console.log((ok ? 'ok   ' : 'FAIL ') + name.replace(/##\[/g, '## [')); if (!ok) { fail++; console.log('     got:', JSON.stringify(got)); } };
 const NOW = 1795780000;

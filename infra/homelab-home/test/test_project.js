@@ -6,7 +6,7 @@
 // Run: node infra/homelab-home/test_project.js (exit 0 = PASS)
 'use strict';
 const assert = require('assert');
-const P = require('./hub-project.js');
+const P = require('../src/hub-project.js');
 const { DAY, HOUR } = P;
 let n = 0;
 const t = (name, f) => Promise.resolve().then(f).then(() => { n++; console.log('ok', name); }, e => { console.error('FAIL', name, '\n', e); process.exit(1); });

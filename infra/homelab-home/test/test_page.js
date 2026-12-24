@@ -6,10 +6,10 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const HubStatus = require('./hub-status.js'); // the page's status semantics (gen.sh inlines the same file)
-const HubSlo = require('./hub-slo.js');       // the service levels the page draws (gen.sh inlines it too)
+const HubStatus = require('../src/hub-status.js'); // the page's status semantics (gen.sh inlines the same file)
+const HubSlo = require('../src/hub-slo.js');       // the service levels the page draws (gen.sh inlines it too)
 
-const src = fs.readFileSync(path.join(__dirname, 'gen.sh'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '../src/gen.sh'), 'utf8');
 const m = src.match(/async function podcastHealth\(\)\{[\s\S]*?\n\}/);
 if (!m) { console.error('FAIL: podcastHealth() not found in gen.sh'); process.exit(1); }
 const mSloFetch = src.match(/async function sloLevels\(\)\{[\s\S]*?\n\}/), mSloPaint = src.match(/function sloPaint\(\)\{[\s\S]*?\n\}/);
@@ -185,7 +185,7 @@ const check = (name, cond, detail) => {
       const document = { getElementById: id => els[id] || (els[id] = { innerHTML: '' }) };
       const fetchStub = async () => doc === null ? { ok: false, json: async () => ({}) } : doc instanceof Error ? (() => { throw doc; })() : { ok: true, json: async () => doc };
       const body = 'let SLO_DOC=null;' + mSloFetch[0] + '\n' + mSloPaint[0] + '\nreturn sloLevels();';
-      await new Function('document', 'fetch', 'location', 'Date', 'HubSlo', 'HubProject', body)(document, fetchStub, { hash }, { now: () => NOW * 1000 }, HubSlo, require('./hub-project.js'));
+      await new Function('document', 'fetch', 'location', 'Date', 'HubSlo', 'HubProject', body)(document, fetchStub, { hash }, { now: () => NOW * 1000 }, HubSlo, require('../src/hub-project.js'));
       return els;
     };
     let e = await run({ takenAt: takenAt(60), rows }, '#overview');
@@ -214,7 +214,7 @@ const check = (name, cond, detail) => {
   // 8. CI tab: the page's own code (routes, the run page's fetches, the 30 s refresh) over a stub DOM and fetch
   {
     console.log('scenario: CI tab (list, run page, logs, refresh, filters)');
-    const HubCi = require('./hub-ci.js'), JOB = require('./ci-job.js');
+    const HubCi = require('../src/hub-ci.js'), JOB = require('../src/ci-job.js');
     const FX = path.join(__dirname, 'fixtures-ci'), CNOW = Date.parse('2026-11-26T22:03:00Z') / 1000;
     const repos = ['chipi/closelistening-studio', 'chipi/closelistening-common', 'chipi/closelistening-player', 'chipi/closelistening-integration', 'chipi/infra'];
     const col = await JOB.collect({ api: JOB.fixtureApi(FX), now: CNOW, repos, state: JOB.emptyState() });

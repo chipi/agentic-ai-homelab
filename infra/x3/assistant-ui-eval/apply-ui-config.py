@@ -3,7 +3,7 @@
 
 Single sources:
 - system-prompt.txt — the system prompt ({{DATE}} becomes each UI's date variable);
-- infra/homelab-home/openapi.json — the status tool (GET https://hub.tail6d0ed4.ts.net/status.json).
+- infra/homelab-home/config/openapi.json — the status tool (GET https://hub.tail6d0ed4.ts.net/status.json).
 
 LibreChat: a "Homelab assistant" agent (the prompt as its instructions, model `assistant` on the Homelab
 gateway, all Grafana MCP tools, and the hub status as an OpenAPI action); librechat.yaml gets the actions

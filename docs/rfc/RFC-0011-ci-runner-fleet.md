@@ -62,7 +62,7 @@ Three phases, in order. Each stands alone.
 ### A. Observability: a collector, alerts, a CI tab, an X3 column
 
 **Done (2026-11-29, operator).**
-- The collector `infra/homelab-home/ci-job.js` runs on the mini every 5 minutes with the read-only token.
+- The collector `infra/homelab-home/src/ci-job.js` runs on the mini every 5 minutes with the read-only token.
   Open question 1 is answered in `docs/recipes/agent-access.md`: Actions read and Administration read.
 - Its metrics are gauges, not the counters below: `gh_runner_up`, `gh_runner_busy`, `gh_jobs_queued`,
   `gh_job_queue_seconds_max`, `gh_jobs_finished_24h`, `gh_minutes_24h` and

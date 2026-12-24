@@ -116,7 +116,7 @@ Sections 3 and 4 above are the proposal; this is what shipped. The component's o
   (`hub_slo_ratio{service,sli,window}`, `hub_slo_objective{service,sli}`, `hub_slo_budget_left{service,sli}`),
   so Grafana graphs the same numbers. The page reads `slo.json`; no number is computed in two places. A stale
   `slo.json` renders grey, never green.
-- **The catalogue is JSON in `infra/homelab-home/slo-catalogue.json`,** not YAML under `infra/observability/slo/`
+- **The catalogue is JSON in `infra/homelab-home/config/slo-catalogue.json`,** not YAML under `infra/observability/slo/`
   (the status job is Node with no YAML library). One entry per SLI, with a PromQL `good_ratio`. The error
   budget is `1 - objective` of 28 days.
 - **Query shapes:** probe availability (the Sites tab's own expression for the host, averaged over the window);

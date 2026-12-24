@@ -1,9 +1,0 @@
-[Unit]
-Description=hub: the morning briefing, 07:00 Amsterdam time as on the mini
-
-[Timer]
-OnCalendar=*-*-* 07:00:00 Europe/Amsterdam
-Persistent=true
-
-[Install]
-WantedBy=timers.target

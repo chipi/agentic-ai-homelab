@@ -5,9 +5,9 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const HubStatus = require('./hub-status.js');
+const HubStatus = require('../src/hub-status.js');
 
-const src = fs.readFileSync(path.join(__dirname, 'gen.sh'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '../src/gen.sh'), 'utf8');
 const m = src.match(/\nfunction reminders\(\)\{[\s\S]*?\n\}/);
 if (!m) { console.error('FAIL: reminders() not found in gen.sh'); process.exit(1); }
 

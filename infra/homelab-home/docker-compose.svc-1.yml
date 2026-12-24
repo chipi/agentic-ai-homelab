@@ -1,11 +1,41 @@
 # On svc-1 since ADR-0016 wave 3: the page on svc-1's tailnet address, port 18076, for the mini's Caddy
-# (hub.tail6d0ed4.ts.net); the tailnet policy lets only the mini reach 18000-18099. Its jobs are systemd timers
-# (svc-1/hub-*.timer).
-#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+# (hub.tail6d0ed4.ts.net); the tailnet policy lets only the mini reach 18000-18099. Its jobs run in hub-jobs.
+#   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d --build
 services:
   homelab-home:
     ports: !override
       - "100.108.94.75:18076:80"
     # gen.sh writes index.html 640 marko:marko (it holds the logins table); nginx reads it through marko's group
     volumes:
-      - ./svc-1/40-hub-group.sh:/docker-entrypoint.d/40-hub-group.sh:ro
+      - ./nginx/40-hub-group.sh:/docker-entrypoint.d/40-hub-group.sh:ro
+
+  # The three jobs (src/scheduler.js), as marko, on the host network: they read the backend on svc-1's loopback
+  # (127.0.0.1:8428, 9428, 3000) and the rest by svc-1's tailnet address (config/svc-1.env). The docker socket (group
+  # docker, gid 983 on svc-1) is for the two `docker exec` database reads. Secret files read-only, at the paths
+  # hub-sources.js names under HOME.
+  hub-jobs:
+    build: .
+    image: local/hub-jobs
+    container_name: hub-jobs
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    user: "1000:1000"
+    group_add: ["983"]
+    env_file: [config/svc-1.env]
+    environment:
+      HOME: /home/marko
+    mem_limit: 512m
+    volumes:
+      - /srv/deploy/agentic-ai-homelab:/srv/deploy/agentic-ai-homelab:ro
+      - ./www:/srv/deploy/agentic-ai-homelab/infra/homelab-home/www
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /home/marko/signal-fleet/fleet-gateway.env:/home/marko/signal-fleet/fleet-gateway.env:ro
+      - /home/marko/signal-fleet/export:/home/marko/signal-fleet/export:ro
+      - /home/marko/hub-credentials.env:/home/marko/hub-credentials.env:ro
+      - /home/marko/hub-briefing-litellm.env:/home/marko/hub-briefing-litellm.env:ro
+      - /home/marko/home-automation-secrets/ha-token:/home/marko/home-automation-secrets/ha-token:ro
+      - /home/marko/assistant-github-readonly.env:/home/marko/assistant-github-readonly.env:ro
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

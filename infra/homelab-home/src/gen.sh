@@ -1,11 +1,11 @@
 #!/bin/bash
 # Write the generated page next to this script (run-in-place from the repo).
-OUT="$(cd "$(dirname "$0")" && pwd)/www/index.html"
+OUT="$(cd "$(dirname "$0")/.." && pwd)/www/index.html"
 mkdir -p "$(dirname "$OUT")"
 # The assistant's tools: OpenAPI descriptions of /status.json and of GlitchTip's read API (the chat UIs call them).
-for f in openapi.json glitchtip-openapi.json; do cp "$(dirname "$OUT")/../$f" "$(dirname "$OUT")/$f"; done
+for f in openapi.json glitchtip-openapi.json; do cp "$(dirname "$OUT")/../config/$f" "$(dirname "$OUT")/$f"; done
 get(){ [ -f "$1" ] && grep -E "^$2=" "$1" | head -1 | cut -d= -f2- || echo "?"; }
-REPO="$(cd "$(dirname "$0")/.." && pwd)"   # infra/ of the checkout this runs from (the mini's, or svc-1's /srv/deploy)
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"   # infra/ of the checkout this runs from (the mini's, or svc-1's /srv/deploy)
 GF_U=$(get "$REPO/observability/backend/.env" GRAFANA_ADMIN_USER); GF_P=$(get "$REPO/observability/backend/.env" GRAFANA_ADMIN_PASSWORD)
 # GlitchTip, Langfuse, umami and n8n run on svc-1 (ADR-0016 wave 2), where their .env files are; the mini keeps only
 # their UI logins, under the same names, in one mode-600 file for this page (README "Credentials").
@@ -572,7 +572,7 @@ echo '<script>'; cat "$(cd "$(dirname "$0")" && pwd)/hub-ci.js"; echo '</script>
 # the Docker disk tables (hub-engines.js), tested by test_engines.js; the page queries VictoriaMetrics for them
 echo '<script>'; cat "$(cd "$(dirname "$0")" && pwd)/hub-engines.js"; echo '</script>'
 # the operator's dated reminders (reminders.json): in the page as it was when generated
-echo '<script>const REMINDERS='; cat "$(cd "$(dirname "$0")" && pwd)/reminders.json"; echo ';</script>'
+echo '<script>const REMINDERS='; cat "$(cd "$(dirname "$0")/.." && pwd)/config/reminders.json"; echo ';</script>'
 cat <<'SCRIPT'
 <script>
 const W=260,H=40,TS='tail6d0ed4.ts.net',G='https://grafana.'+TS;
@@ -2256,5 +2256,5 @@ FTR
 } > "$OUT"
 # The page carries the logins table, so only its owner reads it: 600 on the mini (other accounts share its
 # group, staff). Where the owner's group is their own (svc-1's marko:marko), 640 lets the hub's nginx read it through
-# that group (svc-1/40-hub-group.sh) and nobody else.
+# that group (nginx/40-hub-group.sh) and nobody else.
 if [ "$(id -gn)" = "$(id -un)" ]; then chmod 640 "$OUT"; else chmod 600 "$OUT"; fi

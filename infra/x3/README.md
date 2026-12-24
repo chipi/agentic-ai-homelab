@@ -17,7 +17,7 @@ What runs on the X3 (`omarchy`, 100.92.54.65) for the homelab, and how. Rules fo
 
 The assistant's system prompt has one source, `assistant-ui-eval/system-prompt.txt` (versioned here).
 Edit it, then run `./apply-ui-config.py` in that directory: it writes LibreChat's "Homelab assistant" agent and default spec
-and Open WebUI's `assistant` model, with the same tools in both (Grafana MCP, and the hub status from `infra/homelab-home/openapi.json`), and checks what each stored.
+and Open WebUI's `assistant` model, with the same tools in both (Grafana MCP, and the hub status from `infra/homelab-home/config/openapi.json`), and checks what each stored.
 
 `ollama` is the only Ollama on the X3 (operator, 2026-11-19; renamed from `ollama-assistant` the same day): the eval harness's ad-hoc
 instance on `127.0.0.1:11434` was stopped that day. Its model directory, `~/.ollama/models`, still holds

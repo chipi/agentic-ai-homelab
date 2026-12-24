@@ -2,7 +2,7 @@
 // Deterministic test of hub-status.js: each area's verdict from fixture VictoriaMetrics series and a
 // fixture alert list, no page involved. Run: node infra/homelab-home/test_status.js (exit 0 = PASS)
 'use strict';
-const HS = require('./hub-status.js');
+const HS = require('../src/hub-status.js');
 
 const NOW = 1788047143;
 const vec = (value, labels = {}, ts = NOW) => ({ metric: labels, value: [ts, String(value)] });
@@ -65,7 +65,7 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   {
     // the hub's list is policies.yaml's: every muted route matched by one exact alertname
     const fs = require('fs'), path = require('path');
-    const pol = fs.readFileSync(path.join(__dirname, '../observability/backend/grafana/provisioning/alerting/policies.yaml'), 'utf8');
+    const pol = fs.readFileSync(path.join(__dirname, '../../observability/backend/grafana/provisioning/alerting/policies.yaml'), 'utf8');
     const names = [...pol.matchAll(/matchers: \['alertname = "([^"]+)"'\]\s*\n\s*mute_time_intervals: \[always\]/g)].map(m => m[1]).sort();
     const hub = [...HS.MUTED].sort();
     check('alerts: MUTED equals policies.yaml\'s muted alertnames', names.length > 0 && JSON.stringify(names) === JSON.stringify(hub), { names, hub });
@@ -339,7 +339,7 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
     (await HS.anthropicUsage({ now: NOW, litellmSql: async () => [] })).windows['30d'].accounts.evals.usd === 0 && (await HS.anthropicUsage({ now: NOW })).ok === false);
   // the groups on the plan, from the LiteLLM config: each is told apart as the operator's mapping says, so a new
   // plan alias that needs a purpose of its own fails here
-  const cfg = require('fs').readFileSync(require('path').join(__dirname, '../litellm/config.yaml'), 'utf8');
+  const cfg = require('fs').readFileSync(require('path').join(__dirname, '../../litellm/config.yaml'), 'utf8');
   const planGroups = cfg.split(/\n(?=  - model_name: )/).filter(b => /api_base: https:\/\/token-plan\./.test(b)).map(b => b.match(/model_name: (\S+)/)[1]);
   const expectOther = g => /^ali-/.test(g) ? 'other' : /^(bakeoff|visionbake|transbake)-/.test(g) ? 'bakeoff' : /^chatbake-grader-/.test(g) ? 'grading' : /^(assistant|vision|translate)-cloud$/.test(g) ? 'chat' : null;
   check('plan groups in litellm/config.yaml: every one is an ali-*, bake-off (bakeoff-*, visionbake-*, transbake-*), chatbake-grader-* or a service -cloud fallback, and maps to its purpose',
@@ -366,7 +366,7 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
     R.ok === false && R.bad.length === 4 && R.bad.includes('no date') && R.bad.includes('bad date') && R.bad.includes('no warn'), R.bad);
   check('reminders: days count calendar days in UTC, not 24 h from now',
     HS.reminders([{ text: 'x', due: '2026-11-15', warn_days: 1 }], Date.UTC(2026, 10, 14, 23, 59)).items[0].days === 1);
-  const repo = HS.reminders(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'reminders.json'), 'utf8')), T);
+  const repo = HS.reminders(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../config/reminders.json'), 'utf8')), T);
   check('reminders: the repo\'s reminders.json is understood, every entry', repo.ok && repo.bad.length === 0, repo.bad);
   check('reminders: not a list is nothing, not a crash', HS.reminders(null, T).items.length === 0 && HS.reminders(null, T).ok);
 

@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const SLO = require('./hub-slo.js');
+const SLO = require('../src/hub-slo.js');
 
 const DAY = 86400, NOW = 1788047143;
 const vec = v => [{ metric: {}, value: [NOW, String(v)] }];
@@ -78,13 +78,13 @@ const near = (a, b, eps = 1e-6) => a != null && Math.abs(a - b) < eps;
   check('gate: so is a probe latency query without it', SLO.lint([lat]).some(x => /egress gate/.test(x)));
   let refused = null; try { await SLO.all(src([]), [bare]); } catch (e) { refused = e.message; }
   check('gate: all() will not run an ungated probe catalogue', /egress gate/.test(refused || ''), refused);
-  const hubStatus = fs.readFileSync(path.join(__dirname, 'hub-status.js'), 'utf8');
+  const hubStatus = fs.readFileSync(path.join(__dirname, '../src/hub-status.js'), 'utf8');
   check('gate: the same expression the Sites tab uses (hub-status.js PROBE_OK)', hubStatus.includes(GATE), GATE);
   check('gate: reported on the snapshot (mini online / offline / unknown)', (await SLO.all(src([['mini_vm_egress_ok', vec(1)]]), [E('a', 0.99)])).egressOk === true
     && (await SLO.all(src([['mini_vm_egress_ok', vec(0)]]), [E('a', 0.99)])).egressOk === false && (await SLO.all(src([]), [E('a', 0.99)])).egressOk === null);
 
   // the catalogue file
-  const file = JSON.parse(fs.readFileSync(path.join(__dirname, 'slo-catalogue.json'), 'utf8'));
+  const file = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/slo-catalogue.json'), 'utf8'));
   check('catalogue: slo-catalogue.json passes the check (fields, objective, [window], gate, unique)', SLO.lint(file).length === 0, SLO.lint(file));
   check('catalogue: three groups, apps only cl / orrery / evals / web', new Set(file.map(e => e.group)).size === 3 && file.every(e => !e.app || ['cl', 'orrery', 'evals', 'web'].includes(e.app)), [...new Set(file.map(e => e.group))]);
   check('catalogue: links are a hub anchor or the tailnet Grafana', file.every(e => /^#|^https:\/\/grafana\.tail6d0ed4\.ts\.net\//.test(e.link)), file.filter(e => !/^#|^https:\/\/grafana\.tail6d0ed4\.ts\.net\//.test(e.link)).map(e => e.link));

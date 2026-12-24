@@ -28,7 +28,7 @@ const list = (v, d) => (v || d).split(',').map(s => s.trim()).filter(Boolean);
 const RUNNER_REPOS = list(E.HUB_CI_RUNNER_REPOS, 'chipi/closelistening-studio,chipi/closelistening-common,chipi/closelistening-player,chipi/closelistening-integration,chipi/infra');
 const REPOS = list(E.HUB_CI_REPOS, RUNNER_REPOS.join(',') + ',chipi/podcast_scraper,chipi/orrery,chipi/eval-harness,chipi/flotilla,chipi/agentic-ai-homelab,chipi/outpost,chipi/recce,chipi/humancopilot.eu,chipi/home-automation,chipi/eu-tech-reg');
 const TOKEN_FILE = E.HUB_CI_TOKEN_FILE || S.FILES.github;
-const OUT = E.HUB_CI_OUT || path.join(__dirname, 'www/ci.json');
+const OUT = E.HUB_CI_OUT || path.join(__dirname, '../www/ci.json');
 const STATE = path.join(path.dirname(OUT), 'ci-state.json');
 const DAY = 86400, RECENT = 50, KEEP_DAYS = 30;
 const RUNS_PAGE = 100, RUNS_PAGES = 30;      // runs read per repo: up to 3,000 of the newest, while they are in the 30 days and not all known
@@ -395,7 +395,7 @@ function fixtureLog(dir) {
 // with --disableupdate must move within 63 days of a newer version, or GitHub stops giving them jobs (docs.github.com,
 // autoscaling with self-hosted runners; RFC-0011 open question 4). The days count from the first release newer than
 // the pin; 0 while the pin is the newest. Read hourly: the releases change a few times a month.
-const DOCKERFILE = path.join(__dirname, '../x3/ci-runner/Dockerfile');
+const DOCKERFILE = path.join(__dirname, '../../x3/ci-runner/Dockerfile');
 const RUNNER_RELEASES_EVERY_S = 3600;
 const semver = v => String(v || '').replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0);
 const newer = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };

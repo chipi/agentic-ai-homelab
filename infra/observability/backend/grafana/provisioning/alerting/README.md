@@ -60,7 +60,7 @@ and :8005) not served are critical too, as the site not answering is, outside ro
 
 **Noisy rules are reviewed weekly.** A rule that fired 5+ times in 7 days, or cleared by itself
 within 30 min 3+ times, is listed in Monday's briefing and on the hub's Levels tab ("Alert noise",
-from `infra/homelab-home/hub-status.js` `alertNoise`). Each one is fixed at the cause or relaxed here.
+from `infra/homelab-home/src/hub-status.js` `alertNoise`). Each one is fixed at the cause or relaxed here.
 
 ## Notification policies
 
@@ -68,7 +68,7 @@ Routing model: **route by severity, not by channel**. The tree stays stable as c
 
 - **Root receiver:** `default`, email to `$ALERT_EMAIL_TO`. Grouped by `alertname` and `job`; **group wait 30m** (a warning that clears within 30 min sends nothing), group interval 5m, **repeat every 24h**.
 - **Plumbing states** (`DatasourceNoData`, `DatasourceError`, `Watchdog`): muted. They are wiring problems, not incidents; still visible in Grafana and on the hub banner.
-- **Good to know** (9 rules by exact title, list in `policies.yaml`): muted, see "Severity" above. The hub shows them on a grey "Good to know (not sent)" line, not the amber bar; its copy of the list (`infra/homelab-home/hub-status.js` `MUTED`) is held equal by `test_status.js`.
+- **Good to know** (9 rules by exact title, list in `policies.yaml`): muted, see "Severity" above. The hub shows them on a grey "Good to know (not sent)" line, not the amber bar; its copy of the list (`infra/homelab-home/src/hub-status.js` `MUTED`) is held equal by `test_status.js`.
 - **`severity: critical`** → contact point `critical` (email + Slack #ops-critical), group wait 30s. Matched before the meta route, so a critical substrate alert still pushes. Warnings never reach Slack: email only, and the hub's amber bar. (The #ops-daily morning summary is parked, never built: `docs/recipes/slack-ops.md`.)
 - **`meta: "true"`** (flotilla's own health, the VM, Grafana's own health; fleetd's rules went with it on 2026-11-16): non-critical ones matched next, email only, never to the triage fleet.
 - **No GlitchTip route.** The old `severity=critical → glitchtip` route was removed on 2026-08-05: a matched child route stops the fall-back to the root receiver, so every critical was swallowed, and GlitchTip is a triage-fleet source, so bridging alerts into it would ingest each event twice. The `glitchtip` contact point still exists with a placeholder value; no route uses it.

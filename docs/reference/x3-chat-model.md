@@ -42,7 +42,7 @@ failover, no Langfuse trace.
 |---|---|---|---|
 | U1 | **Second brain in Slack** | n8n Tools Agent ([`gen_sb_agent.js`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/n8n/flows/gen_sb_agent.js)), via sb-bridge | Question → up to 8 tool steps over three MCP tools (library, docs, tasks) → an answer with citations, which a code node checks against the tool results. Temperature 0 |
 | U2 | **Ops chat** | LibreChat and Open WebUI side by side ([`infra/x3/assistant-ui-eval`](https://github.com/chipi/agentic-ai-homelab/tree/main/infra/x3/assistant-ui-eval)) | Operator questions answered from tools: hub status and timeline, Grafana MCP, GlitchTip, fleet queue, site analytics |
-| U3 | **Morning briefing** | Hub [`briefing-job.js`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/homelab-home/briefing-job.js) | Write an opening from given facts; no tools. Langfuse trace `hub-briefing` |
+| U3 | **Morning briefing** | Hub [`briefing-job.js`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/homelab-home/src/briefing-job.js) | Write an opening from given facts; no tools. Langfuse trace `hub-briefing` |
 | U4 | **LLM judge** | Langfuse evaluator `briefing-faithfulness` | Score whether a briefing says only what its facts support |
 | U5 | **Panel descriptions** | Grafana LLM app | Describe a dashboard panel |
 | U6 | **Home Assist** | Home Assistant (on the mini), eval in the home-automation repo (`scripts/assist_eval.py`) | Answer from home entities; device control off |

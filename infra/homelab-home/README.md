@@ -1,13 +1,53 @@
-# homelab-home — tailnet start page
+# homelab-home — the hub, the homelab's start page
 
-A single-page overview of the homelab machines, served on the mini at
-`https://hub.tail6d0ed4.ts.net` (tailnet-only, HTTPS via Tailscale node). Two symmetric columns —
-**Mac mini** and **DGX** — each showing: host stat row, CPU/GPU charts,
-service health traffic-lights, a Docker line, and a services table. Every
-chart/badge deep-links to the matching Grafana dashboard or service.
+The tailnet start page at `https://hub.tail6d0ed4.ts.net`: one page over the homelab's machines and services
+(hosts, service health, alerts, CI, spend, the fleets, the morning briefing). Every chart and badge links to the
+matching Grafana dashboard or service. The page is static HTML that `src/gen.sh` builds; its live numbers come
+from the browser (through the page's proxies to VictoriaMetrics, VictoriaLogs, VictoriaTraces and Grafana) and from
+the JSON files the jobs write every 5 minutes.
 
-## Pieces
-- `gen.sh` — regenerates `www/index.html`. Reads service creds from the stack
+It runs on `svc-1` since 2026-12-24 (ADR-0016 wave 3; before that the Mac mini): two containers, the page's nginx
+and `hub-jobs`, from the deploy checkout `/srv/deploy/agentic-ai-homelab/infra/homelab-home`. The mini's Caddy
+serves the name, to `svc-1`'s port 18076.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `README.md` | this file |
+| `Dockerfile` | the `hub-jobs` image: `node:22-alpine` and `docker-cli`; the code is bind-mounted, not copied |
+| `docker-compose.yml` | the page: `nginx:alpine` serving `www/`, on the backend's network |
+| `docker-compose.svc-1.yml` | `svc-1`: the page on 18076, and `hub-jobs` |
+| `src/` | the code: `gen.sh` (builds the page), the modules the page inlines (`hub-*.js`), the jobs (`status-job.js`, `ci-job.js`, `briefing-job.js`) and `scheduler.js`, which runs them |
+| `config/` | `reminders.json`, `slo-catalogue.json`, the two OpenAPI files the chat UIs read, and `svc-1.env` (the jobs' service addresses on `svc-1`; no secrets) |
+| `nginx/` | `default.conf` (the page's proxies) and `40-hub-group.sh` (lets nginx read the page; see Deploy) |
+| `test/` | `test_*.js` (run each with `node`) and `fixtures-ci/` (saved GitHub answers for the CI tests) |
+| `deploy/mini/` | the mini's three LaunchDaemons, booted out and disabled; the rollback until 2026-12-31 |
+| `www/` | generated: the page, the jobs' JSON, the briefings, the CI runs and logs (gitignored) |
+
+## How it runs
+
+- **The page:** nginx serves `www/`. `nginx/default.conf` proxies `/vm/`, `/vl/select/`, `/vt/select/` and
+  `/grafana/` to the backend, so the page's own requests need no CORS.
+- **The jobs** (`hub-jobs`, `src/scheduler.js`), at the times the mini's launchd ran them:
+  - `status-job.js` every 5 minutes: `status.json`, `timeline.json`, `analytics.json`, `slo.json`, and the
+    `hub_status_last_success_timestamp` heartbeat that the "Hub status file stale" alert watches;
+  - `ci-job.js` every 5 minutes, two minutes later: `ci.json`, `ci-runs/`, `ci-logs/` and the `gh_*` gauges;
+  - `briefing-job.js` at 07:00 Amsterdam time: `briefing/<date>.html`, and the headline to the phone through Home
+    Assistant.
+- **Where the jobs read** (`src/hub-sources.js`; each address has a `HUB_*` override):
+  - the backend on `svc-1`'s loopback (8428, 9428, 3000), since `hub-jobs` runs on the host network;
+  - GlitchTip, LiteLLM and umami on `svc-1`'s tailnet address, and Home Assistant by its tailnet name
+    (`config/svc-1.env`);
+  - LiteLLM's and umami's databases through `docker exec`, read-only, so no password leaves those containers;
+    hence the docker socket in `hub-jobs`;
+  - the secret files in marko's home, mounted read-only (Credentials, below), and flotilla's inbox export
+    (`~/signal-fleet/export/inbox.json`).
+- **Logs:** `docker logs hub-jobs` (one line per run and each job's own lines); `svc-1`'s Alloy ships them to
+  VictoriaLogs like every container's.
+
+## The files in detail
+- `src/gen.sh` — regenerates `www/index.html`. Reads service creds from the stack
   `.env` files (`observability/backend`, `glitchtip`, `langfuse`, `umami`) at
   generation time; **contains no secrets itself**. Run it to refresh the static
   shell (the live numbers are fetched client-side).
@@ -26,19 +66,19 @@ chart/badge deep-links to the matching Grafana dashboard or service.
     - **"Database statements (24h)":** the apps' top 5 statements by total time, by role and query id;
       the exporter's own (role monitor, most of the time on 2026-11-29) summed on one line.
       The exporter sends no statement text.
-- `docker-compose.yml` — `nginx:alpine` serving `www/`, bound to the **tailnet
-  IP** (`100.87.33.61:8888`), joined to `backend_default` so it can proxy VM.
-- `default.conf` — nginx, no auth of its own (tailnet-only since 2026-10-24) + a `/vm/`
+- `docker-compose.yml` — `nginx:alpine` serving `www/`, joined to `backend_default`; `svc-1`'s override
+  publishes it on 18076 (Layout).
+- `nginx/default.conf` — nginx, no auth of its own (tailnet-only since 2026-10-24) + a `/vm/`
   reverse-proxy to `victoriametrics:8428` (same-origin, so the page's JS queries
   VM without CORS), and read-only `/vl/select/` (VictoriaLogs) and `/vt/select/`
   (VictoriaTraces) proxies for the Projects tab. A change to this file needs the
   container restarted: nginx reads it at start.
 
-- `hub-status.js` — the hub's status semantics in one place (RFC-0008): what is green, amber or
+- `src/hub-status.js` — the hub's status semantics in one place (RFC-0008): what is green, amber or
   red for sites, boxes, Close Listening health, alerts, Needs you, delivery, credit, spend and
-  capacity. It returns data; `gen.sh` inlines it and the page draws from it. Tests:
-  `test_status.js` (the module), `test_page.js` / `test_uptime.js` (the page on top of it).
-- `hub-slo.js` + `slo-catalogue.json` — the service levels (RFC-0009, "As built"): the
+  capacity. It returns data; `src/gen.sh` inlines it and the page draws from it. Tests:
+  `test/test_status.js` (the module), `test/test_page.js` / `test/test_uptime.js` (the page on top of it).
+- `src/hub-slo.js` + `config/slo-catalogue.json` — the service levels (RFC-0009, "As built"): the
   catalogue has one entry per SLI (`id`, `service`, `group`, `sli`, `good_ratio`, `objective`, `link`, optional
   `app` for the Projects band and `note`). `id` (lowercase letters, digits, dashes, unique) is the row's stable name in
   `slo.json` for readers that compare snapshots (flotilla, RFC-0017): keep it when the service or sli text changes. `good_ratio` is a PromQL ratio of good to all with a `[window]`
@@ -51,9 +91,9 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   tab's egress gate (`mini_vm_egress_ok`: minutes while the mini itself was offline leave the window); the test
   refuses a probe query without it. To add an SLI: add an entry and run it once in VictoriaMetrics (vmui or
   `curl --data-urlencode query=...`, with `[window]` replaced by `28d`); an entry whose query returns nothing
-  does not belong in the catalogue. Tests: `test_slo.js` (the module and the catalogue file), `test_page.js`
+  does not belong in the catalogue. Tests: `test/test_slo.js` (the module and the catalogue file), `test/test_page.js`
   (the page's part).
-- `hub-project.js` — the Projects tab (`#projects/<app>/<period>/<compare>/<audience>`), one page
+- `src/hub-project.js` — the Projects tab (`#projects/<app>/<period>/<compare>/<audience>`), one page
   per app: Close Listening, Orrery, Evals, Websites. Bands:
   - usage (Umami, through Grafana's `umami-pg`);
   - delivery (the app's own request metrics in VictoriaMetrics; Close Listening splits app
@@ -91,8 +131,8 @@ chart/badge deep-links to the matching Grafana dashboard or service.
 
   "Beta users" leaves out the operator's own Umami sessions (`operatorIds`, the Player's
   `distinct_id`). Apps are entries in `APPS` plus a link in the tab's `#pj_apps` nav. Tests:
-  `test_project.js`.
-- `status-job.js` — runs the same module on the mini every 5 minutes (launchd
+  `test/test_project.js`.
+- `src/status-job.js` — runs the same module on the mini every 5 minutes (launchd
   `com.homelab.hub-status`), writes `www/status.json` (served at `/status.json`), logs each
   snapshot to VictoriaLogs (`job:hub-status`), and records `hub_status_last_success_timestamp`
   (alert `hub-status-stale`). It also writes `www/timeline.json` (served at `/timeline.json`,
@@ -101,7 +141,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   each kind oldest first, each event one finished `line` (`<local time> — <what> — <ref>`, the
   ref finding it in its source) that the assistant copies; "last night" (19:00 to 07:00) is computed and its events flagged `lastNight`; a source
   that fails is named in `missing`. The assistant does not read this file: it reads one kind at a time,
-  `www/timeline/<kind>.json` and `last-night.json` (only the lines), as `getTimeline` (`openapi.json`).
+  `www/timeline/<kind>.json` and `last-night.json` (only the lines), as `getTimeline` (`config/openapi.json`).
   And `www/analytics.json` (served at `/analytics.json`): per Umami site (dev sites left out),
   visitors and pageviews today, yesterday, the last 7 days and the 7 before (local days), and the
   7 days' top pages, referrers, countries and click events, read through Umami's API with the admin
@@ -115,7 +155,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   never from the fleet's ledgers or queue: a document older than an hour is shown with `stale: true`,
   another schema version is refused. The open escalated issues come from
   GitHub with `~/assistant-github-readonly.env` (Issues read on the five repos the fleet files into, listed
-  in `hub-sources.js` `FLEET_REPOS`); a repo GitHub refuses is named in `unreadable`. The assistant reads
+  in `src/hub-sources.js` `FLEET_REPOS`); a repo GitHub refuses is named in `unreadable`. The assistant reads
   it one list at a time, `www/fleet/needs-you.json` and `open-escalated.json` (count and finished lines),
   as `getFleetQueue(list)`; `fleet.json` is for scoring.
   And `www/slo.json` (served at `/slo.json`): every catalogue SLI's ratio over 28 d, 7 d and 1 d, objective, budget
@@ -125,7 +165,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   failure there is logged on the job's line (`service levels failed: ...`) and never changes the rest of the job or its
   exit code. `node status-job.js --slo-only` runs just this part (writes `slo.json`, pushes the gauges).
   And `www/alert-noise.json` (served at `/alert-noise.json`; operator, 2026-12-03): each alert rule's firings over
-  7 days from Grafana's state history (`alertNoise` in `hub-status.js`): fired, cleared by itself within 30 min,
+  7 days from Grafana's state history (`alertNoise` in `src/hub-status.js`): fired, cleared by itself within 30 min,
   median firing length, firing now, muted. A rule that fired 5+ times or cleared by itself 3+ times is **noisy**:
   a structural problem, fixed at the cause or relaxed in `rules.yaml`. The Levels tab draws the table; the
   Monday briefing lists the noisy rules (a "Noisy alerts" section and one needs-you line).
@@ -135,7 +175,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   Spend-tab window, read from the mini LiteLLM's spend log through `docker exec litellm-postgres psql` (the
   container's own credentials), and pushed as `hub_assistant_calls` / `hub_assistant_usd{backend,window}`
   for the Spend tab's "Chat route: which backend answered" cards.
-  It also carries `planUsage` (`planUsage` in `hub-status.js`): the Alibaba token plan's tokens and calls by
+  It also carries `planUsage` (`planUsage` in `src/hub-status.js`): the Alibaba token plan's tokens and calls by
   purpose, for today (UTC) and a rolling 7 days, from the same spend log. The plan is a subscription ($0 a call),
   so no dollars. A call is on the plan when its `api_base` contains `token-plan`; the purpose is the key alias
   (`ali-tryout` coding, `assistant-ui-eval` chat, `chat-bakeoff` grading, joined from `LiteLLM_VerificationToken`)
@@ -159,15 +199,15 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   bug-fix's routable issues, and a Cases card from flotilla_cases_open and flotilla_case_moves_total: open by status,
   waiting for your approval, all-time opened and closed); then n8n (up, version and active workflows from its metrics; one card per RFC-0014
   case with its flows' runs (n8n_workflow_*_total) and flotilla's hook calls; the
-  flows in `infra/n8n/flows` and the egress allowlist, read when `gen.sh` runs; Egress 7d from the proxy's log lines). Paused or stopped routines are
+  flows in `infra/n8n/flows` and the egress allowlist, read when `src/gen.sh` runs; Egress 7d from the proxy's log lines). Paused or stopped routines are
   not in the metrics, so they show as grey (nothing recent), not as paused.
 - **Spend tab links** (2026-11-23): the mini LiteLLM UI, the LLM Gateway dashboard, OpenRouter activity and the
   four vendor consoles. The VPS LiteLLM has no UI on the tailnet.
 - **Direct spend on the Spend tab** (since 2026-11-23): calls the mini LiteLLM sends straight to DeepSeek, Qwen
   (Alibaba), Z (GLM) or Kimi (Moonshot), not through OpenRouter.
-  - **Which models count:** `gen.sh` builds `DIRECTMODELS` from `infra/litellm/config.yaml`. That is every alias
+  - **Which models count:** `src/gen.sh` builds `DIRECTMODELS` from `infra/litellm/config.yaml`. That is every alias
     whose `api_base` is one of those vendors' APIs, or a native `deepseek/` `moonshot/` `dashscope/` `zai/` model.
-    A new direct alias appears on the next `gen.sh` with no Hub change.
+    A new direct alias appears on the next `src/gen.sh` with no Hub change.
   - **Where the numbers come from:** the page reads those models' rows from `LiteLLM_DailyUserSpend`
     (`litellm-pg`) for the same completed UTC days.
   - **Where they show:**
@@ -186,7 +226,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
     showing $0. No alert reads it yet.
   - **Not covered:** a low-credit alert for these two, and direct calls through prod's gateway (none so far;
     prod pushes `litellm_model_*` by provider, which the tab does not split by vendor).
-- `briefing-job.js` — the morning briefing (RFC-0008 use case H1), at 07:00 (launchd
+- `src/briefing-job.js` — the morning briefing (RFC-0008 use case H1), at 07:00 (launchd
   `com.homelab.hub-briefing`): needs-you first, then the night (alert changes from Grafana's state
   history, containers started, new GlitchTip issues), numbers, all-green. Every number comes from
   code; the model (`assistant`, the chat route, through the mini's LiteLLM, key `~/hub-briefing-litellm.env`)
@@ -195,21 +235,21 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   pushes the headline to the phone through Home Assistant (`notify.mobile_app_iphone`, token
   `~/home-automation-secrets/ha-token`), records `hub_briefing_last_success_timestamp` (alert
   `hub-briefing-missing`). `node briefing-job.js --dry-run` builds the page without pushing.
-- `hub-engines.js` — the "Docker disk" section in the mini, DGX and X3 columns (operator, 2026-11-27): each
+- `src/hub-engines.js` — the "Docker disk" section in the mini, DGX and X3 columns (operator, 2026-11-27): each
   engine's images, build cache, volumes and containers, what docker counts as reclaimable, and its weekly
   prune (when, what it freed; `docker-prune` on the mini's production engine, `dev-engine-prune` on the X3's
   dev engine; the DGX has none, its vLLM images must stay). The sizes come hourly from
   `mini-metrics/engine-df.py` (`docker_engine_*{box,engine,type}`), run by `mini-metrics/push.sh`,
-  `dgx-scrape/push.sh` (inside its existing SSH) and `infra/x3/x3-host.sh`. Tests: `test_engines.js`.
-- `ci-job.js` + `hub-ci.js` — the CI tab (RFC-0011, phase A). `ci-job.js` runs every 5 minutes (launchd
+  `dgx-scrape/push.sh` (inside its existing SSH) and `infra/x3/x3-host.sh`. Tests: `test/test_engines.js`.
+- `src/ci-job.js` + `src/hub-ci.js` — the CI tab (RFC-0011, phase A). `src/ci-job.js` runs every 5 minutes (launchd
   `com.homelab.hub-ci`), reads only, and writes `www/ci.json` (served at `/ci.json`: `www/` is mounted whole,
-  so `default.conf` needs no change) and the `gh_*` gauges. `hub-ci.js` holds the status semantics (a job
+  so `nginx/default.conf` needs no change) and the `gh_*` gauges. `src/hub-ci.js` holds the status semantics (a job
   waiting over 5 min amber, over 30 min red; a runner offline under 15 min amber, 15 min or more red; a failed
   or timed-out job red; a repo with half of 3 or more jobs failed red; a `ci.json` older than 15 min grey) and
-  draws the tab from `ci.json`; the page computes nothing else. Tests: `test_ci.js` (the module, and the
-  collector over `fixtures-ci/`, saved answers of the real API for the five repos, plus the job as a process
-  against a fake VictoriaMetrics); `test_page.js` runs the tab's page code (routes, fetches, refresh, filters) and
-  checks the wiring in `gen.sh`.
+  draws the tab from `ci.json`; the page computes nothing else. Tests: `test/test_ci.js` (the module, and the
+  collector over `test/fixtures-ci/`, saved answers of the real API for the five repos, plus the job as a process
+  against a fake VictoriaMetrics); `test/test_page.js` runs the tab's page code (routes, fetches, refresh, filters) and
+  checks the wiring in `src/gen.sh`.
   - **The drill-down.** Spend's period row (This month, Last 30 days, Last 7 days, Yesterday; completed UTC
     days, `#ci/<period>`, default 30 days), then cards for the chosen period: runs, jobs, minutes on the self-hosted
     runners (X3 and ci-1) and on GitHub, success rate, median queue wait, estimated GitHub minutes saved, each against the period of the
@@ -266,7 +306,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   - **API budget.** Runs: up to 4 pages of 100 per repo while they are inside 30 days; jobs of a run once (at most
     100 first reads per repo per collection, so a first run backfills 30 days over a few runs); open runs every time.
     Logs as above. `ci.json` lists at most 1000 runs (~0.7 MB); the history is only as old as the collector's reads.
-  - **Fixtures** (`fixtures-ci/`) are `gh api` GETs of 2026-11-26 trimmed to the fields used (runs: sha, first
+  - **Fixtures** (`test/fixtures-ci/`) are `gh api` GETs of 2026-11-26 trimmed to the fields used (runs: sha, first
     line of the commit message, actor; jobs: steps), plus two real job logs (`log-<repo>-<job>.txt`, GitHub-masked,
     one CI-only database password replaced by `***`).
   - **What it reads** (GET only, `api.github.com`), for every chipi repo that runs Actions (15 since 2026-11-27,
@@ -283,7 +323,7 @@ chart/badge deep-links to the matching Grafana dashboard or service.
     and kept in `www/ci-state.json`, which also keeps a ledger of finished jobs for 30 days: the 30 d minutes
     count from the 30 days of runs the collector read (it backfills the newest runs on its first collections).
   - **Token: the assistant's read-only token**, `~/assistant-github-readonly.env` (`GITHUB_TOKEN=...`, the
-    same file `hub-sources.js` reads for Issues; override `HUB_CI_TOKEN_FILE`). No new file. That token must
+    same file `src/hub-sources.js` reads for Issues; override `HUB_CI_TOKEN_FILE`). No new file. That token must
     also cover the runner repos with **Actions: Read** (runs and jobs) and **Administration: Read** (the
     runners list), and the private repos among the rest with Actions: Read (public repos' runs and logs read with any token), both needed and verified on the mini on 2026-11-26 (reported by the operator's check: with the
     permissions missing, the runners and runs endpoints both answered 403; with them, 200 on all five repos). The
@@ -301,9 +341,9 @@ chart/badge deep-links to the matching Grafana dashboard or service.
   - **Install** on the mini: add `com.homelab.hub-ci` to the install loop below, after putting the token's
     new permissions in place; check `/tmp/hub-ci.log` and `www/ci.json`, then `bash gen.sh` for the tab.
     **Rollback:** `sudo launchctl bootout system/com.homelab.hub-ci; sudo rm /Library/LaunchDaemons/com.homelab.hub-ci.plist`,
-    delete the three `gh-*` rules and the CI tab from `gen.sh`; the `gh_*` series age out of VictoriaMetrics,
+    delete the three `gh-*` rules and the CI tab from `src/gen.sh`; the `gh_*` series age out of VictoriaMetrics,
     `www/ci.json` and `www/ci-state.json` can be deleted.
-- `hub-sources.js` — where the jobs read from (the mini's localhost services and token files).
+- `src/hub-sources.js` — where the jobs read from (the mini's localhost services and token files).
 
 Install the jobs (system LaunchDaemons running as the operator, from this checkout, as the
 mini-metrics jobs do):
@@ -315,7 +355,7 @@ done
 # undo: sudo launchctl bootout system/com.homelab.<job>; sudo rm /Library/LaunchDaemons/com.homelab.<job>.plist
 ```
 
-## Reminders (`reminders.json`)
+## Reminders (`config/reminders.json`)
 
 The operator's dated to-dos: a token to renew, a key that expires. Each entry is `text`, `due`
 (`YYYY-MM-DD`), `warn_days` and optionally `link` and `about`. `HubStatus.reminders` decides, from the
@@ -326,37 +366,57 @@ list and the clock: an entry shows from `warn_days` before its date, and is over
 - **The briefing:** in Needs you. Overdue ranks beside a site down, coming beside the fleet's queue.
   The first three items go to the phone with the 07:00 push.
 
-To add one: edit `reminders.json`, push, then run `gen.sh` on the mini. The page embeds the list
-when it is generated; the briefing reads the file at each run. `test_status.js` fails on an entry it
+To add one: edit `config/reminders.json`, push, then on `svc-1` pull and run `bash src/gen.sh`. The page embeds the list
+when it is generated; the briefing reads the file at each run. `test/test_status.js` fails on an entry it
 does not understand, so CI catches a typo.
 
 ## Not in git (on svc-1, gitignored)
-`www/index.html` (generated), `.env`. (`.htpasswd` and `.basic-auth-cred` are left over from the basic auth removed on 2026-10-24.)
+`www/` (everything in it is generated; the page holds the logins table). On the mini, `.htpasswd` and
+`.basic-auth-cred` are left over from the basic auth removed on 2026-10-24.
 
 ## Credentials
 
 GlitchTip, Langfuse, umami and n8n run on svc-1 since ADR-0016 wave 2, and their `.env` files live there. The hub keeps
 only what this page shows or uses, in svc-1's `~/hub-credentials.env` (mode 600, not in git), under the services' own names:
 `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD` (GlitchTip), `LANGFUSE_INIT_USER_EMAIL`,
-`LANGFUSE_INIT_USER_PASSWORD`, `UMAMI_ADMIN_PASSWORD` (the table and `hub-sources.js`'s Umami source), `N8N_OWNER_EMAIL`,
-`N8N_OWNER_PASSWORD`. When one of those logins changes on svc-1, change it here too. The GlitchTip and Grafana tokens
-are still read from `~/signal-fleet/fleet-gateway.env`.
+`LANGFUSE_INIT_USER_PASSWORD`, `UMAMI_ADMIN_PASSWORD` (the table and `src/hub-sources.js`'s Umami source), `N8N_OWNER_EMAIL`,
+`N8N_OWNER_PASSWORD`. When one of those logins changes on svc-1, change it here too.
 
-## Deploy / refresh (run-in-place from the repo — no copy-out)
-On svc-1 since 2026-12-24 12:40Z (ADR-0016 wave 3), from the deploy checkout. `gen.sh` writes `www/index.html` next
-to itself (640 to marko's private group, which nginx joins through `svc-1/40-hub-group.sh`), and the compose mounts it.
-`www/` is gitignored (generated, and the page holds the logins table).
+The other secret files, all marko's, mode 600, in `svc-1`'s home and mounted read-only into `hub-jobs`:
+
+| File | Variable | For |
+|---|---|---|
+| `~/signal-fleet/fleet-gateway.env` | `GRAFANA_TOKEN`, `GLITCHTIP_TOKEN` | alert history and the banner; GlitchTip issues |
+| `~/hub-briefing-litellm.env` | `LITELLM_API_KEY` | the briefing's two-sentence opening |
+| `~/home-automation-secrets/ha-token` | the whole file | Home Assistant: house state, the briefing's phone push |
+| `~/assistant-github-readonly.env` | `GITHUB_TOKEN` | the CI tab (read-only) |
+
+`src/gen.sh` also reads, when it builds the page: the backend's and LiteLLM's `.env` files (Grafana's admin login,
+the LiteLLM master key, for the table), `~/assistant-ui-eval-accounts.env` and `~/homelab-hub.env`.
+
+## Deploy and refresh
+
+On `svc-1`, in `/srv/deploy/agentic-ai-homelab/infra/homelab-home`, after a `git pull`:
+
 ```sh
-# on svc-1, in /srv/deploy/agentic-ai-homelab/infra/homelab-home
-bash gen.sh                    # rebuild www/index.html: run it after a gen.sh or hub-*.js change
-docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d   # (re)start nginx, on 18076
+docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d --build   # the page and hub-jobs
+bash src/gen.sh                                      # rebuild the page after a gen.sh or hub-*.js change
+docker restart hub-jobs                              # pick up a change to the jobs' code (it is bind-mounted)
+docker exec hub-jobs node src/scheduler.js status    # run one job now: status, ci or briefing
 ```
-The three jobs are systemd timers (`svc-1/hub-{status,ci,briefing}.{service,timer}`, installed to
-`/etc/systemd/system`): status and CI every 5 minutes, the briefing at 07:00 Amsterdam time. Their address overrides
-are in `svc-1/hub.env` (no secrets); the secret files are marko's mode-600 files that `hub-sources.js` names, copied
-from the mini. Logs: `journalctl -u hub-status`. On the mini the three LaunchDaemons are booted out and disabled, and
-its page container is stopped; that copy is the rollback until 2026-12-31.
-Reachable at `https://hub.tail6d0ed4.ts.net` (the mini's Caddy, to svc-1's 18076).
+
+- **The page holds the logins table,** so `gen.sh` writes it mode 640 to marko's private group on `svc-1` (600 where
+  the group is shared, as on the mini). `nginx/40-hub-group.sh` puts the container's nginx user into that group
+  (gid 1000) at start; `group_add` alone does not reach nginx's workers.
+- **`hub-jobs`'s docker group** is `svc-1`'s gid 983 (`docker-compose.svc-1.yml`); on another host, use its
+  `stat -c %g /var/run/docker.sock`.
+- **Tests:** `for t in test/test_*.js; do node "$t"; done` (CI runs them on every change to this folder,
+  `.github/workflows/homelab-home.yml`).
+- **Rollback to the mini** (until 2026-12-31): on `svc-1` `docker compose ... stop`; on the mini
+  `docker compose up -d` here and, per job, `sudo launchctl enable system/com.homelab.hub-<job>` then
+  `sudo launchctl bootstrap system /Library/LaunchDaemons/com.homelab.hub-<job>.plist` (the installed plists point
+  at the old paths, so copy `deploy/mini/` over them first); then point Caddy's `hub` route back at
+  `homelab-home:80`.
 
 ## Related
 

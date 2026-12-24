@@ -15,7 +15,7 @@ const HS = require('./hub-status.js');
 const S = require('./hub-sources.js');
 
 const DRY = process.argv.includes('--dry-run');
-const DIR = process.env.HUB_BRIEFING_DIR || path.join(__dirname, 'www/briefing');
+const DIR = process.env.HUB_BRIEFING_DIR || path.join(__dirname, '../www/briefing');
 const PUBLIC = process.env.HUB_PUBLIC || 'https://hub.tail6d0ed4.ts.net';
 const MODEL = process.env.HUB_BRIEFING_MODEL || 'assistant';
 const NOTIFY = process.env.HUB_BRIEFING_NOTIFY || 'mobile_app_iphone';
@@ -152,7 +152,7 @@ async function main() {
   // open new issues are listed; new ones already resolved/ignored only counted (same rule as status.json)
   const allNew = await safe('GlitchTip', () => newErrors(from));
   const errors = allNew ? allNew.filter(HS.isOpen) : null, resolvedNew = allNew ? allNew.length - errors.length : null;
-  const rem = await safe('reminders.json', () => HS.reminders(JSON.parse(fs.readFileSync(process.env.HUB_REMINDERS || path.join(__dirname, 'reminders.json'), 'utf8')), now.getTime()));
+  const rem = await safe('reminders.json', () => HS.reminders(JSON.parse(fs.readFileSync(process.env.HUB_REMINDERS || path.join(__dirname, '../config/reminders.json'), 'utf8')), now.getTime()));
   const needs = needsYou(status, errors || [], rem, noise);
   const green = [];
   if (status.sites && status.sites.state === 'up') green.push('sites ' + status.sites.up + '/' + status.sites.total);

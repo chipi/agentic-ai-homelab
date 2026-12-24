@@ -14,14 +14,14 @@ const HS = require('./hub-status.js');
 const HSLO = require('./hub-slo.js');
 const S = require('./hub-sources.js');
 
-const OUT = process.env.HUB_OUT || path.join(__dirname, 'www/status.json');
+const OUT = process.env.HUB_OUT || path.join(__dirname, '../www/status.json');
 const TIMELINE = path.join(path.dirname(OUT), 'timeline.json'), TIMELINE_DIR = path.join(path.dirname(OUT), 'timeline');
 const TIMELINE_HOURS = 48;
 const ANALYTICS = path.join(path.dirname(OUT), 'analytics.json');
 // www/alert-noise.json: each rule's firings over 7 days, noisy ones first (served at /alert-noise.json)
 const NOISE = path.join(path.dirname(OUT), 'alert-noise.json'), NOISE_DAYS = 7;
 const FLEET = path.join(path.dirname(OUT), 'fleet.json'), FLEET_DIR = path.join(path.dirname(OUT), 'fleet');
-const SLO_CATALOGUE = path.join(__dirname, 'slo-catalogue.json'), SLO = path.join(path.dirname(OUT), 'slo.json');
+const SLO_CATALOGUE = path.join(__dirname, '../config/slo-catalogue.json'), SLO = path.join(path.dirname(OUT), 'slo.json');
 
 // The service levels: slo.json for the page and hub_slo_* gauges for Grafana, from the same numbers. Last,
 // and on its own, so a failure here never touches the rest of the job; it records its own last success.

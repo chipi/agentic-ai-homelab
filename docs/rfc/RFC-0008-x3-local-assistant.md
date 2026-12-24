@@ -117,7 +117,7 @@ Notes:
 ### 0. One source of truth for the hub's semantics
 
 The hub decides what is green, amber or red, what "Needs you" counts, what spend means, in its
-browser JavaScript (`infra/homelab-home/gen.sh`): each function runs the queries, applies the rules
+browser JavaScript (`infra/homelab-home/src/gen.sh`): each function runs the queries, applies the rules
 and draws HTML in one go. A briefing script with its own copies of those queries would drift.
 
 Split deciding from drawing:

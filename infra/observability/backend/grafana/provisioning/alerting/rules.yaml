@@ -1166,7 +1166,7 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: gt, params: [20] } }]
 
-      # --- CI runners (RFC-0011): the collector (infra/homelab-home/ci-job.js) pushes gh_* every 5 minutes ---
+      # --- CI runners (RFC-0011): the collector (infra/homelab-home/src/ci-job.js) pushes gh_* every 5 minutes ---
       # A runner GitHub reports offline for 15 minutes (gh_runner_up 0); one alert per repo and runner.
       # Not in 02:55-03:45Z: GitHub shows the X3 runners offline about 03:05-03:30Z each night while they take
       # jobs (a job sent at 03:15Z on 2026-11-29 started on x3-infra-1 in 2 s and passed; RFC-0011 item 28).

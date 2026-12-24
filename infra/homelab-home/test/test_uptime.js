@@ -6,9 +6,9 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const HubStatus = require('./hub-status.js'); // the page's status semantics (gen.sh inlines the same file)
+const HubStatus = require('../src/hub-status.js'); // the page's status semantics (gen.sh inlines the same file)
 
-const src = fs.readFileSync(path.join(__dirname, 'gen.sh'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '../src/gen.sh'), 'utf8');
 const grab = (name) => {
   const m = src.match(new RegExp('async function ' + name + '\\(\\)\\{[\\s\\S]*?\\n\\}'));
   if (!m) { console.error('FAIL: ' + name + '() not found in gen.sh'); process.exit(1); }

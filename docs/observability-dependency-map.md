@@ -26,7 +26,7 @@ the table below to size the blast radius. Keep this doc current when couplings c
 
 | If you change… | Also breaks / must re-check | Where |
 |---|---|---|
-| **Reprovision Grafana** (fresh volume) | fleet's `GRAFANA_TOKEN` (SA token wiped → 401) · hub alert banner (`GTOK`) · any provisioned SA tokens | `~/signal-fleet/fleet-gateway.env` (mini), `homelab-home/gen.sh:15` |
+| **Reprovision Grafana** (fresh volume) | fleet's `GRAFANA_TOKEN` (SA token wiped → 401) · hub alert banner (`GTOK`) · any provisioned SA tokens | `~/signal-fleet/fleet-gateway.env` (mini), `homelab-home/src/gen.sh:15` |
 | **Reprovision GlitchTip** | ALL projects + DSN keys + API tokens gone → prod player/viewer/orrery DSNs, moss/pyannote/delivery DSNs, fleet `GLITCHTIP_TOKEN` read, fleet project 10 | apps' DSNs, `~/signal-fleet/fleet-read.env` (mini; flotilla `triage/cycle` reads it), `dgx ~/.env` |
 | **Reprovision Umami** | ALL websites + tracking UUIDs gone → deployed site scripts post to nothing · **the `.env` (DB pw + APP_SECRET) if it wasn't restored** → crash-loop on recreate | deployed HTML, `infra/umami/.env` |
 | **Reprovision Langfuse** | projects reseed to `agents` only via INIT env → LiteLLM keys drift → **silent 401 trace loss** | `infra/litellm/.env` ↔ `infra/langfuse/.env` |

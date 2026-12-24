@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, 'gen.sh'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '../src/gen.sh'), 'utf8');
 const m = src.match(/async function hetzner\(\)\{[\s\S]*?\n\}/);
 if (!m) { console.error('FAIL: hetzner() not found in gen.sh'); process.exit(1); }
 
