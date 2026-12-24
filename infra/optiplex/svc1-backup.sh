@@ -23,12 +23,12 @@ if [ -r "$INST" ]; then
 else
   echo "SVC1 BACKUP skip (no Outpost installation file): $INST"
 fi
-# ADR-0016 wave 2's services, as the mini's dump-observability-dbs.sh dumped them there: their config databases, flotilla's
+# ADR-0016 wave 2's services and wave 3's LiteLLM, as the mini's dump-observability-dbs.sh dumped them there: their config databases, flotilla's
 # daily store copies, and the stacks' .env files (gitignored, so this is their off-box copy). A container that is not
 # running is skipped and named; a dump that errors or comes out empty fails the run.
 rc=0
 running=$(docker ps --format '{{.Names}}') || { echo "SVC1 BACKUP FAIL: docker unreachable"; exit 1; }
-for spec in glitchtip-postgres-1:glitchtip:glitchtip umami-db:umami:umami langfuse-postgres-1:postgres:postgres n8n-db:n8n:n8n; do
+for spec in glitchtip-postgres-1:glitchtip:glitchtip umami-db:umami:umami langfuse-postgres-1:postgres:postgres n8n-db:n8n:n8n litellm-postgres:litellm:litellm; do
   c=${spec%%:*}; rest=${spec#*:}; u=${rest%%:*}; db=${rest##*:}
   if ! grep -qx "$c" <<<"$running"; then echo "SVC1 BACKUP skip (not running): $c"; continue; fi
   out="$STAGE/$c.sql.gz"
