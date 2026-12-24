@@ -28,14 +28,25 @@ the admin API (`/model/new` → stored in Postgres) which does **not** write bac
 truth for what's actually routable = **`GET /model/info`**; treat `config.yaml` as
 the versioned baseline, not the complete live list.
 
-## Bring-up (mini, in-place from the repo clone)
+## Bring-up (svc-1, in-place from the deploy checkout)
+
+On `svc-1` since 2026-12-24 08:30Z (ADR-0016 wave 3): the gateway publishes port 18070 on `svc-1`'s tailnet address,
+which the mini's Caddy (`https://litellm.tail6d0ed4.ts.net`) and the mini's `:4001` forward (`infra/svc1-forward`) reach.
+So `http://homelab:4001/v1` still works for prod, the DGX and the mini's env files, and the curl examples below run on
+the mini unchanged. Postgres is on 18071 for the mini's Grafana. The mini's stopped copy is the rollback until
+2026-12-31.
 
 ```sh
-cd ~/agentic-ai-homelab/infra/litellm
-cp .env.example .env   # fill per comments; chmod 600 .env
-docker compose up -d
-curl -s http://localhost:4001/health/liveliness   # -> "I'm alive!"
+cd /srv/deploy/agentic-ai-homelab/infra/litellm
+cp .env.example .env   # fill per comments; chmod 600 .env. On svc-1: LANGFUSE_HOST and SENTRY_DSN on svc-1's 18061 and 18060
+docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+curl -s http://100.108.94.75:18070/health/liveliness   # -> "I'm alive!"
 ```
+
+**Restore** (`svc-1`'s nightly backup holds `litellm-postgres.sql.gz`, a plain `pg_dump`): create Grafana's role first
+(`CREATE ROLE grafana_ro LOGIN PASSWORD '<LITELLM_PG_RO_PASSWORD>'`), since a dump has no roles; without it the
+dump's 79 `GRANT`s to it fail. Tested 2026-12-24: snapshot 0d3151f1 restored with the live row counts (33 keys,
+217,454 spend logs, 37 models).
 
 ## Virtual keys (per-consumer budgets — the money backstop)
 
@@ -136,13 +147,12 @@ call 401s with a body naming `LiteLLM_VerificationTokenTable`.
   runtime), project `litellm` (created via the django-shell pattern, see
   the handover).
 - **Metrics**: `litellm-postgres-exporter` on `127.0.0.1:9189` (scraped by
-  the mini's alloy like the other stacks' exporters); LiteLLM's own
+  `svc-1`'s Alloy, `hosts/optiplex/config.alloy`); LiteLLM's own
   Prometheus endpoint is enterprise-gated upstream — spend/health truth
   lives in the DB + Langfuse, and the `litellm-gateway-down` alert probes
   the DB exporter and, since 2026-11-28, the gateway's `/health/liveliness`
   (the mini's `service_up{service="litellm"}`); either one down fires.
-- **Logs**: container json logs, collected by the mini's existing
-  alloy docker pipeline.
+- **Logs**: container json logs, collected by `svc-1`'s Alloy docker pipeline.
 
 ## Consumers today
 

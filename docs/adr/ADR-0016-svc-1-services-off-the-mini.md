@@ -91,7 +91,11 @@ later (below); the tailnet grants are chipi/infra#178.
        backend 18072-18075), the watchdog, a restic restore test. No policy change: at each cutover `svc1-forward`
        takes the mini's old port (4001, 8428, 9428, 10428) on to `svc-1`, so prod's and the DGX's raw callers keep
        working until infra moves them to the tailnet names.
-    2. LiteLLM (0.9 GB of Postgres, about 5-10 min for every client).
+    2. LiteLLM (0.9 GB of Postgres, about 5-10 min for every client). **Moved 2026-12-24:** down 08:28:29-08:30:11Z
+       (the volume copied in 81 s), port 18070 (18071 its Postgres). It needed a grant after all: `svc-1` reaches
+       the DGX's model ports only since chipi/infra#181. n8n's stand-in proxy is gone; the gateway joins
+       `litellm_clients` on `svc-1` itself. The hub's Spend tabs read its database by `docker exec` and are empty
+       until the hub moves.
     3. The backend (14.5 GB, ingest, dashboards and alerting down about 10-30 min). The mini's Alloy and its
        about 13 `localhost:8428`/`:9428` jobs move to the tailnet names.
     4. The hub, its jobs with it (operator): the inputs that stay on the mini are read over the tailnet.
