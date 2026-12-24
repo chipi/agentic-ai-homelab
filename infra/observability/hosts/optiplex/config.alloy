@@ -79,6 +79,28 @@ prometheus.scrape "langfuse_postgres" {
   scrape_interval = "30s"
 }
 
+// n8n (N8N_METRICS=true) through its front on svc-1's tailnet address, n8n itself being on internal networks only.
+// up{job="n8n"} == 0 fires the generic infra-target-down.
+discovery.relabel "svc1_n8n" {
+  targets = [{ __address__ = "100.108.94.75:18064", box = sys.env("ALLOY_INSTANCE") }]
+  rule {
+    source_labels = ["box"]
+    regex         = "svc-1"
+    action        = "keep"
+  }
+  rule {
+    regex  = "box"
+    action = "labeldrop"
+  }
+}
+
+prometheus.scrape "n8n" {
+  targets         = discovery.relabel.svc1_n8n.output
+  forward_to      = [prometheus.relabel.instance.receiver]
+  job_name        = "n8n"
+  scrape_interval = "30s"
+}
+
 // Warnings and worse (PRIORITY 0-4, ORed by journald) from every unit and the kernel: OOM kills, NVMe and
 // filesystem errors, a failed unit, a runner engine that crashes. The full journal stays on the box (its size
 // is capped by bootstrap.sh); info-level lines from the CI runners would be most of the volume.

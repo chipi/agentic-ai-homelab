@@ -65,8 +65,8 @@ https://translate.tail6d0ed4.ts.net {
 
 # The second brain's three read-only MCP servers, for the chat UIs on the X3 (Open WebUI tool servers).
 # Each checks its own bearer token. Only these three paths pass; everything else on n8n's port stays
-# unreachable. The library is on library_ui (infra/second-brain); docs and tasks are n8n MCP flows over
-# n8n_ui. Streaming responses: no encode.
+# unreachable. The library is sb-mcp, docs and tasks are n8n MCP flows; on svc-1 since 2026-12-24 (ADR-0016 wave 2),
+# through their fronts. Streaming responses: no encode.
 https://second-brain.tail6d0ed4.ts.net {
 	bind tailscale/second-brain
 	handle /mcp {
@@ -74,10 +74,10 @@ https://second-brain.tail6d0ed4.ts.net {
 		reverse_proxy 100.108.94.75:18065
 	}
 	handle /mcp/case1-docs {
-		reverse_proxy n8n:5678
+		reverse_proxy 100.108.94.75:18064
 	}
 	handle /mcp/case1-tasks {
-		reverse_proxy n8n:5678
+		reverse_proxy 100.108.94.75:18064
 	}
 	handle {
 		respond 404
@@ -188,5 +188,6 @@ https://n8n.tail6d0ed4.ts.net {
 	bind tailscale/n8n
 	@webhooks path /webhook/* /webhook-test/* /webhook-waiting/*
 	respond @webhooks 404
-	reverse_proxy n8n:5678
+	# on svc-1 since 2026-12-24 (ADR-0016 wave 2): n8n's front (infra/n8n/docker-compose.svc-1.yml)
+	reverse_proxy 100.108.94.75:18064
 }
