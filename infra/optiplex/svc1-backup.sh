@@ -44,7 +44,7 @@ if grep -qx flotillad <<<"$running"; then
 else echo "SVC1 BACKUP skip (not running): flotillad"; fi
 [[ " ${paths[*]} " == *" $STAGE "* ]] || paths+=("$STAGE")
 while IFS= read -r e; do paths+=("$e"); done < <(find "$DEPLOY/infra" -name .env -type f)
-for f in "$HOME/n8n/owner.env" "$HOME/.config/second-brain"; do [ -e "$f" ] && paths+=("$f"); done
+for f in "$HOME/n8n/owner.env" "$HOME/umami/.env" "$HOME/.config/second-brain"; do [ -e "$f" ] && paths+=("$f"); done
 [ "$rc" = 0 ] || { echo "SVC1 BACKUP FAIL: a wave 2 dump failed; no snapshot taken"; exit 1; }
 # Through the mini's Caddy (tag:homelab-svc:443), as optiplex-host.sh and Alloy push; svc-1 has no grant to the raw port.
 BACKUP_VM_URL="${BACKUP_VM_URL:-https://vm.tail6d0ed4.ts.net/api/v1/import/prometheus}" \
