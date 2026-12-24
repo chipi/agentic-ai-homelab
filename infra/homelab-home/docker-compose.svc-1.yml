@@ -7,4 +7,5 @@ services:
     ports: !override
       - "100.108.94.75:18076:80"
     # gen.sh writes index.html 640 marko:marko (it holds the logins table); nginx reads it through marko's group
-    group_add: ["1000"]
+    volumes:
+      - ./svc-1/40-hub-group.sh:/docker-entrypoint.d/40-hub-group.sh:ro
