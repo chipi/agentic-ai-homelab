@@ -269,9 +269,10 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   // capacity: every host, the X3 included (2026-11-04), from node metrics with its instance label
   const capAsked = [];
   const cap = await HS.capacity({ now: NOW, q: async e => { capAsked.push(e); return [vec(42)]; } });
-  check('capacity: mini, dgx, prod, x3 and ci-1, each with disk free and memory used', ['mini', 'dgx', 'prod', 'x3', 'ci-1'].every(b => cap[b] && cap[b].diskFreePct === 42 && cap[b].memUsedPct === 42), cap);
+  check('capacity: mini, dgx, prod, x3, ci-1 and svc-1, each with disk free and memory used', ['mini', 'dgx', 'prod', 'x3', 'ci-1', 'svc-1'].every(b => cap[b] && cap[b].diskFreePct === 42 && cap[b].memUsedPct === 42), cap);
   check('capacity: the X3 reads its own instance', capAsked.some(e => /instance="x3",mountpoint="\/"/.test(e)) && capAsked.some(e => /MemAvailable_bytes\{instance="x3"\}/.test(e)), capAsked.filter(e => /x3/.test(e)));
   check('capacity: ci-1 reads its own instance', capAsked.some(e => /instance="ci-1",mountpoint="\/"/.test(e)) && capAsked.some(e => /MemAvailable_bytes\{instance="ci-1"\}/.test(e)), capAsked.filter(e => /ci-1/.test(e)));
+  check('capacity: svc-1 reads its own instance', capAsked.some(e => /instance="svc-1",mountpoint="\/"/.test(e)) && capAsked.some(e => /MemAvailable_bytes\{instance="svc-1"\}/.test(e)), capAsked.filter(e => /svc-1/.test(e)));
 
   // assistantSpend: the Spend tab's windows (completed UTC days), the chat route split by api_base
   const sqls = [];

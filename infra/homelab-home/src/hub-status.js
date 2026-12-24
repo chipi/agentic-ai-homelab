@@ -199,6 +199,10 @@
         diskFreePct: await pct('100*node_filesystem_avail_bytes{instance="ci-1",mountpoint="/"}/node_filesystem_size_bytes{instance="ci-1",mountpoint="/"}'),
         memUsedPct: await pct('100-node_memory_MemAvailable_bytes{instance="ci-1"}/node_memory_MemTotal_bytes{instance="ci-1"}*100'),
       },
+      'svc-1': {
+        diskFreePct: await pct('100*node_filesystem_avail_bytes{instance="svc-1",mountpoint="/"}/node_filesystem_size_bytes{instance="svc-1",mountpoint="/"}'),
+        memUsedPct: await pct('100-node_memory_MemAvailable_bytes{instance="svc-1"}/node_memory_MemTotal_bytes{instance="svc-1"}*100'),
+      },
     };
   }
 
