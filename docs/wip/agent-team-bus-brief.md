@@ -109,3 +109,43 @@ during a real batch. If that doesn't change how they work, stop there.
 - **The Slack app:** is it wired? `docs/security.md` "Not covered" says the channel is built but has no app yet.
 - **Tool names:** do the five tools fit ADR-0015's MCP design, and the T3 test's tool list?
 - **Cost:** what does it take to build, and in what order?
+
+## Flotilla's assessment (2026-12-25)
+
+**It fits flotilla, with two changes:** claims get a table of their own, and the five tools need an amendment to
+ADR-0015 first.
+
+1. **Holds can't serve as claims.** A hold has an owner and an expiry (`holds`: actor, until, lifted_at), but it is a
+   brake: it stops flotilla's own fleets acting on that target. Releasing one early is an "unhold", which MCP must not
+   offer. Claims get their own table: target, owner (from the token), lease_until, released_at. Only the owner renews
+   a claim, and a lapsed lease frees it.
+2. **The Slack app isn't wired.** The relay code exists, but no app has been created and no host agent holds the
+   connector role. Until it is wired, the operator reads posts to `operator` in flotilla's UI or CLI.
+3. **ADR-0015 and the T3 test.**
+   - The tool names follow flotilla's snake_case: `team_post`, `team_inbox`, `team_ack`, `team_claim`,
+     `team_release`. None of them uses a word from the T3 test's banned list, so the test passes once they're added
+     to its expected list.
+   - ADR-0015 decision 1 allows only read tools and tightening action tools. Posts, acks and claims are a third kind,
+     coordination writes. They need an amendment (or a new ADR) that sets their limits: append-only, the sender from
+     the token, and no effect on cases, plans, autonomy or holds. Each tool also needs its action in
+     `internal/api/authorize.go`, open to the agent role.
+   - `team_inbox` output carries flotilla's taint mark for untrusted text (T1). There is no `team_*` approval tool,
+     and "answer" is already on the banned list.
+4. **The order:**
+   1. the ADR-0015 amendment, the operator's decision;
+   2. the store: a messages table (append-only, with thread depth and expiry), a claims table and a read position per
+      caller, in one schema migration;
+   3. the API, with events, authorization and a per-sender hourly cap on posts;
+   4. the MCP tools with their tests: the sender comes from the token, messages are append-only, a lapsed lease frees
+      its claim, only the owner renews, and the T3 list;
+   5. one token per harness and machine, the operator's step;
+   6. the cheapest proof, as above;
+   7. only then, the Claude Code hook and the Slack relay.
+
+   Steps 2 to 4 are one flotilla PR, and step 1 comes before it.
+
+**Not yet covered by this assessment:**
+
+- whether opencode, Codex and Cursor can reach flotilla's `/mcp` endpoint with a bearer token;
+- hooks in those harnesses;
+- the storage cost of messages over time, since no expiry policy is decided.
