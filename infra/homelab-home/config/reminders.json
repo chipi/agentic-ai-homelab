@@ -33,5 +33,12 @@
     "warn_days": 4,
     "link": "https://github.com/chipi/closelistening-player/settings/actions/runners",
     "about": "offline since 2026-12-23 ~12:50Z; GitHub removes a self-hosted runner after 14 days offline, then each needs register.sh (infra/x3/ci-runner/standby.sh, needs the operator's sudo)"
+  },
+  {
+    "text": "Cap svc-1's 33 uncapped containers (VictoriaTraces, VictoriaMetrics, LiteLLM, Langfuse and the rest) at about twice their 7-day peak working set, from svc-1's cAdvisor (collecting since 2026-12-25)",
+    "due": "2027-01-01",
+    "warn_days": 2,
+    "link": "https://grafana.tail6d0ed4.ts.net/d/containers-cadvisor/containers-e28094-cadvisor",
+    "about": "svc-1 runs most services since ADR-0016; one uncapped runaway can starve the box. Sizing needs a week of data: caps from 3 hours would cause OOM kills"
   }
 ]
