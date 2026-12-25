@@ -162,6 +162,7 @@ nav:
     - OptiPlex rollout: wip/optiplex-rollout.md
     - svc-1 plan: wip/svc-1-plan.md
     - "lean-ctx: still useful? (2026-12-19)": wip/lean-ctx-usefulness-2026-12-19.md
+    - "Agent team bus: brief for flotilla (2026-12-25)": wip/agent-team-bus-brief.md
   - History:
     - Overview: history/README.md
     - "0001 — Genesis": history/0001-genesis.md

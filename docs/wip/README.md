@@ -11,6 +11,8 @@ here is tracked in git, so it's findable and diffable.
 - `svc-1-plan.md` — what moves from the Mac mini to `svc-1`, in three waves (proposal, 2026-12-23).
 - `lean-ctx-usefulness-2026-12-19.md` — whether lean-ctx still earns its place: what it really does to the
   agents' context (transcripts and a with/without run), what it costs, and options.
+- `agent-team-bus-brief.md`: how agents from every harness and account could work as one team (messages and
+  claims in flotilla's MCP, Slack as the operator's window), with the advisor's review; for flotilla to assess.
 - `lean_ctx_measure.py` — the lean-ctx numbers for any window of sessions (baseline and the governor re-measurement,
   due on or after 2027-01-04).
 - `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (open in `NEXT_STEPS.md`).
