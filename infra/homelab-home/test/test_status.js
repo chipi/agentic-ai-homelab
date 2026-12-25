@@ -145,6 +145,10 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   check('errors: without a GlitchTip source (the page) it says so, no throw', nosrc.ok === false && nosrc.reason, nosrc);
   const win = await HS.newIssues({ glitchtip: async () => issues }, NOW - 700);
   check('newIssues: the window is the caller\'s (the briefing\'s overnight)', win.map(x => x.id).join() === 'NEW-2', win);
+  // ADR-0017: the stage's GlitchTip projects are <prod project>-stage; the hub's lists and the briefing are prod's
+  const withStage = issues.concat([{ id: '9', shortId: 'STAGE-1', title: 'stage boom', count: '3', status: 'unresolved', firstSeen: new Date((NOW - 600) * 1000).toISOString(), project: { slug: 'player-api-stage' } }]);
+  const ws = await HS.newIssues({ glitchtip: async () => withStage }, NOW - 700);
+  check('newIssues: issues in a -stage project are left out', !ws.some(x => x.project === 'player-api-stage') && ws.map(x => x.id).join() === 'NEW-2', ws);
 
   // alertChanges + timeline (H7): every event carries its source and a reference; a failing source is named
   const ms = sec => sec * 1000;

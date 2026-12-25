@@ -383,7 +383,7 @@
   // p95 of what users wait for, from the APIs' access log lines ("-> 200 in 15.7ms trace=..."), which
   // carry the path, so the background calls can be left out (the route-less histogram cannot).
   const BG_PATH = '^(/internal/|/api/health|/metrics|/api/app/auth/status|/api/app/version)';
-  const ACCESS = 'container:~"(player-api|operator-api|compose-api)-1" "trace=" | extract "] - <method> <path> -> <status> in <ms>ms trace=" | filter -path:~"' + BG_PATH + '"';
+  const ACCESS = 'container:~"(player-api|operator-api|compose-api)-1" -environment:stage "trace=" | extract "] - <method> <path> -> <status> in <ms>ms trace=" | filter -path:~"' + BG_PATH + '"';
   const appP95 = async (src, ranges, w, spans) => {
     const q = async (a, b, by) => src.vl('_time:[' + Math.floor(a) + ', ' + Math.floor(b) + '] ' + ACCESS + ' | stats ' + (by ? 'by (_time:' + (w.step === HOUR ? '1h' : '1d') + ') ' : '') + 'quantile(0.95, ms) as p');
     const rangesV = [];
@@ -414,7 +414,7 @@
     return { rows, foot: dep.length ? 'API deploys in the period: ' + dep.join(', ') + '. A route\'s change across one compares two builds.' : 'No API deploy in the period.' };
   };
   // VictoriaTraces (psycopg spans, the statement's parameterised text: no values are captured)
-  const PSY = 'scope_name:"opentelemetry.instrumentation.psycopg"';
+  const PSY = 'scope_name:"opentelemetry.instrumentation.psycopg" "resource_attr:deployment.environment":="prod"';
   const tRange = (a, b) => '_time:[' + Math.floor(a) + ', ' + Math.floor(b) + '] ';
   const sqlRows = async (src, br) => {
     const [a, b] = br.ranges[0];
@@ -431,7 +431,7 @@
   // trace id to the sum of its psycopg spans.
   const dbShareRows = async (src, br) => {
     const [a, b] = br.ranges[0];
-    const r = await src.vt(tRange(a, b) + 'kind:2 "resource_attr:service.name":in("player-api","operator-public-api","podcast-api") "span_attr:http.route":* | fields trace_id, "resource_attr:service.name", "span_attr:http.route", duration'
+    const r = await src.vt(tRange(a, b) + 'kind:2 "resource_attr:deployment.environment":="prod" "resource_attr:service.name":in("player-api","operator-public-api","podcast-api") "span_attr:http.route":* | fields trace_id, "resource_attr:service.name", "span_attr:http.route", duration'
       + ' | join by (trace_id) (' + tRange(a, b) + PSY + ' | stats by (trace_id) sum(duration) db)'
       + ' | stats by ("resource_attr:service.name", "span_attr:http.route") count() n, sum(duration) t, sum(db) db | sort by (t desc) | limit 10');
     return { rows: r.map(x => {
@@ -439,7 +439,7 @@
       return [esc(svcName(x['resource_attr:service.name'])) + ' <code>' + esc(x['span_attr:http.route']) + '</code>', fmt(n), fmt(t, 's'), fmt(t / n, 's'), fmt(db, 's'), t ? fmt(db / t, '%') : '&mdash;'];
     }) };
   };
-  const MCPJ = 'job=~"player_mcp|player_obs"';
+  const MCPJ = 'job=~"player_mcp|player_obs",environment!="stage"';
   // Per tool: calls, mean and p95 of an MCP server's histogram, the p95 against the comparison.
   const toolRows = o => async (src, br) => {
     const [a, b] = br.ranges[0], w = win(a, b), key = m => (o.server ? o.server(m) + '|' : '|') + m.tool;

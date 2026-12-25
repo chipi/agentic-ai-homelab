@@ -211,7 +211,8 @@
   // parsed API response; the page has no GlitchTip token, so it never calls this.
   async function newIssues(src, from) {
     const list = await src.glitchtip('/api/0/organizations/homelab/issues/?query=&limit=100&sort=-first_seen');
-    return list.filter(i => i.firstSeen && Date.parse(i.firstSeen) / 1000 >= from)
+    // the stage's projects (<prod project>-stage, ADR-0017) are not the hub's or the briefing's to list
+    return list.filter(i => i.firstSeen && Date.parse(i.firstSeen) / 1000 >= from && !/-stage$/.test((i.project || {}).slug || ''))
       .map(i => ({ id: i.shortId, project: (i.project || {}).slug || null, title: i.title, count: +i.count || 0,
                    firstSeen: i.firstSeen, status: i.status || null, link: 'https://glitchtip.tail6d0ed4.ts.net/homelab/issues/' + i.id }));
   }

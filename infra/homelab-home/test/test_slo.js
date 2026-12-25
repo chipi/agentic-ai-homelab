@@ -85,6 +85,15 @@ const near = (a, b, eps = 1e-6) => a != null && Math.abs(a - b) < eps;
 
   // the catalogue file
   const file = JSON.parse(fs.readFileSync(path.join(__dirname, '../config/slo-catalogue.json'), 'utf8'));
+  // ADR-0017: the stage writes Close Listening's jobs and services into the same stores (environment=stage). A prod SLO
+  // on those signals pins prod or leaves the stage out.
+  {
+    const shared = /player_mcp|player_obs|player-api|operator-api|operator-public-api|compose-api|podcast-api|podcast_pipeline|podcast_digest|job="postgres"|closelistening_pg/;
+    const pinned = /instance="prod-podcast"|environment!="stage"|environment="prod"/;
+    const rows = Array.isArray(file) ? file : Object.values(file).find(Array.isArray);
+    const leaks = rows.filter(x => { const q = Object.values(x).filter(v => typeof v === 'string').join(' '); return shared.test(q) && !pinned.test(q); }).map(x => x.id);
+    check('catalogue: no SLO on a stage-shared signal reads the stage', leaks.length === 0, leaks);
+  }
   check('catalogue: slo-catalogue.json passes the check (fields, objective, [window], gate, unique)', SLO.lint(file).length === 0, SLO.lint(file));
   check('catalogue: three groups, apps only cl / orrery / evals / web', new Set(file.map(e => e.group)).size === 3 && file.every(e => !e.app || ['cl', 'orrery', 'evals', 'web'].includes(e.app)), [...new Set(file.map(e => e.group))]);
   check('catalogue: links are a hub anchor or the tailnet Grafana', file.every(e => /^#|^https:\/\/grafana\.tail6d0ed4\.ts\.net\//.test(e.link)), file.filter(e => !/^#|^https:\/\/grafana\.tail6d0ed4\.ts\.net\//.test(e.link)).map(e => e.link));

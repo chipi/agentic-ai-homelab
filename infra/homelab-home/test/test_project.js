@@ -360,5 +360,19 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     assert.ok(/podcast_pipeline_run_avg_transcribe_seconds_sum/.test(s.num) && /_count/.test(s.den) && /per feed per run/.test(s.help));
   });
 
+  // Close Listening's stage (ADR-0017) writes the same jobs, services and container names as prod into the same stores,
+  // labelled environment=stage. Every query the prod page makes on those signals must pin prod or leave stage out.
+  await t('cl: no query on a signal the stage shares can read the stage', async () => {
+    const q = [];
+    const src = { now: () => NOW,
+      async vmAt(e) { q.push(e); return 1; }, async vmRange(e) { q.push(e); return []; }, async vmVec(e) { q.push(e); return []; },
+      async sql() { return []; }, async vl(e) { q.push(e); return []; }, async vt(e) { q.push(e); return []; } };
+    await P.render({ innerHTML: '' }, P.APPS.cl, '7d', 'prev', src, 'all');
+    const shared = /player_mcp|player_obs|player-api|operator-api|operator-public-api|compose-api|podcast-api|psycopg|job="postgres"|podcast_pipeline|podcast_digest/;
+    const pinned = /instance="prod-podcast"|instance:prod-podcast|environment!="stage"|-environment:stage|deployment\.environment":!="stage"|deployment\.environment":="prod"/;
+    const leaks = [...new Set(q.filter(e => shared.test(e) && !pinned.test(e)))];
+    assert.deepStrictEqual(leaks, [], leaks.length + ' queries read the stage too:\n' + leaks.join('\n'));
+  });
+
   console.log('PASS', n, 'tests');
 })();
