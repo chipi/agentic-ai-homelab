@@ -50,6 +50,48 @@
       "reports": "operator viewer web dev runs (podcast_scraper b647d1633: environment dev, tag worktree). Master copy of the DSN ~/glitchtip/gi-kg-viewer-dev.env on the mini (mode 600)"
     },
     {
+      "slug": "podcast-api-stage",
+      "team": "podcast",
+      "platform": "python",
+      "reports": "podcast API on Close Listening's stage (ADR-0017, svc-1). DSN on svc-1: ~/stage-cl/glitchtip-dsns.env (mode 600)"
+    },
+    {
+      "slug": "podcast-pipeline-stage",
+      "team": "podcast",
+      "platform": "python",
+      "reports": "podcast pipeline on Close Listening's stage (ADR-0017, svc-1). DSN on svc-1: ~/stage-cl/glitchtip-dsns.env (mode 600)"
+    },
+    {
+      "slug": "gi-kg-viewer-stage",
+      "team": "podcast",
+      "platform": "javascript-vue",
+      "reports": "operator viewer web on Close Listening's stage (ADR-0017, svc-1). DSN on svc-1: ~/stage-cl/glitchtip-dsns.env (mode 600)"
+    },
+    {
+      "slug": "player-stage",
+      "team": "podcast",
+      "platform": "javascript-vue",
+      "reports": "player web on Close Listening's stage (ADR-0017, svc-1). DSN on svc-1: ~/stage-cl/glitchtip-dsns.env (mode 600)"
+    },
+    {
+      "slug": "player-api-stage",
+      "team": "podcast",
+      "platform": "python",
+      "reports": "player API on Close Listening's stage (ADR-0017, svc-1). DSN on svc-1: ~/stage-cl/glitchtip-dsns.env (mode 600)"
+    },
+    {
+      "slug": "player-mcp-stage",
+      "team": "podcast",
+      "platform": "python",
+      "reports": "player MCP on Close Listening's stage (ADR-0017, svc-1). DSN on svc-1: ~/stage-cl/glitchtip-dsns.env (mode 600)"
+    },
+    {
+      "slug": "player-obs-stage",
+      "team": "podcast",
+      "platform": "python",
+      "reports": "player obs on Close Listening's stage (ADR-0017, svc-1). DSN on svc-1: ~/stage-cl/glitchtip-dsns.env (mode 600)"
+    },
+    {
       "slug": "podcast-pipeline-dev",
       "team": "podcast",
       "platform": "python",
