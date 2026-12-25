@@ -46,6 +46,13 @@ each service is a real Tailscale host (no `tailscale serve`). Access by node FQD
 | VictoriaTraces | `https://vtraces.tail6d0ed4.ts.net` |
 | Homelab hub (start page) | `https://hub.tail6d0ed4.ts.net` |
 
+**From a rootless Docker engine on svc-1** (the stages, ADR-0017), set `dns: [100.100.100.100]` on every service. Then
+the TLS names above resolve and answer. With the engine's default DNS they don't: the container's `resolv.conf` lists
+the LAN's `192.168.0.1` before `100.100.100.100`, musl asks both, and the LAN's NXDOMAIN wins, so curl exits 6.
+Public names still resolve with `100.100.100.100`. Tested by infra from rehearsal's engine on 2026-12-25: vm over TLS
+returned 200 and pypi.org 200. The raw ports (`100.108.94.75:18061`, `:18072`, `:18073`, `:18074`) answer 200 either
+way.
+
 See [`infra/reverse-proxy/`](https://github.com/chipi/agentic-ai-homelab/blob/main/infra/reverse-proxy/) for the Caddyfile + [`docs/observability-dependency-map.md`](https://github.com/chipi/agentic-ai-homelab/blob/main/docs/observability-dependency-map.md) for the architecture.
 
 ## How `homelab` works on FREE Tailscale (device name, not a custom record)
