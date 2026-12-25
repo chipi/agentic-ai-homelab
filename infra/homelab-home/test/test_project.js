@@ -240,7 +240,7 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
 
   await t('every app: bands with metrics, each metric a label and a query in the right form', () => {
     for (const a of Object.values(P.APPS)) {
-      assert.ok(a.bands.length && a.umamiDomains.length, a.id);
+      assert.ok(a.bands.length && (a.umamiDomains.length || !a.bands.some(b => b.metrics.some(m => m.agg))), a.id);
       for (const b of a.bands) {
         assert.ok(b.metrics.length, a.id + '/' + b.title);
         for (const m of b.metrics) {
@@ -372,6 +372,34 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     const pinned = /instance="prod-podcast"|instance:prod-podcast|environment!="stage"|-environment:stage|deployment\.environment":!="stage"|deployment\.environment":="prod"/;
     const leaks = [...new Set(q.filter(e => shared.test(e) && !pinned.test(e)))];
     assert.deepStrictEqual(leaks, [], leaks.length + ' queries read the stage too:\n' + leaks.join('\n'));
+  });
+
+  // The refactor of the cl page into a per-environment factory must not move one prod query.
+  const recorder = () => { const q = []; return { q, src: { now: () => NOW,
+    async vmAt(e) { q.push(e); return 1; }, async vmRange(e) { q.push(e); return []; }, async vmVec(e) { q.push(e); return []; },
+    async sql(e) { q.push(e); return []; }, async vl(e) { q.push(e); return []; }, async vt(e) { q.push(e); return []; } } }; };
+  await t('cl: the prod page makes exactly the queries of test/fixtures-project/cl-queries.json', async () => {
+    const r = recorder();
+    await P.render({ innerHTML: '' }, P.APPS.cl, '7d', 'prev', r.src, 'all');
+    const want = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures-project', 'cl-queries.json'), 'utf8'));
+    assert.deepStrictEqual([...new Set(r.q)].sort(), want);
+  });
+
+  await t('cl-stage: every Close Listening query pins the stage, none reads prod', async () => {
+    const app = P.APPS['cl-stage'];
+    assert.strictEqual(app.name, 'Close Listening stage');
+    assert.deepStrictEqual(app.bands.map(b => b.title), ['Delivery', 'Database', 'Assistant tools (MCP)', 'Jobs']);
+    assert.ok(app.bands.every(b => b.link === 'https://grafana.tail6d0ed4.ts.net/explore' && /^The stage on svc-1\./.test(b.note) && b.metrics.every(m => !m.panel)), 'a band links a prod dashboard, or lacks the "the stage on svc-1" note');
+    for (const dom of [app.umamiDomains]) assert.deepStrictEqual(dom, []);
+    const r = recorder();
+    await P.render({ innerHTML: '' }, app, '7d', 'prev', r.src, 'all');
+    const cl = /http_request|container_start|pg_stat|pg_database|mcp_tool|player_mcp|player_obs|podcast_pipeline|podcast_digest|player-api|operator-api|compose-api|psycopg|deployment\.environment|Multi-feed|enricher/;
+    const pin = /instance="stage-cl"|environment="stage"|instance:stage-cl|environment:stage|"resource_attr:deployment\.environment":="stage"/;
+    const seen = [...new Set(r.q)], mine = seen.filter(e => cl.test(e));
+    assert.ok(mine.length > 30, 'only ' + mine.length + ' stage queries seen');
+    assert.deepStrictEqual(mine.filter(e => !pin.test(e)), [], 'unpinned stage queries');
+    assert.deepStrictEqual(seen.filter(e => /prod-podcast|="prod"|podcast-prod|!="stage"|-environment:stage/.test(e)), [], 'stage queries that name prod');
+    assert.deepStrictEqual(seen.filter(e => /umami|cloudflare|pagespeed|langfuse|probe_/.test(e)), [], 'queries on signals the stage has none of');
   });
 
   console.log('PASS', n, 'tests');

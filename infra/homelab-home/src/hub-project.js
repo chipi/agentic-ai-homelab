@@ -363,16 +363,14 @@
     { id: 'probe_s', label: 'Response time', unit: 's', up: false, chart: true, panel: ['prod-uptime', 4], help: 'Mean time of the probe request (DNS, TLS, first byte), all the hosts',
       expr: 'avg(avg_over_time(probe_duration_seconds{job="site-probe",run_id="",host=~"' + hostRe(hosts) + '"}[$W]))' }];
 
-  const CL = 'instance="prod-podcast"';
-  const PG = CL + ',job="postgres",datname="closelistening"';
   // Background calls the apps make on their own (health checks, the outbox poll, auth and version
   // polls, internal MCP checks): left out of "App requests".
   const BG = 'handler!~"/internal/.*|/api/health|/metrics|/api/app/auth/status|/api/app/version"';
-  const nightlyRows = async (src, lo, hi) => {
+  const nightlyRows = o => async (src, lo, hi) => {
     // The nightly's run container (compose-pipeline-llm-run-*, cadvisor, VictoriaMetrics: 6 months):
     // per UTC day the first one started 00:00-02:00Z, its lifetime in hours. The enrichment
     // container that follows it is shorter and later, so it is never the first.
-    const days = Math.max(1, Math.ceil((hi - lo) / DAY)), L = 'container_start_time_seconds{' + CL + ',name=~"compose-pipeline-llm-run-.*"}';
+    const days = Math.max(1, Math.ceil((hi - lo) / DAY)), L = 'container_start_time_seconds{' + o.sel + ',name=~"compose-pipeline-llm-run-.*"}';
     const life = await src.vmVec('max by (name) (max_over_time(timestamp(' + L + ')[' + days + 'd:5m])) - max by (name) (max_over_time(' + L + '[' + days + 'd]))', hi);
     const start = await src.vmVec('max by (name) (max_over_time(' + L + '[' + days + 'd]))', hi);
     const st = {}; start.forEach(x => st[x.metric.name] = +x.value[1]);
@@ -383,9 +381,10 @@
   // p95 of what users wait for, from the APIs' access log lines ("-> 200 in 15.7ms trace=..."), which
   // carry the path, so the background calls can be left out (the route-less histogram cannot).
   const BG_PATH = '^(/internal/|/api/health|/metrics|/api/app/auth/status|/api/app/version)';
-  const ACCESS = 'container:~"(player-api|operator-api|compose-api)-1" -environment:stage "trace=" | extract "] - <method> <path> -> <status> in <ms>ms trace=" | filter -path:~"' + BG_PATH + '"';
-  const appP95 = async (src, ranges, w, spans) => {
-    const q = async (a, b, by) => src.vl('_time:[' + Math.floor(a) + ', ' + Math.floor(b) + '] ' + ACCESS + ' | stats ' + (by ? 'by (_time:' + (w.step === HOUR ? '1h' : '1d') + ') ' : '') + 'quantile(0.95, ms) as p');
+  // prod's logs are told from the stage's by -environment:stage; the stage's by its own labels
+  const ACCESS = o => 'container:~"(player-api|operator-api|compose-api)-1" ' + (o.prod ? '-environment:stage' : 'environment:stage ' + o.logInst) + ' "trace=" | extract "] - <method> <path> -> <status> in <ms>ms trace=" | filter -path:~"' + BG_PATH + '"';
+  const appP95 = o => async (src, ranges, w, spans) => {
+    const q = async (a, b, by) => src.vl('_time:[' + Math.floor(a) + ', ' + Math.floor(b) + '] ' + ACCESS(o) + ' | stats ' + (by ? 'by (_time:' + (w.step === HOUR ? '1h' : '1d') + ') ' : '') + 'quantile(0.95, ms) as p');
     const rangesV = [];
     for (const [a, b] of ranges) { const r = (await q(a, b))[0]; rangesV.push(r && r.p !== '' && r.p != null && !isNaN(+r.p) ? +r.p / 1000 : null); }
     const pts = [];
@@ -398,8 +397,8 @@
   // The slowest app routes of the period by total time (the per-route histogram, background calls left out),
   // with each route's p95 against the comparison, and the API deploys in the period (a route's change
   // across a deploy compares two codebases).
-  const routeRows = async (src, br) => {
-    const [a, b] = br.ranges[0], w = win(a, b), sel = CL + ',' + BG, key = m => m.service + '|' + m.handler;
+  const routeRows = o => async (src, br) => {
+    const [a, b] = br.ranges[0], w = win(a, b), sel = o.sel + ',' + BG, key = m => m.service + '|' + m.handler;
     const P95 = 'histogram_quantile(0.95, sum by (service, handler, le) (increase(http_request_duration_seconds_bucket{' + sel + '}[$W])))';
     const calls = vecMap(await src.vmVec('sum by (service, handler) (increase(http_request_duration_seconds_count{' + sel + '}[' + w + ']))', b), key);
     const tot = vecMap(await src.vmVec('sum by (service, handler) (increase(http_request_duration_seconds_sum{' + sel + '}[' + w + ']))', b), key);
@@ -408,20 +407,20 @@
       const [s, h] = k.split('|');
       return [esc(svcName(s)) + ' <code>' + esc(h) + '</code>', fmt(calls[k]), fmt(tot[k], 's'), fmt(tot[k] / calls[k], 's'), capped(p95[k], 60, 's'), vsCell(p95[k], cmp[k], 's', 60)];
     });
-    const starts = await src.vmVec('max by (name, id) (max_over_time(container_start_time_seconds{' + CL + ',name=~"(player-api|operator-api|compose-api)-1"}[' + w + ']))', b);
+    const starts = await src.vmVec('max by (name, id) (max_over_time(container_start_time_seconds{' + o.sel + ',name=~"(player-api|operator-api|compose-api)-1"}[' + w + ']))', b);
     const dep = starts.map(r => [r.metric.name.replace(/-1$/, ''), +r.value[1]]).filter(([, t]) => t >= a && t < b).sort((x, y) => x[1] - y[1])
       .map(([n, t]) => esc(n) + ' ' + new Date(t * 1000).toISOString().slice(5, 16).replace('T', ' ') + 'Z');
     return { rows, foot: dep.length ? 'API deploys in the period: ' + dep.join(', ') + '. A route\'s change across one compares two builds.' : 'No API deploy in the period.' };
   };
   // VictoriaTraces (psycopg spans, the statement's parameterised text: no values are captured)
-  const PSY = 'scope_name:"opentelemetry.instrumentation.psycopg" "resource_attr:deployment.environment":="prod"';
+  const PSY = o => 'scope_name:"opentelemetry.instrumentation.psycopg" "resource_attr:deployment.environment":="' + o.traceEnv + '"';
   const tRange = (a, b) => '_time:[' + Math.floor(a) + ', ' + Math.floor(b) + '] ';
-  const sqlRows = async (src, br) => {
+  const sqlRows = o => async (src, br) => {
     const [a, b] = br.ranges[0];
     // the bare ";" is SQLAlchemy's pool_pre_ping, one per connection checkout (the player session, 2026-11-29):
     // the most frequent statement by far, so it is a line under the table, not its top rows
-    const r = await src.vt(tRange(a, b) + PSY + ' -"span_attr:db.statement":=";" | stats by ("resource_attr:service.name", "span_attr:db.statement") count() n, sum(duration) d, quantile(0.95, duration) p | sort by (d desc) | limit 10');
-    const ping = (await src.vt(tRange(a, b) + PSY + ' "span_attr:db.statement":=";" | stats count() n, sum(duration) d'))[0];
+    const r = await src.vt(tRange(a, b) + PSY(o) + ' -"span_attr:db.statement":=";" | stats by ("resource_attr:service.name", "span_attr:db.statement") count() n, sum(duration) d, quantile(0.95, duration) p | sort by (d desc) | limit 10');
+    const ping = (await src.vt(tRange(a, b) + PSY(o) + ' "span_attr:db.statement":=";" | stats count() n, sum(duration) d'))[0];
     return { foot: ping && +ping.n ? 'Connection checks (the pool\'s pre-ping, a bare ";"): ' + fmt(+ping.n) + ' calls, ' + fmt(+ping.d / 1e9, 's') + ' in all, not in the table.' : '', rows: r.map(x => {
       const st = String(x['span_attr:db.statement'] || '').replace(/\s+/g, ' ').trim(), n = +x.n, d = +x.d / 1e9;
       return [esc(svcName(x['resource_attr:service.name'])) + ' <code title="' + esc(st) + '">' + esc(st.length > 110 ? st.slice(0, 110) + '…' : st) + '</code>', fmt(n), fmt(d, 's'), fmt(d / n * 1000, 'ms'), fmt(+x.p / 1e6, 'ms')];
@@ -429,17 +428,16 @@
   };
   // Each route's time in the period and the part of it spent in SQL: the route's server span joined by
   // trace id to the sum of its psycopg spans.
-  const dbShareRows = async (src, br) => {
+  const dbShareRows = o => async (src, br) => {
     const [a, b] = br.ranges[0];
-    const r = await src.vt(tRange(a, b) + 'kind:2 "resource_attr:deployment.environment":="prod" "resource_attr:service.name":in("player-api","operator-public-api","podcast-api") "span_attr:http.route":* | fields trace_id, "resource_attr:service.name", "span_attr:http.route", duration'
-      + ' | join by (trace_id) (' + tRange(a, b) + PSY + ' | stats by (trace_id) sum(duration) db)'
+    const r = await src.vt(tRange(a, b) + 'kind:2 "resource_attr:deployment.environment":="' + o.traceEnv + '" "resource_attr:service.name":in("player-api","operator-public-api","podcast-api") "span_attr:http.route":* | fields trace_id, "resource_attr:service.name", "span_attr:http.route", duration'
+      + ' | join by (trace_id) (' + tRange(a, b) + PSY(o) + ' | stats by (trace_id) sum(duration) db)'
       + ' | stats by ("resource_attr:service.name", "span_attr:http.route") count() n, sum(duration) t, sum(db) db | sort by (t desc) | limit 10');
     return { rows: r.map(x => {
       const n = +x.n, t = +x.t / 1e9, db = (+x.db || 0) / 1e9;
       return [esc(svcName(x['resource_attr:service.name'])) + ' <code>' + esc(x['span_attr:http.route']) + '</code>', fmt(n), fmt(t, 's'), fmt(t / n, 's'), fmt(db, 's'), t ? fmt(db / t, '%') : '&mdash;'];
     }) };
   };
-  const MCPJ = 'job=~"player_mcp|player_obs",environment!="stage"';
   // Per tool: calls, mean and p95 of an MCP server's histogram, the p95 against the comparison.
   const toolRows = o => async (src, br) => {
     const [a, b] = br.ranges[0], w = win(a, b), key = m => (o.server ? o.server(m) + '|' : '|') + m.tool;
@@ -475,22 +473,22 @@
   // A pipeline stage's time, from the api's histograms: one value per feed per run, that feed's average per
   // episode (read from the run's run.json; the database session, 2026-11-29), so a night is the mean over its
   // feeds. The source ends at the corpus cut-over (run.json goes; ingestion_runs.summary replaces it).
-  const stage = (id, label, m, chart) => ({ id, label, unit: 's', up: false, kind: 'ratio', chart: !!chart,
+  const stage = o => (id, label, m, chart) => ({ id, label, unit: 's', up: false, kind: 'ratio', chart: !!chart,
     help: 'Mean over the night\'s feeds of each feed\'s average per episode (one value per feed per run). Empty after the corpus cut-over until the exporter reads ingestion_runs.summary.',
-    num: 'sum(increase(' + m + '_sum{' + CL + '}[$W]))', den: 'sum(increase(' + m + '_count{' + CL + '}[$W]))' });
+    num: 'sum(increase(' + m + '_sum{' + o.sel + '}[$W]))', den: 'sum(increase(' + m + '_count{' + o.sel + '}[$W]))' });
   // LLM calls per stage and model, from Langfuse (infra/mini-metrics/langfuse-latency.py, every 10 min):
   // gauges over fixed windows, so the page reads the window that matches its period (Today: the last
   // 24 h) and the comparison is the same window one period back.
   const LLM_WIN = { today: ['24h', DAY], '7d': ['7d', 7 * DAY], '30d': ['30d', 30 * DAY] };
-  const llmRows = async (src, br) => {
+  const llmRows = o => async (src, br) => {
     const [win_, len] = LLM_WIN[br.period] || LLM_WIN['7d'], b = Math.min(src.now(), br.w.end);
-    const sel = 'project="podcast-prod",window="' + win_ + '"', key = m => m.stage + '|' + m.model;
+    const sel = 'project="' + o.langfuseProject + '",window="' + win_ + '"', key = m => m.stage + '|' + m.model;
     const at = (name, q, t) => src.vmVec('max by (stage, model) (last_over_time(' + name + '{' + sel + (q ? ',quantile="' + q + '"' : '') + '}[30m]))', t);
     const calls = vecMap(await at('langfuse_generation_calls', null, b), key);
     const p50 = vecMap(await at('langfuse_generation_latency_seconds', '0.5', b), key), p95 = vecMap(await at('langfuse_generation_latency_seconds', '0.95', b), key);
     const before = vecMap(await at('langfuse_generation_latency_seconds', '0.95', b - len), key);
     const short = m => m.replace(/^hosted_vllm\//, '').replace(/^NVFP4\//, '');
-    return { foot: 'Langfuse, project podcast-prod, the last ' + win_ + ' (not the page\'s UTC days); "p95 before" is the ' + win_ + ' before that. The /tokenize pass-throughs are not model calls and are left out.',
+    return { foot: 'Langfuse, project ' + o.langfuseProject + ', the last ' + win_ + ' (not the page\'s UTC days); "p95 before" is the ' + win_ + ' before that. The /tokenize pass-throughs are not model calls and are left out.',
       rows: Object.keys(calls).filter(k => calls[k] >= 1).sort((x, y) => (calls[y] * (p50[y] || 0)) - (calls[x] * (p50[x] || 0))).slice(0, 15).map(k => {
         const [s, m] = k.split('|');
         return ['<code>' + esc(s) + '</code> ' + esc(short(m)), fmt(calls[k]), fmt(p50[k], 's'), fmt(p95[k], 's'), vsCell(p95[k], before[k], 's')];
@@ -523,14 +521,23 @@
       { id: 'ps_bytes', label: 'Page weight', unit: 'B', up: false, chart: true, expr: psMed('pagespeed_bytes', pr, 'mobile') },
       { id: 'ps_ok', label: 'Loads that worked', unit: '%', expr: 'avg(avg_over_time(pagespeed_success{' + psSel(pr) + '}[$W]))' }],
     tables: [{ title: 'Pages', cols: ['Page', 'LCP', 'CLS', 'First byte', 'Weight', 'Loads OK', 'LCP before'], rows: psRows(pr) }] });
-  const summaryRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:prod-podcast "Multi-feed run summary" | extract "episodes_processed=<n>" | fields _time, n'))
+  const summaryRows = o => async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] ' + o.logInst + ' "Multi-feed run summary" | extract "episodes_processed=<n>" | fields _time, n'))
     .map(r => [Date.parse(r._time) / 1000, +r.n || 0]);
-  const enrichFailRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:prod-podcast event_type:"enrichment.enricher.completed" -status:ok | fields _time'))
+  const enrichFailRows = o => async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] ' + o.logInst + ' event_type:"enrichment.enricher.completed" -status:ok | fields _time'))
     .map(r => [Date.parse(r._time) / 1000, 1]);
 
-  const APPS = {
-    cl: {
-      id: 'cl', name: 'Close Listening', umamiDomains: ['closelistening.app'],
+  // Close Listening, prod or the stage (ADR-0017): both write the same jobs, services and container names into
+  // the same stores, so every query pins its environment through o (sel: metric selector, logInst: log stream,
+  // traceEnv, mcpEnv). The stage keeps the bands with stage data; it has no Umami, Cloudflare edge, page-speed
+  // probes or Langfuse series (no project="closelistening-stage" yet: add LLM calls with it, langfuseProject).
+  // The Grafana dashboards are prod's, so the stage's cards carry no panel link and its bands open Grafana Explore.
+  const clApp = o => {
+    const CL = o.sel, PG = CL + ',job="postgres",datname="closelistening"', MCPJ = 'job=~"player_mcp|player_obs",' + o.mcpEnv;
+    const st = stage(o);
+    const own = b => o.prod ? b : Object.assign({}, b, { link: G + '/explore', note: 'The stage on svc-1. ' + b.note,
+      metrics: b.metrics.map(m => Object.assign({}, m, { panel: undefined })) });
+    return {
+      id: o.id, name: o.name, umamiDomains: o.prod ? ['closelistening.app'] : [],
       // The Player identifies its users to Umami (distinct_id), so "Beta users" can leave out the
       // operator's own sessions. Which id is the operator's is not in git (this repo is public): the
       // page sets operatorIds from HUB_OPERATOR_UMAMI_IDS in ~/homelab-hub.env on the mini (gen.sh).
@@ -541,7 +548,7 @@
       // leaves the whole site out. A website id is public (each site's tracking script carries it).
       operatorSiteIds: ['a5a60c25-a555-4c2d-b096-c9814c21d25c'],
       bands: [
-        { title: 'Usage', link: G + '/d/podcast-player-beta-analytics', note: 'Umami: the player app and the operator viewer together.',
+        o.prod && { title: 'Usage', link: G + '/d/podcast-player-beta-analytics', note: 'Umami: the player app and the operator viewer together.',
           metrics: [visitors, visits,
             ev('screens', 'Screens viewed', "event_type = 1 or event_name = 'screen_view'", { chart: true }),
             ev('episodes', 'Episodes opened', is('episode_open'), { chart: true }),
@@ -553,7 +560,7 @@
           metrics: [
             { id: 'app_req', label: 'App requests', chart: true, panel: ['podcast-performance', 2], expr: 'sum(increase(http_requests_total{' + CL + ',' + BG + '}[$W]))', help: 'Requests to the APIs, without health checks, the outbox poll and the auth/version polls' },
             { id: 'bg_req', label: 'Background calls', expr: 'sum(increase(http_requests_total{' + CL + ',handler=~"/internal/.*|/api/health|/metrics|/api/app/auth/status|/api/app/version"}[$W]))', help: 'Health checks, the outbox poll, auth and version polls' },
-            { id: 'app_p95', label: 'App p95 latency', unit: 's', up: false, chart: true, panel: ['podcast-performance', 7], fetch: appP95, retention: 30 * DAY,
+            { id: 'app_p95', label: 'App p95 latency', unit: 's', up: false, chart: true, panel: ['podcast-performance', 7], fetch: appP95(o), retention: 30 * DAY,
               help: 'p95 of the app requests (background calls left out), from the access log lines in VictoriaLogs (30 days)' },
             { id: 'p95', label: 'p95, all requests', unit: 's', up: false, panel: ['podcast-performance', 3],
               help: 'p95 of every request, background calls included (the route-less histogram, 6 months)',
@@ -564,10 +571,10 @@
               expr: 'sum(increase(http_request_duration_highr_seconds_count{' + CL + '}[$W])) - sum(increase(http_request_duration_highr_seconds_bucket{' + CL + ',le="10.0"}[$W]))' },
             { id: 'err', label: '5xx share', unit: '%', up: false, kind: 'ratio', panel: ['podcast-performance', 10],
               num: '(sum(increase(http_requests_total{' + CL + ',status=~"5.."}[$W])) or vector(0))', den: 'sum(increase(http_requests_total{' + CL + '}[$W]))' }],
-          tables: [{ title: 'Slowest routes', cols: ['Route', 'Calls', 'Total', 'Mean', 'p95', 'p95 before'], rows: routeRows,
+          tables: [{ title: 'Slowest routes', cols: ['Route', 'Calls', 'Total', 'Mean', 'p95', 'p95 before'], rows: routeRows(o),
             note: 'App routes by total time in the period (background calls left out), from the per-route histogram (buckets to 60 s). "p95 before" is the comparison period\'s, green when it was slower.' }] },
         { title: 'Database', link: G + '/d/podcast-postgres',
-          note: 'The prod Postgres (the closelistening database), from postgres-exporter. Statement counts and times come from pg_stat_statements, which keeps the top 100 statements: they are a floor, not every call.',
+          note: (o.prod ? 'The prod Postgres' : 'The stage\'s Postgres on svc-1') + ' (the closelistening database), from postgres-exporter. Statement counts and times come from pg_stat_statements, which keeps the top 100 statements: they are a floor, not every call.',
           metrics: [
             { id: 'db_tx', label: 'Transactions', chart: true,
               expr: 'sum(increase(pg_stat_database_xact_commit{' + PG + '}[$W])) + sum(increase(pg_stat_database_xact_rollback{' + PG + '}[$W]))' },
@@ -588,16 +595,16 @@
             { id: 'db_size', label: 'Database size', unit: 'B', up: false, chart: true, help: 'The largest size seen in the period',
               expr: 'max(max_over_time(pg_database_size_bytes{' + PG + '}[$W]))' }],
           tables: [
-            { title: 'Slowest SQL (traces)', cols: ['Statement', 'Calls', 'Total', 'Mean', 'p95'], rows: sqlRows,
+            { title: 'Slowest SQL (traces)', cols: ['Statement', 'Calls', 'Total', 'Mean', 'p95'], rows: sqlRows(o),
               note: 'From the APIs\' own traces (psycopg spans in VictoriaTraces): the statement\'s parameterised text, never its values. Hover a statement for all of it.' },
-            { title: 'Time in SQL per route (traces)', cols: ['Route', 'Requests', 'Total', 'Mean', 'In SQL', 'SQL share'], rows: dbShareRows,
+            { title: 'Time in SQL per route (traces)', cols: ['Route', 'Requests', 'Total', 'Mean', 'In SQL', 'SQL share'], rows: dbShareRows(o),
               note: 'Each route\'s requests with the SQL they ran (by trace id). A low share means the time goes elsewhere: Python, outbound calls, rendering. Background routes such as /metrics included: they cost the same.' }] },
-        { title: 'LLM calls', link: 'https://langfuse.tail6d0ed4.ts.net',
+        o.langfuseProject && { title: 'LLM calls', link: 'https://langfuse.tail6d0ed4.ts.net',
           note: 'Every model call the prod gateway made (the pipeline\'s stages, the Player\'s summaries), traced in Langfuse: how many and how long, per stage and model, the largest total time first.',
           metrics: [
             { id: 'llm_calls', label: 'LLM calls, last 24 h', link: 'https://langfuse.tail6d0ed4.ts.net', help: 'Langfuse generations in the 24 h before the end of the period (a rolling gauge); the comparison is the same 24 h one period back',
-              fetch: async (src, ranges) => ({ points: [], ranges: await Promise.all(ranges.map(([, b]) => src.vmAt('sum(max by (stage, model) (last_over_time(langfuse_generation_calls{project="podcast-prod",window="24h"}[30m])))', b))) }) }],
-          tables: [{ title: 'Stages', cols: ['Stage and model', 'Calls', 'p50', 'p95', 'p95 before'], rows: llmRows }] },
+              fetch: async (src, ranges) => ({ points: [], ranges: await Promise.all(ranges.map(([, b]) => src.vmAt('sum(max by (stage, model) (last_over_time(langfuse_generation_calls{project="' + o.langfuseProject + '",window="24h"}[30m])))', b))) }) }],
+          tables: [{ title: 'Stages', cols: ['Stage and model', 'Calls', 'p50', 'p95', 'p95 before'], rows: llmRows(o) }] },
         { title: 'Assistant tools (MCP)', link: G + '/d/podcast-player-overview',
           note: 'Tool calls to the Close Listening MCP (corpus tools) and the Obs MCP (observability tools), from their own histograms (buckets to 10 s).',
           metrics: [
@@ -608,23 +615,30 @@
               expr: '(sum(increase(mcp_tool_duration_seconds_count{' + MCPJ + '}[$W])) - sum(increase(mcp_tool_duration_seconds_bucket{' + MCPJ + ',le="5.0"}[$W]))) or vector(0)' }],
           tables: [{ title: 'Tools', cols: ['Tool', 'Calls', 'Mean', 'p95', 'p95 before'], rows: toolRows({ sel: MCPJ, calls: 'mcp_tool_calls_total', dur: 'mcp_tool_duration_seconds', cap: 10, server: m => m.job === 'player_obs' ? 'obs' : 'mcp' }),
             note: 'Per tool, the most called first. With a few calls a week a p95 is the slowest call or close to it.' }] },
-        pageSpeed('cl'),
-        { title: 'Edge and uptime', link: G + '/d/prod-uptime', note: 'From outside: Cloudflare for closelistening.app and its subdomains, and the uptime probes from the mini.',
+        o.prod && pageSpeed('cl'),
+        o.prod && { title: 'Edge and uptime', link: G + '/d/prod-uptime', note: 'From outside: Cloudflare for closelistening.app and its subdomains, and the uptime probes from the mini.',
           metrics: edge(['closelistening.app', 'mcp.closelistening.app', 'obs.closelistening.app', 'operator.closelistening.app']) },
         { title: 'Jobs', daily: true, link: G + '/d/podcast-jobs',
           note: 'The nightly pipeline (starts 00:00Z) and the enrichment after it, per night. Run time is the nightly container\'s lifetime (cadvisor, 6 months); episodes and enricher failures come from VictoriaLogs, which keeps 30 days.',
           metrics: [
             // since 2026-10-14: the nightly has started at 00:00Z from then on; before it ran on another
             // schedule, and the 00:00-02:00Z rule would pick other containers (0.4 h "nights")
-            { id: 'nightly', label: 'Nightly run time', unit: 'h', up: false, kind: 'mean', chart: true, panel: ['podcast-jobs', 4], rows: nightlyRows, since: Date.UTC(2026, 9, 14) / 1000 },
-            { id: 'processed', label: 'Episodes processed', chart: true, panel: ['podcast-jobs', 5], rows: summaryRows, retention: 30 * DAY, help: 'episodes_processed of every run summary (nightly and hand runs)' },
-            { id: 'enrich_fail', label: 'Enricher failures', up: false, panel: ['podcast-jobs', 11], rows: enrichFailRows, retention: 30 * DAY, help: 'enricher runs that ended in a status other than ok' },
-            stage('st_tr', 'Transcription per episode', 'podcast_pipeline_run_avg_transcribe_seconds', true),
-            stage('st_sum', 'Summary per episode', 'podcast_pipeline_run_avg_summarize_seconds', true),
-            stage('st_gi', 'Insights (GI) per episode', 'podcast_pipeline_run_avg_gi_seconds'),
-            stage('st_kg', 'Graph (KG) per episode', 'podcast_pipeline_run_avg_kg_seconds'),
-            stage('st_wt', 'Waiting for transcription', 'podcast_pipeline_run_time_transcription_wait_seconds'),
-            stage('st_ws', 'Waiting for summaries', 'podcast_pipeline_run_time_summarization_wait_seconds')] }] },
+            { id: 'nightly', label: 'Nightly run time', unit: 'h', up: false, kind: 'mean', chart: true, panel: ['podcast-jobs', 4], rows: nightlyRows(o), since: Date.UTC(2026, 9, 14) / 1000 },
+            { id: 'processed', label: 'Episodes processed', chart: true, panel: ['podcast-jobs', 5], rows: summaryRows(o), retention: 30 * DAY, help: 'episodes_processed of every run summary (nightly and hand runs)' },
+            { id: 'enrich_fail', label: 'Enricher failures', up: false, panel: ['podcast-jobs', 11], rows: enrichFailRows(o), retention: 30 * DAY, help: 'enricher runs that ended in a status other than ok' },
+            st('st_tr', 'Transcription per episode', 'podcast_pipeline_run_avg_transcribe_seconds', true),
+            st('st_sum', 'Summary per episode', 'podcast_pipeline_run_avg_summarize_seconds', true),
+            st('st_gi', 'Insights (GI) per episode', 'podcast_pipeline_run_avg_gi_seconds'),
+            st('st_kg', 'Graph (KG) per episode', 'podcast_pipeline_run_avg_kg_seconds'),
+            st('st_wt', 'Waiting for transcription', 'podcast_pipeline_run_time_transcription_wait_seconds'),
+            st('st_ws', 'Waiting for summaries', 'podcast_pipeline_run_time_summarization_wait_seconds')] }].filter(Boolean).map(own) };
+  };
+
+  const CL_PROD = { id: 'cl', name: 'Close Listening', prod: true, sel: 'instance="prod-podcast"', logInst: 'instance:prod-podcast', traceEnv: 'prod', mcpEnv: 'environment!="stage"', langfuseProject: 'podcast-prod' };
+  const CL_STAGE = { id: 'cl-stage', name: 'Close Listening stage', prod: false, sel: 'instance="stage-cl"', logInst: 'instance:stage-cl', traceEnv: 'stage', mcpEnv: 'environment="stage"' };
+  const APPS = {
+    cl: clApp(CL_PROD),
+    'cl-stage': clApp(CL_STAGE),
     orrery: {
       id: 'orrery', name: 'Orrery', umamiDomains: ['orrerylearn.com'],
       bands: [

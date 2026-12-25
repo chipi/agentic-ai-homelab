@@ -115,6 +115,13 @@ serves the name, to `svc-1`'s port 18076.
     The pool's pre-ping (a bare `;`) is summed under the table.
   - The MCP tools of Close Listening and Evals, and Orrery's routes.
 
+  `#projects/cl-stage` is the same page for Close Listening's stage on `svc-1` (ADR-0017), built by the same
+  factory with every query pinned to the stage (`instance="stage-cl"`, `environment:stage` in logs,
+  `deployment.environment` `stage` in traces): Delivery, Database, Assistant tools and Jobs. It has no Usage,
+  Page speed, Edge and uptime or LLM calls (no Umami, Cloudflare, probes or Langfuse series for the stage yet),
+  and its cards carry no link to prod's Grafana panels. The `svc-1` section of the Hosts tab lists the stage's
+  five URLs and one lamp per `up{environment="stage"}` scrape job (grey when the job has no series).
+
   Orrery's Delivery band covers its user routes (/mcp and the OAuth flow) with /ask on its own cards;
   Evals adds MCP p95 and the calls over 10 s. A p95 at or past a histogram's last bucket reads
   "over" that bucket (60 s for the APIs, 10 s for the MCP servers).
