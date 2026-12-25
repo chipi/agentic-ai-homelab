@@ -71,3 +71,27 @@ The same pattern as `rehearsal`:
 - I have not measured Close Listening's footprint on a trimmed corpus.
 - I have not checked what the other projects need.
 - I have not checked rehearsal's real peak; its slice was not found by name today.
+
+## Infra's assessment (2026-12-25)
+
+**A correction to "What fits":** MemoryHigh and MemoryMax are ceilings, not reservations. Rehearsal's 24 GiB holds
+nothing back while it is idle. Its slice, `user-999.slice`, uses 2.3 GiB now, with a 5.9 GiB peak over 2 days, and
+the load gate's true peak is still unmeasured. So the space is not "37 GiB minus every cap". The risk is several
+stages peaking together, and the guard is to protect the services rather than sum the caps:
+
+- MemoryLow of about 16 GiB on the services' side;
+- a higher OOMScoreAdjust for the stage users, so the kernel kills a stage first.
+
+**Infra's plan, pending the operator's decisions:**
+
+1. **Close Listening first.** Other projects follow once the operator names them.
+2. **The Close Listening stage:**
+   - user `stage-closelistening` in this pattern, at MemoryMax 16 GiB to start, lowered after a measured run;
+   - data: an rhx-sized prod copy (about 7 GB of database, 4 GB of index, plus assets), not 114 GiB;
+   - no nightly pipeline by default.
+3. **Deploys:**
+   - a runner registered under the stage user (label `svc1-stage-cl`), so no new tailnet grant;
+   - a new deploy-stage workflow from prod's compose plus a stage overlay;
+   - `deploy-prod.yml` stays untouched, since changing it is a gate change.
+4. **Lifetime:** per release. It runs for the release, then stops, and its volumes are kept.
+5. **Rehearsal:** its cap stays, since it costs nothing while idle.
