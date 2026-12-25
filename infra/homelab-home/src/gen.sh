@@ -1065,7 +1065,7 @@ async function services(){
   const ssu=await byName('last_over_time(service_up{box="svc-1"}[3m])','service');
   for(const box of ['prod','mini','dgx','x3','ci-1','svc-1']){
     const el=document.getElementById('svc_'+box);if(!el)continue;
-    const inst={prod:'prod-podcast',dgx:'dgx-llm-1'}[box];
+    const inst={prod:'prod-podcast',dgx:'dgx-llm-1','svc-1':'svc-1'}[box];
     const st=await byName('container_uptime_seconds{box="'+box+'"}');
     const x3=box==='x3'||box==='ci-1'||box==='svc-1';
     const mem=x3?{}:inst?await byName('max by (name) (container_memory_working_set_bytes{instance="'+inst+'",name!=""})'):await byName('mini_container_mem_bytes');
