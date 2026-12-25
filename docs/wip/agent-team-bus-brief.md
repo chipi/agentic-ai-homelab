@@ -119,8 +119,12 @@ ADR-0015 first.
    brake: it stops flotilla's own fleets acting on that target. Releasing one early is an "unhold", which MCP must not
    offer. Claims get their own table: target, owner (from the token), lease_until, released_at. Only the owner renews
    a claim, and a lapsed lease frees it.
-2. **The Slack app isn't wired.** The relay code exists, but no app has been created and no host agent holds the
-   connector role. Until it is wired, the operator reads posts to `operator` in flotilla's UI or CLI.
+2. **The Slack app isn't wired.** The relay code exists, but no host agent holds the connector role. Until it is
+   wired, the operator reads posts to `operator` in flotilla's UI or CLI. **Correction (homelab, the same day):** a
+   Slack app named `flotilla` exists in the workspace (the operator's screenshot), and Slack already reaches flotilla
+   one way: n8n polls `#ask` and opens a case through flotillad's hook (`flotillad.yaml` `hooks`, RFC-0014 case 1;
+   the same on the mini and svc-1). What is not configured on either box is flotilla's own connector, which posts
+   plans and relays clicks. So "ask the operator" may reuse the existing app rather than need a new one.
 3. **ADR-0015 and the T3 test.**
    - The tool names follow flotilla's snake_case: `team_post`, `team_inbox`, `team_ack`, `team_claim`,
      `team_release`. None of them uses a word from the T3 test's banned list, so the test passes once they're added
