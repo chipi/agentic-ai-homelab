@@ -89,6 +89,11 @@ ssh marko@svc-1 cat /sys/fs/cgroup/system.slice/memory.low   # 17179869184
 
 Undo: delete that file on svc-1 and `sudo systemctl daemon-reload`.
 
+`systemd/user-999.slice.d/60-stage-below-services.conf` gives rehearsal's slice `IOWeight=25`, against the services' default
+100, so under disk contention the stage gets a quarter of the services' share, and `TasksMax=8192`, so a fork loop in the
+stage can't use up the host's process table. Installed the same way into `/etc/systemd/system/user-999.slice.d/`; check
+with `cat /sys/fs/cgroup/user.slice/user-999.slice/io.weight` (`default 25`) and `pids.max` (`8192`).
+
 ## Undo
 
 Each script's header has its own undo list: `bootstrap.sh` (Alloy, the sshd drop-in, the journal cap, apt
