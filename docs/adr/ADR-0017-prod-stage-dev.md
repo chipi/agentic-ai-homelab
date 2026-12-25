@@ -51,7 +51,9 @@ Every app runs in at most three environments, plus the homelab's own services:
      `18000-18099`, the homelab's.
    - Stage Caddy names are `stage-<app>.tail6d0ed4.ts.net`.
    - Dev gets no tailnet names.
-7. **Promotion runs dev, then stage, then prod.** A change reaches prod only through the same compose that stage ran.
+7. **Promotion runs dev, then stage, then prod (a target, not yet enforced).** A change should reach prod only
+   through the same compose that stage ran. Nothing enforces it yet: `deploy-prod.yml` doesn't require a stage run,
+   and making it do so is a gate change for the operator's go.
 
 **Who does what:**
 
@@ -73,7 +75,10 @@ Every app runs in at most three environments, plus the homelab's own services:
 ## Before Close Listening's stage sends its first signal
 
 - **Audit the prod alert rules:** every rule on an app's signals must select prod, so a `stage` series can't match
-  it. List any that don't, and fix them with the operator's go, since each fix is a gate change.
+  it. **Done 2026-12-25:** 15 of the 62 rules that read Close Listening's signals had no prod pin, 11 on delivery and
+  the digests, 2 on backups and 2 on the player API. With the operator's go, each now excludes stage
+  (`environment!="stage"` on metrics, `-environment:stage` on logs). Old and new queries returned identical results
+  on that day's data.
 - **Mint the stage's credentials,** and record each in `docs/recipes/agent-access.md`.
 
 ## Alternatives considered

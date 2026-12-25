@@ -2233,7 +2233,7 @@ groups:
           - refId: q
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victoriametrics
-            model: { expr: 'min by (channel) (up{job="delivery"})', instant: true, queryType: instant }
+            model: { expr: 'min by (channel) (up{job="delivery", environment!="stage"})', instant: true, queryType: instant }
           - refId: threshold
             datasourceUid: __expr__
             model:
@@ -2261,7 +2261,7 @@ groups:
           - refId: q
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
-            model: { expr: 'time() - max by (tenant, channel) (delivery_outbox_last_success_timestamp_seconds{job="delivery"})', instant: true, queryType: instant }
+            model: { expr: 'time() - max by (tenant, channel) (delivery_outbox_last_success_timestamp_seconds{job="delivery", environment!="stage"})', instant: true, queryType: instant }
           - refId: threshold
             datasourceUid: __expr__
             model:
@@ -2286,7 +2286,7 @@ groups:
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'sum(rate(delivery_sent_total{status=~"bounced|complaint"}[1h])) / clamp_min(sum(rate(delivery_sent_total{status=~"delivered|bounced|complaint"}[1h])), 1)'
+              expr: 'sum(rate(delivery_sent_total{status=~"bounced|complaint", environment!="stage"}[1h])) / clamp_min(sum(rate(delivery_sent_total{status=~"delivered|bounced|complaint", environment!="stage"}[1h])), 1)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -2316,7 +2316,7 @@ groups:
           - refId: q
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: victoriametrics
-            model: { expr: 'max by (tenant, channel) (delivery_batch_pending{job="delivery"}) > 0 unless on (tenant, channel) sum by (tenant, channel) (increase(delivery_sent_total{job="delivery"}[1h])) > 0', instant: true, queryType: instant }
+            model: { expr: 'max by (tenant, channel) (delivery_batch_pending{job="delivery", environment!="stage"}) > 0 unless on (tenant, channel) sum by (tenant, channel) (increase(delivery_sent_total{job="delivery", environment!="stage"}[1h])) > 0', instant: true, queryType: instant }
           - refId: threshold
             datasourceUid: __expr__
             model:
@@ -2335,7 +2335,7 @@ groups:
           - refId: q
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: victoriametrics
-            model: { expr: 'sum(increase(delivery_sent_total{status="dead_lettered"}[1h]))', instant: true, queryType: instant }
+            model: { expr: 'sum(increase(delivery_sent_total{status="dead_lettered", environment!="stage"}[1h]))', instant: true, queryType: instant }
           - refId: threshold
             datasourceUid: __expr__
             model:
@@ -2358,7 +2358,7 @@ groups:
           - refId: q
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
-            model: { expr: 'max(delivery_events_cursor_age_seconds)', instant: true, queryType: instant }
+            model: { expr: 'max(delivery_events_cursor_age_seconds{environment!="stage"})', instant: true, queryType: instant }
           - refId: threshold
             datasourceUid: __expr__
             model:
@@ -2386,7 +2386,7 @@ groups:
             relativeTimeRange: { from: 7200, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'app:player "digest-scheduler" "tick" | stats count() as value'
+              expr: 'app:player "digest-scheduler" "tick" -environment:stage | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -2442,7 +2442,7 @@ groups:
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max(podcast_digest_last_success_age_seconds{cadence="weekly"}) or vector(99999999) and on() (max(podcast_digest_consenting_users{type="digest"}) > 0)'
+              expr: 'max(podcast_digest_last_success_age_seconds{cadence="weekly", environment!="stage"}) or vector(99999999) and on() (max(podcast_digest_consenting_users{type="digest", environment!="stage"}) > 0)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -2475,7 +2475,7 @@ groups:
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max(podcast_digest_last_run_age_seconds{cadence="daily_recap"}) or vector(99999999) and on() (max(podcast_digest_consenting_users{type="daily_recap"}) > 0)'
+              expr: 'max(podcast_digest_last_run_age_seconds{cadence="daily_recap", environment!="stage"}) or vector(99999999) and on() (max(podcast_digest_consenting_users{type="daily_recap", environment!="stage"}) > 0)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -2499,7 +2499,7 @@ groups:
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'max(podcast_digest_last_success_age_seconds{cadence="recommendations"}) or vector(99999999) and on() (max(podcast_digest_consenting_users{type="digest"}) > 0)'
+              expr: 'max(podcast_digest_last_success_age_seconds{cadence="recommendations", environment!="stage"}) or vector(99999999) and on() (max(podcast_digest_consenting_users{type="digest", environment!="stage"}) > 0)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -2526,7 +2526,7 @@ groups:
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (cadence) (podcast_digest_last_error_age_seconds)'
+              expr: 'min by (cadence) (podcast_digest_last_error_age_seconds{environment!="stage"})'
               instant: true
               queryType: instant
           - refId: threshold
@@ -4356,7 +4356,7 @@ groups:
             relativeTimeRange: { from: 93600, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'schema:"ops_event/v1" event_type:backup surface:player-appdata status:success | stats count() as value'
+              expr: 'schema:"ops_event/v1" event_type:backup surface:player-appdata status:success -environment:stage | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -4416,7 +4416,7 @@ groups:
             relativeTimeRange: { from: 93600, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'schema:"ops_event/v1" event_type:backup surface:corpus status:success | stats count() as value'
+              expr: 'schema:"ops_event/v1" event_type:backup surface:corpus status:success -environment:stage | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -4660,7 +4660,7 @@ groups:
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'app:postgres AND "player-api" AND "corpus_ro@" AND "canceling statement due to statement timeout" | stats count() as value'
+              expr: 'app:postgres AND "player-api" AND "corpus_ro@" AND "canceling statement due to statement timeout" -environment:stage | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -4692,7 +4692,7 @@ groups:
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'app:player surface:api "podcast.access" | extract " in <ms>ms" | filter ms:>15000 | stats count() as value'
+              expr: 'app:player surface:api "podcast.access" -environment:stage | extract " in <ms>ms" | filter ms:>15000 | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
