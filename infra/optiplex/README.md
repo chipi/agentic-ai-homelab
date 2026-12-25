@@ -94,6 +94,20 @@ Undo: delete that file on svc-1 and `sudo systemctl daemon-reload`.
 stage can't use up the host's process table. Installed the same way into `/etc/systemd/system/user-999.slice.d/`; check
 with `cat /sys/fs/cgroup/user.slice/user-999.slice/io.weight` (`default 25`) and `pids.max` (`8192`).
 
+## Stage runners (ADR-0017)
+
+Two GitHub Actions runners run on svc-1 as rehearsal, each a user unit in `/var/lib/rehearsal/.config/systemd/user/`:
+
+| Runner | Repo | Label | Unit | Folder |
+|---|---|---|---|---|
+| `svc-1-rehearsal` | chipi/closelistening-integration | `svc1-rehearsal` | `rehearsal-runner` | `~rehearsal/actions-runner` |
+| `svc-1-stage` | chipi/infra | `svc1-stage` | `rehearsal-runner-infra` | `~rehearsal/actions-runner-infra` |
+
+`svc-1-stage` exists because the stage pulls prod's private release images, and the pull tokens are chipi/infra secrets. Its
+unit and `.env` set `DOCKER_HOST=unix:///run/user/999/docker.sock`. Its jobs get rehearsal's limits: no sudo, no
+homelab Docker, the slice caps and the network guard below. Status:
+`sudo -u rehearsal env XDG_RUNTIME_DIR=/run/user/999 systemctl --user status rehearsal-runner-infra`.
+
 ## Stage network guard (ADR-0017)
 
 A stage's containers could open the homelab's own ports on svc-1, the Umami and LiteLLM databases included.
