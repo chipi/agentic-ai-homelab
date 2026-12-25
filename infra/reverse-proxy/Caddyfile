@@ -116,6 +116,24 @@ https://stage-cl-ops.tail6d0ed4.ts.net {
 	reverse_proxy 100.108.94.75:28325
 }
 
+# stage-cl-control is the control workbench, the full operator backend; stage-cl-ops is read-only. stage-cl-mcp and
+# stage-cl-obs are the player's MCP and obs MCP: prod's mcp.<domain> and obs.<domain>, made flat because tailnet names
+# are one label. The MCP servers stream, so they are not compressed.
+https://stage-cl-control.tail6d0ed4.ts.net {
+	bind tailscale/stage-cl-control
+	reverse_proxy 100.108.94.75:28320
+}
+
+https://stage-cl-mcp.tail6d0ed4.ts.net {
+	bind tailscale/stage-cl-mcp
+	reverse_proxy 100.108.94.75:28323
+}
+
+https://stage-cl-obs.tail6d0ed4.ts.net {
+	bind tailscale/stage-cl-obs
+	reverse_proxy 100.108.94.75:28324
+}
+
 # The eval projects' catalogs and MCP servers (infra/evh-serve): fleet-eval-data, podcast-scraper-eval-data
 # harness-bakeoff and robotics-evals, all private. Item text and outputs are served unwithheld: tailnet-only exposure is
 # the access control. /mcp is the MCP server; it streams, so it is not compressed.
