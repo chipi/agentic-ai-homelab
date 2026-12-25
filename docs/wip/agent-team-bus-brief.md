@@ -1,4 +1,4 @@
-# Brief: agents from every harness and account working as one team
+# Agent team bus: a brief for flotilla
 
 **Date:** 2026-12-25. **For:** flotilla, to assess. **Status:** an idea, reviewed by the advisor; nothing built.
 

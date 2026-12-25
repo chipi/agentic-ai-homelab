@@ -7,6 +7,8 @@
   ],
   "max_bytes": 30000,
   "purposes": {
+    "docs/wip/lean-ctx-usefulness-2026-12-19.md": "whether lean-ctx still earns its place: its effect on agents' context, its cost, the options",
+    "docs/wip/svc-1-plan.md": "Accepted as ADR-0016: what moves from the mini to svc-1",
     "infra/glitchtip/projects.json": "the GlitchTip projects of other repos (Close Listening, Orrery, websites, eval-harness)",
     "docs/adr/ADR-0013-x3-staging-docker-engine.md": "Accepted. robotics-lab's staging Docker engine on the X3",
     "docs/adr/ADR-0006-mac-mini-observability-provisioning.md": "Accepted. The mini as observability host: fresh start, sops provisioning",
@@ -41,8 +43,8 @@
     {
       "name": "By service",
       "items": [
-        {"path": "infra/litellm/README.md", "name": "LiteLLM gateway (mini :4001)", "note": "GlitchTip project `litellm` (the VPS gateway is `litellm-prod`); log container `litellm`; aliases, virtual keys and budgets. Access: [handbook §9](docs/recipes/agent-access.md#9-litellm-mini-4001--httpslitellmtail6d0ed4tsnet--vps-4001)"},
-        {"path": "infra/glitchtip/README.md", "name": "GlitchTip (mini :8090)", "note": "error tracking for every project; containers `glitchtip-*`; projects and what reports into each in [projects.json](infra/glitchtip/projects.json); access: [handbook §7](docs/recipes/agent-access.md#7-glitchtip-8090--httpsglitchtiptail6d0ed4tsnet--org-homelab)"},
+        {"path": "infra/litellm/README.md", "name": "LiteLLM gateway (svc-1)", "note": "GlitchTip project `litellm` (the VPS gateway is `litellm-prod`); log container `litellm`; aliases, virtual keys and budgets. Access: [handbook §9](docs/recipes/agent-access.md#9-litellm-mini-4001--httpslitellmtail6d0ed4tsnet--vps-4001)"},
+        {"path": "infra/glitchtip/README.md", "name": "GlitchTip (svc-1)", "note": "error tracking for every project; containers `glitchtip-*`; projects and what reports into each in [projects.json](infra/glitchtip/projects.json); access: [handbook §7](docs/recipes/agent-access.md#7-glitchtip-8090--httpsglitchtiptail6d0ed4tsnet--org-homelab)"},
         {"path": "infra/observability/backend/README.md", "name": "VictoriaMetrics, VictoriaLogs, VictoriaTraces, Grafana", "note": "containers `victoriametrics`, `victorialogs`, `victoriatraces`, `grafana`; logs carry `instance`, `container`, `cluster`, `env`"},
         {"path": "infra/observability/backend/grafana/provisioning/alerting/README.md", "name": "Grafana alerts", "note": "every provisioned alert rule, contact point and policy: what a Grafana signal in triage means"},
         {"path": "infra/observability/README.md", "name": "Collectors: Alloy, cAdvisor, DCGM, Ollama metrics", "note": "containers `alloy`, `alloy-homelab`, `cadvisor`, `dcgm-exporter`, `ollama-metrics`; what each host ships"},
