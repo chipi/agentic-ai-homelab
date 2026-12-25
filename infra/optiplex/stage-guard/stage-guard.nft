@@ -1,0 +1,38 @@
+#!/usr/sbin/nft -f
+# svc-1: the stages' users (rehearsal, uid 999) reach svc-1 itself, its Docker networks and the LAN only on the ports a stage
+# needs. Everything else there (the homelab's databases, admin ports) is refused. Rootless engines send container traffic
+# from the user's own slirp4netns process, so the socket owner is the stage user. Docker rewrites a published port to its
+# container's address and port before this hook, so ports are matched as the stage asked for them (ct original).
+# ADR-0017; infra/optiplex/README.md "Stage network guard".
+table inet stage_guard
+delete table inet stage_guard
+
+table inet stage_guard {
+	set stage_uids {
+		type uid
+		elements = { 999 }
+	}
+
+	set allowed_tcp {
+		type inet_service
+		flags interval
+		# 53 DNS, 18061 Langfuse, 18070 LiteLLM, 18072-18074 VictoriaMetrics/Logs/Traces, 28300-28399 the stages' own ports
+		elements = { 53, 18061, 18070, 18072-18074, 28300-28399 }
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid != @stage_uids accept
+		ct state established,related accept
+		fib daddr type local jump guarded
+		ip daddr { 10.230.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } jump guarded
+	}
+
+	chain guarded {
+		ct original proto-dst 53 meta l4proto udp accept
+		ct original proto-dst @allowed_tcp meta l4proto tcp accept
+		limit rate 6/minute log prefix "stage-guard refused: " level info
+		counter reject with tcp reset
+		counter reject
+	}
+}

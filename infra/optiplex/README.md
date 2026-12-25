@@ -94,6 +94,35 @@ Undo: delete that file on svc-1 and `sudo systemctl daemon-reload`.
 stage can't use up the host's process table. Installed the same way into `/etc/systemd/system/user-999.slice.d/`; check
 with `cat /sys/fs/cgroup/user.slice/user-999.slice/io.weight` (`default 25`) and `pids.max` (`8192`).
 
+## Stage network guard (ADR-0017)
+
+A stage's containers could open the homelab's own ports on svc-1, the Umami and LiteLLM databases included.
+`stage-guard/stage-guard.nft` refuses that. Traffic from the stage users (rehearsal, uid 999) to svc-1 itself, its Docker
+networks (`10.230.0.0/16`, `172.16.0.0/12`) or the LAN (`192.168.0.0/16`) passes only to DNS, Langfuse (18061), LiteLLM
+(18070), VictoriaMetrics, Logs and Traces (18072-18074) and the stages' own 28300-28399. Everything else gets a reset,
+and refusals log as `stage-guard refused:` in the kernel log (6 lines a minute at most). The rule doesn't touch the
+TLS names, the DGX or the internet: they aren't svc-1's addresses.
+
+- **Why `ct original`:** a rootless engine's traffic leaves from the user's slirp4netns process, so the socket owner is
+  the stage user. But Docker rewrites a published port to its container's address and port before this hook. So the rule
+  matches the port the stage asked for, not the rewritten one.
+- **Why its own unit:** `stage-guard.service` loads only its own table. The stock `nftables.service` would load
+  `/etc/nftables.conf`, which can flush the whole ruleset, Docker's included.
+- **A new stage user:** add its uid to `stage_uids`. **A new port a stage needs:** add it to `allowed_tcp`.
+
+```sh
+cd infra/optiplex/stage-guard
+ssh marko@svc-1 'sudo nft -c -f /dev/stdin' < stage-guard.nft          # syntax check, loads nothing
+ssh marko@svc-1 'sudo tee /etc/stage-guard.nft >/dev/null' < stage-guard.nft
+ssh marko@svc-1 'sudo tee /etc/systemd/system/stage-guard.service >/dev/null' < stage-guard.service
+ssh marko@svc-1 'sudo systemctl daemon-reload && sudo systemctl enable --now stage-guard && sudo systemctl restart stage-guard'
+ssh marko@svc-1 'sudo journalctl -k --since -1h | grep "stage-guard refused"'
+```
+
+Tested on 2026-12-25 from a container in rehearsal's engine. Before the rule, both databases were open; after it, they
+and Grafana were refused, while Langfuse, LiteLLM, VictoriaMetrics, the TLS names, the DGX, the stage's own port and
+pypi.org stayed open. Undo: `sudo systemctl disable --now stage-guard` (its stop removes the table).
+
 ## Undo
 
 Each script's header has its own undo list: `bootstrap.sh` (Alloy, the sshd drop-in, the journal cap, apt

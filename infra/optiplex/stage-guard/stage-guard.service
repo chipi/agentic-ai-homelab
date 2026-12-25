@@ -1,0 +1,13 @@
+[Unit]
+Description=Stage guard: the stage users reach svc-1 itself only on the ports a stage needs (ADR-0017)
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/stage-guard.nft
+ExecStop=/usr/sbin/nft delete table inet stage_guard
+
+[Install]
+WantedBy=multi-user.target
