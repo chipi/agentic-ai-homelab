@@ -7,6 +7,9 @@
   ],
   "max_bytes": 30000,
   "purposes": {
+    "docs/history/0008-app-move-and-research-bench.md": "closed: app move, delivery worker, research bench",
+    "docs/history/0006-delivery-comms-platform-arc.md": "closed: delivery's email and Web Push platform",
+    "docs/wip/staging-envs-brief.md": "staging envs on svc-1 for infra: one engine and capped share each",
     "docs/wip/lean-ctx-usefulness-2026-12-19.md": "whether lean-ctx still earns its place: its effect on agents' context, its cost, the options",
     "docs/wip/svc-1-plan.md": "Accepted as ADR-0016: what moves from the mini to svc-1",
     "infra/glitchtip/projects.json": "the GlitchTip projects of other repos (Close Listening, Orrery, websites, eval-harness)",

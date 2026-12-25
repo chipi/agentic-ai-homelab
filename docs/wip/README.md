@@ -13,6 +13,8 @@ here is tracked in git, so it's findable and diffable.
   agents' context (transcripts and a with/without run), what it costs, and options.
 - `agent-team-bus-brief.md`: how agents from every harness and account could work as one team (messages and
   claims in flotilla's MCP, Slack as the operator's window), with the advisor's review; for flotilla to assess.
+- `staging-envs-brief.md`: staging environments on svc-1 for Close Listening and its sibling projects, each with
+  its own rootless engine and capped share; what fits, and what infra decides.
 - `lean_ctx_measure.py` — the lean-ctx numbers for any window of sessions (baseline and the governor re-measurement,
   due on or after 2027-01-04).
 - `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (open in `NEXT_STEPS.md`).
