@@ -75,6 +75,20 @@ For each repo, with the same runner counts as the X3 (player 5, common 3, infra 
 
 Record per-job durations from the CI collector on the X3 before the move, as B2 asks, to compare ci-1's first week.
 
+## Memory protection (ADR-0017)
+
+`svc-1` carries the staging environments beside the homelab services. `systemd/system.slice.d/50-services-memory-low.conf`
+gives `system.slice`, where every service container runs, `MemoryLow=16G`. Each stage's slice has its own
+`MemoryMax` (rehearsal: `user-999.slice`), and stage containers set `oom_score_adj: 500` in their overlay.
+
+```sh
+ssh marko@svc-1 'sudo install -d /etc/systemd/system/system.slice.d && sudo tee /etc/systemd/system/system.slice.d/50-services-memory-low.conf >/dev/null && sudo systemctl daemon-reload' \
+  < infra/optiplex/systemd/system.slice.d/50-services-memory-low.conf
+ssh marko@svc-1 cat /sys/fs/cgroup/system.slice/memory.low   # 17179869184
+```
+
+Undo: delete that file on svc-1 and `sudo systemctl daemon-reload`.
+
 ## Undo
 
 Each script's header has its own undo list: `bootstrap.sh` (Alloy, the sshd drop-in, the journal cap, apt
