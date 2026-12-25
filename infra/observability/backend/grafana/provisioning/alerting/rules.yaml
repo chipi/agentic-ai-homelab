@@ -4568,7 +4568,7 @@ groups:
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'app:postgres AND "PANIC:" | stats count() as value'
+              expr: 'app:postgres AND -environment:stage AND "PANIC:" | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -4598,7 +4598,7 @@ groups:
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'app:postgres AND ("password authentication failed" OR "no pg_hba.conf entry" OR ("role" AND "does not exist")) | stats count() as value'
+              expr: 'app:postgres AND -environment:stage AND ("password authentication failed" OR "no pg_hba.conf entry" OR ("role" AND "does not exist")) | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -4626,7 +4626,7 @@ groups:
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'app:postgres AND ("too many clients" OR "too many connections" OR "remaining connection slots are reserved") | stats count() as value'
+              expr: 'app:postgres AND -environment:stage AND ("too many clients" OR "too many connections" OR "remaining connection slots are reserved") | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -4803,7 +4803,7 @@ groups:
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'container:~"(player-api|operator-api|compose-api)-1" "trace=" | extract "] - <method> <path> -> <status> in <ms>ms trace=" | filter -path:~"^/api/app/discover/(rails|learn)" | stats by (path) quantile(0.95, ms) as p95, count() as n | filter n:>=3 p95:>10000 | stats by (path) max(p95) as value'
+              expr: 'container:~"(player-api|operator-api|compose-api)-1" -environment:stage "trace=" | extract "] - <method> <path> -> <status> in <ms>ms trace=" | filter -path:~"^/api/app/discover/(rails|learn)" | stats by (path) quantile(0.95, ms) as p95, count() as n | filter n:>=3 p95:>10000 | stats by (path) max(p95) as value'
               queryType: stats
           - refId: d
             relativeTimeRange: { from: 2400, to: 0 }
