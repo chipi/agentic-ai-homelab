@@ -104,6 +104,18 @@ https://hub.tail6d0ed4.ts.net {
 	reverse_proxy 100.108.94.75:18076
 }
 
+# Close Listening's stage (ADR-0017): the rehearsal user's rootless engine on svc-1, ports 28300-28399. stage-cl is
+# the player's learning app, stage-cl-ops the operator workbench. Never prod's names or data.
+https://stage-cl.tail6d0ed4.ts.net {
+	bind tailscale/stage-cl
+	reverse_proxy 100.108.94.75:28321
+}
+
+https://stage-cl-ops.tail6d0ed4.ts.net {
+	bind tailscale/stage-cl-ops
+	reverse_proxy 100.108.94.75:28325
+}
+
 # The eval projects' catalogs and MCP servers (infra/evh-serve): fleet-eval-data, podcast-scraper-eval-data
 # harness-bakeoff and robotics-evals, all private. Item text and outputs are served unwithheld: tailnet-only exposure is
 # the access control. /mcp is the MCP server; it streams, so it is not compressed.

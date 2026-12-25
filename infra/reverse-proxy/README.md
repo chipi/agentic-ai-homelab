@@ -11,7 +11,7 @@ never serve the same name:
 
 | Where | Caddyfile | Override | Names | Backends |
 |---|---|---|---|---|
-| svc-1 (`/srv/deploy/agentic-ai-homelab`) | `Caddyfile` | `docker-compose.svc-1.yml` | 18: Grafana, VictoriaMetrics/Logs/Traces, LiteLLM, Langfuse, GlitchTip, umami, n8n, second-brain, flotilla, the hub, SearXNG, translate, the four eval catalogs | ports on svc-1's tailnet address (18000-18099), so it joins no stack's network |
+| svc-1 (`/srv/deploy/agentic-ai-homelab`) | `Caddyfile` | `docker-compose.svc-1.yml` | 20, with Close Listening's stage (`stage-cl`, `stage-cl-ops`, ADR-0017): Grafana, VictoriaMetrics/Logs/Traces, LiteLLM, Langfuse, GlitchTip, umami, n8n, second-brain, flotilla, the hub, SearXNG, translate, the four eval catalogs | ports on svc-1's tailnet address (18000-18099), so it joins no stack's network |
 | the mini | `Caddyfile.mini` | `docker-compose.mini.yml` | 3: homeassistant, evals, compare | containers on the mini, by name, over their networks |
 
 - Needs `TS_AUTHKEY` (reusable, tagged `tag:homelab-svc`) in `.env` (gitignored) on each box.
