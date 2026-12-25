@@ -847,6 +847,13 @@ model_list:
     litellm_params:
       model: openrouter/google/gemma-4-26b-a4b-it
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
+  # Gemini Robotics-ER 2 (preview) for the lab's vision segment, 2026-12-25: Google directly (OpenRouter doesn't carry
+  # it), on the operator's paid-tier key (billing on, so Google doesn't train on the frames). The key: `robotics-vision`
+  # ($5 / 30 days, robot-er2 and robot-vlm). A closed model, outside phase 1's open-weight rule, on the operator's go.
+  - model_name: robot-er2
+    litellm_params:
+      model: gemini/gemini-robotics-er-2-preview
+      api_key: os.environ/GEMINI_API_KEY
 
   # ── the vision bake-off (chipi/vision-bakeoff, RFC-0015), 2026-12-09 ──────────────────
   #
