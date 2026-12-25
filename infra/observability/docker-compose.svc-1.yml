@@ -1,0 +1,11 @@
+# svc-1 runs only cAdvisor from this folder (its Alloy is a host service, hosts/optiplex/config.alloy): the DGX's
+# service from docker-compose.yml (extends, so the image stays one pin), on loopback, where that Alloy scrapes it.
+# The DGX's listens on every interface; svc-1's stays local.
+#   docker compose -f docker-compose.svc-1.yml up -d
+name: observability-svc-1
+services:
+  cadvisor:
+    extends:
+      file: docker-compose.yml
+      service: cadvisor
+    command: ["-logtostderr", "-listen_ip=127.0.0.1", "-port=8080"]
