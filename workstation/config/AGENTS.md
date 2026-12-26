@@ -67,6 +67,10 @@ The reasons and incidents behind these rules: `agentic-ai-homelab/docs/reference
 - **Never open a GitHub issue without the operator's explicit ask.** Side findings and follow-ups are local
   tasks (TaskCreate). Check this before every `gh issue create`.
 - **Never commit secrets** (`.env`, keys, tokens); one that lands is compromised and rotated.
+- **A tool takes its key file by path** (`--key-file /abs/path`), and reads and checks it itself. An agent never
+  loads an env file into a shell or a wrapper (`. file`, `source`, a python loader) to hand a key to a command:
+  lean-ctx refuses the first two, and the rest get around that refusal (operator, 2026-12-26). A tool without the
+  option gets it; until then, ask.
 
 ## 1a. Working with the permission check
 
