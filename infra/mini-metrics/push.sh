@@ -32,8 +32,18 @@ loop=0
 while true; do
   loop=$((loop + 1))
   if [ $(( (loop - 1) % DRIFT_EVERY )) -eq 0 ]; then
+    # Compare live Grafana with rules.yaml on origin/main, not this checkout: nothing pulls the checkout, so a
+    # commit it hadn't seen read as drift (2026-12-25, 15 rules). No fetch, no check (check_ok=0), never the stale file.
+    RULES_MAIN="$HOME/.cache/rules-drift/rules.yaml"
+    mkdir -p "$(dirname "$RULES_MAIN")"
+    if git -C "$HOMELAB" fetch -q origin main 2>/dev/null \
+       && git -C "$HOMELAB" show origin/main:infra/observability/backend/grafana/provisioning/alerting/rules.yaml > "$RULES_MAIN.tmp"; then
+      mv "$RULES_MAIN.tmp" "$RULES_MAIN"
+    else
+      rm -f "$RULES_MAIN.tmp" "$RULES_MAIN"
+    fi
     /usr/bin/python3 "$HOMELAB/infra/observability/rules-drift/drift.py" \
-      --repo "$HOMELAB/infra/observability/backend/grafana/provisioning/alerting/rules.yaml" \
+      --repo "$RULES_MAIN" \
       --grafana http://localhost:3000 --env "$HOMELAB/infra/observability/backend/.env" \
       --push "$VM" >/dev/null 2>&1 || true
   fi

@@ -222,7 +222,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"dgx-llm-1|prod-podcast|x3|ci-1"} / node_memory_MemTotal_bytes)'
+              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"prod-podcast|x3|ci-1"} / node_memory_MemTotal_bytes)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -231,6 +231,32 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: lt, params: [0.10] } }]
+      # The DGX shares one memory pool between CPU and GPU, and its model servers reserve most of it, so "available"
+      # sits at 6-8% by design (14 days to 2026-12-26: low 6.1%, 5th percentile 7.4%) and the 10% rule fired all day.
+      # What matters there is the kernel stalling on memory: full-stall pressure, normally ~0 (p99 0.013%). Replayed
+      # over those 14 days it fires once (12-24 23:45Z, 20 min). The DGX stays in infra-mem-crit (<5%).
+      - uid: infra-dgx-mem-pressure
+        title: "DGX memory pressure (tasks stalled on memory >10%, 10m)"
+        condition: threshold
+        for: 10m
+        noDataState: OK
+        labels: { severity: warning, kind: infra }
+        annotations:
+          summary: "dgx-llm-1 spent over 10% of the last 5 min with every task stalled on memory: the model servers are being squeezed and an OOM kill is close. Check which GPU mode runs (dgx_gpu_mode) and what grew."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: '100 * rate(node_pressure_memory_stalled_seconds_total{instance="dgx-llm-1"}[5m])'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [10] } }]
       - uid: infra-mem-crit
         title: "Host memory critical (<5% available)"
         condition: threshold
