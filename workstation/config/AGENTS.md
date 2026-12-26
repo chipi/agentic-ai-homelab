@@ -53,7 +53,7 @@ The reasons and incidents behind these rules: `agentic-ai-homelab/docs/reference
 ## 1. Approval and shared state
 
 - **Pushes need no go, main included** (operator, 2026-11-26): rebase onto the trunk, run the gates that
-  cover the change, then push, and watch CI on what was pushed until it is green (`ship` skill). Red main
+  cover the change, then push, and watch CI on what was pushed until it is green (`land` skill). Red main
   after your push is yours to fix at once. A force push (other than `--force-with-lease` of a feature
   branch) or a branch delete still needs a per-instance go (below).
 - **Red required CI is a requirement:** fix until green; no waiving.

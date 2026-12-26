@@ -30,7 +30,7 @@ It ends with `SECRETS SCAN: PASS/FAIL`, exit 1 on FAIL.
 **The automatic net:** the `secrets-guard.sh` PreToolUse hook (`workstation/claude/hooks/`,
 wired in `~/.claude/settings.json` since 2026-07-30) blocks a `git commit`/`git push` from
 Claude whose change matches. Since 2026-10-17 it also runs gitleaks when installed. This script is
-the on-demand report with file:line; `ship` runs it as its secrets gate.
+the on-demand report with file:line; `land` runs it as its secrets gate.
 
 
 ## Report

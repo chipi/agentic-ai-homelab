@@ -283,7 +283,7 @@ chk "no infra checkout: SKIP line, homelab's own ci-watch linked from this repo"
   "[ $(rc) = 0 ] && grep -q '^SKIP  chipi/infra skills' '$H.out' && [ \"\$(readlink '$H/.claude/skills/ci-watch')\" = '$HERE/claude/skills/ci-watch' ]"
 home sk-infra "$BASE"; INFRA_CHECKOUT="$T/infra" run
 chk "infra checkout: its skills linked; the same-named homelab skill not linked; others unchanged" \
-  "[ $(rc) = 0 ] && [ \"\$(readlink '$H/.claude/skills/ci-watch')\" = '$T/infra/skills/ci-watch' ] && [ \"\$(readlink '$H/.claude/skills/infra-only')\" = '$T/infra/skills/infra-only' ] && grep -q '^INFRA ci-watch' '$H.out' && [ \"\$(readlink '$H/.claude/skills/ship')\" = '$HERE/claude/skills/ship' ]"
+  "[ $(rc) = 0 ] && [ \"\$(readlink '$H/.claude/skills/ci-watch')\" = '$T/infra/skills/ci-watch' ] && [ \"\$(readlink '$H/.claude/skills/infra-only')\" = '$T/infra/skills/infra-only' ] && grep -q '^INFRA ci-watch' '$H.out' && [ \"\$(readlink '$H/.claude/skills/land')\" = '$HERE/claude/skills/land' ]"
 INFRA_CHECKOUT="$T/infra" run
 chk "rerun with infra: already linked, no skill backed up (the two loops never relink each other)" \
   "[ $(rc) = 0 ] && grep -q \"^OK    already linked: $H/.claude/skills/ci-watch\$\" '$H.out' && [ -z \"\$(ls -d '$H'/.claude/skills/*.bak.* 2>/dev/null)\" ]"
@@ -300,7 +300,7 @@ NS="$HERE/claude/skills/zz-test-not-a-skill"
 mkdir -p "$NS"; trap 'rm -rf "$T" "$NS"' EXIT
 home sk-nonskill "$BASE"; run
 chk "a directory without SKILL.md under skills/ is not linked" \
-  "[ $(rc) = 0 ] && [ ! -e '$H/.claude/skills/zz-test-not-a-skill' ] && [ ! -L '$H/.claude/skills/zz-test-not-a-skill' ] && [ -L '$H/.claude/skills/ship' ]"
+  "[ $(rc) = 0 ] && [ ! -e '$H/.claude/skills/zz-test-not-a-skill' ] && [ ! -L '$H/.claude/skills/zz-test-not-a-skill' ] && [ -L '$H/.claude/skills/land' ]"
 rm -rf "$NS"
 
 echo "== settings.json: template env keys merged, host keys kept"

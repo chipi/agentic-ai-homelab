@@ -448,7 +448,7 @@ Operator's decision (option 1). `git push origin <feature-branch>` (also `-u`, `
 branch, main, master, trunk, develop, production, prod, stable, release(/...), gh-pages, HEAD without a
 destination, `--force`/`-f`, a `+refspec`, a `:branch` delete, `--all`, `--mirror`, `--tags`, `--delete`, any
 other flag, and any push in text another shell re-runs (ssh, eval, `bash -c`, a pipe into sh).
-`~/.config/AGENTS.md` section 1 and the `ship` skill say the same. Tests: 116 of 116 on the X3 and the mini's
+`~/.config/AGENTS.md` section 1 and the `land` skill say the same. Tests: 116 of 116 on the X3 and the mini's
 bash 3.2; three mutants (no re-run check, no default-branch check, `+`/`:` refspecs let through) each fail it.
 
 ## 2026-11-23: back to a short list
@@ -480,7 +480,7 @@ Every push without force or delete is allowed now, main, default and release bra
 `git push`, `--all`, `--tags`, and pushes inside `bash -c`, ssh, eval or a pipe into sh. Still asks: `--force`,
 `-f` (also in a bundle such as `-uf`), `--force-if-includes`, a `+refspec`, a `:branch` delete, `--delete`/`-d`,
 `--mirror`, `--prune`, and `--force-with-lease` to a default or release branch or with no branch named.
-`~/.config/AGENTS.md` section 1 and the `ship` skill say the same. Tests: 126 of 126.
+`~/.config/AGENTS.md` section 1 and the `land` skill say the same. Tests: 126 of 126.
 
 ## 2026-11-30: a bare --force-with-lease of a feature branch needs no go
 

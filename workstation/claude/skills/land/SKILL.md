@@ -1,9 +1,9 @@
 ---
-name: ship
-description: The pre-push ritual — rebase onto the trunk, run the right validation gates, confirm green, show the diff, push (no approval needed, main included), then watch CI on what was pushed until it settles. Covers feature branches with PRs and the direct-to-main path for small fixes on trunk-based repos. Enforces always-rebase-before-push, green-local-then-push and verify-after-push. Use when about to push anything — a branch, a PR, or a commit straight to main.
+name: land
+description: The pre-push ritual — rebase onto the trunk, run the right validation gates, confirm green, show the diff, push (no approval needed, main included), then watch CI on what was pushed until it settles. Covers feature branches with PRs and the direct-to-main path for small fixes on trunk-based repos. Enforces always-rebase-before-push, green-local-then-push and verify-after-push. Use when about to push anything — a branch, a PR, or a commit straight to main, or when asked to land, push or ship a change. Named land because Claude Code's built-in /ship is a different command (commit, push, open a PR).
 ---
 
-# ship
+# land
 
 The disciplined path from "work is done" to "pushed and green", so nothing lands unrebased,
 unvalidated or unwatched. **No push needs the operator's approval, main included** (operator,

@@ -12,7 +12,7 @@
 # broken guard must never brick the operator's git.
 #
 # Coverage: the high-signal regex set shared with the secrets-scan skill (no
-# external deps). Catches common secret shapes, not everything — the ship ritual +
+# external deps). Catches common secret shapes, not everything — the land ritual +
 # /secrets-scan (gitleaks) remain the thorough gate before a push. Values are never
 # echoed; findings report the rule name only.
 

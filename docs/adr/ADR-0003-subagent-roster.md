@@ -27,7 +27,7 @@ conversation, so the advisor's long reasoning never enters the main context.
 |---|---|---|---|---|---|
 | **advisor** | `fable` | deep reasoning — architecture, hard bugs, ambiguous specs | Read, Grep, Bash | — | *is* the advisor |
 | **planner** | `sonnet` | decompose, freeze contracts | `Agent(advisor)`, Read, Grep | — | yes |
-| **implementer** | `sonnet` | autonomous impl (backend + ui) | `Agent(advisor)`, Read, Edit, Write, Bash | `ship`, `secrets-scan` | yes |
+| **implementer** | `sonnet` | autonomous impl (backend + ui) | `Agent(advisor)`, Read, Edit, Write, Bash | `land`, `secrets-scan` | yes |
 | **reviewer** | `sonnet` | ruthless review, structured findings | `Agent(advisor)`, Read, Grep, Bash | `secrets-scan` | yes |
 | **tester** | `haiku` | write/run tests, bounded | Read, Edit, Write, Bash | `repro-first` | no |
 | **docs-writer** | `haiku` | docstrings, comments, README | Read, Edit, Write | `docs-preflight`, `new-doc` | no |
