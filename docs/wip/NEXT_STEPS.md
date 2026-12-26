@@ -59,6 +59,10 @@ Carried from the 2026-12-12 handover (closed 2026-12-19):
       lean-ctx now hooks-only, the numbers differ from the period the script was written for.)
 - [ ] **evh-serve:** from the mini, `podcast-evals.tail6d0ed4.ts.net` answered 000 while the X3 got 302
       (2026-12-12); not looked into.
+- [ ] **evh-serve and eval-harness 0.9:** 0.9.0 renames `evh catalog-serve` to `evh catalog serve` and
+      `evh mcp --http` to `evh mcp serve --http` (same options); 0.8.3 refuses the new names (eval harness,
+      2026-12-26). Change `infra/evh-serve/docker-compose.yml`'s two commands when an instance's `HARNESS_REF`
+      moves to 0.9, not before; eval harness says when a project's pin moves.
 - [ ] **Waiting on others:** Orrery Web Vitals band on the Hub (after Orrery 0.9.12); Player's cache-warmer
       statements out of "Slowest SQL" (after its release); hardware purchase (RFC-0011 B2, RFC-0012; the OptiPlexes
       arrived 2026-12-07); backups steps 4-7 (below); the dead-call alert's collector (Observability).
