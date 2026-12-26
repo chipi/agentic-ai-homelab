@@ -34,15 +34,16 @@ class T(unittest.TestCase):
         self.assertTrue(all('model="m\\"x"' in l for l in out), out)
 
     def test_backfill_timestamps_each_window_over_its_length(self):
-        calls, real = [], ll.fetch
+        calls, real, projects = [], ll.fetch, ll.PROJECTS
         ll.fetch = lambda p, k, days, t: calls.append((days, t)) or ROWS[:1]
+        ll.PROJECTS = {"p": "x"}  # one project, so the counts below are per window, however many PROJECTS are configured
         import io, contextlib
         buf = io.StringIO()
         try:
             with contextlib.redirect_stdout(buf):
                 ll.backfill(step_min=60)
         finally:
-            ll.fetch = real
+            ll.fetch, ll.PROJECTS = real, projects
         per = {d: sum(1 for x, _ in calls if x == d) for d in ll.WINDOWS.values()}
         self.assertEqual(per, {1: 24, 7: 168, 30: 720})
         first = buf.getvalue().splitlines()[0]

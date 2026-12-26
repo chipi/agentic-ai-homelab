@@ -529,7 +529,7 @@
   // Close Listening, prod or the stage (ADR-0017): both write the same jobs, services and container names into
   // the same stores, so every query pins its environment through o (sel: metric selector, logInst: log stream,
   // traceEnv, mcpEnv). The stage keeps the bands with stage data; it has no Umami, Cloudflare edge, page-speed
-  // probes or Langfuse series (no project="closelistening-stage" yet: add LLM calls with it, langfuseProject).
+  // or probes. LLM calls read Langfuse project closelistening-stage (the stage-cl key's logging; the mini's pusher).
   // The Grafana dashboards are prod's, so the stage's cards carry no panel link and its bands open Grafana Explore.
   const clApp = o => {
     const CL = o.sel, PG = CL + ',job="postgres",datname="closelistening"', MCPJ = 'job=~"player_mcp|player_obs",' + o.mcpEnv;
@@ -600,7 +600,7 @@
             { title: 'Time in SQL per route (traces)', cols: ['Route', 'Requests', 'Total', 'Mean', 'In SQL', 'SQL share'], rows: dbShareRows(o),
               note: 'Each route\'s requests with the SQL they ran (by trace id). A low share means the time goes elsewhere: Python, outbound calls, rendering. Background routes such as /metrics included: they cost the same.' }] },
         o.langfuseProject && { title: 'LLM calls', link: 'https://langfuse.tail6d0ed4.ts.net',
-          note: 'Every model call the prod gateway made (the pipeline\'s stages, the Player\'s summaries), traced in Langfuse: how many and how long, per stage and model, the largest total time first.',
+          note: 'Every model call ' + (o.prod ? 'the prod gateway made' : 'the stage made through the svc-1 gateway (key stage-cl)') + ' (the pipeline\'s stages, the Player\'s summaries), traced in Langfuse: how many and how long, per stage and model, the largest total time first.',
           metrics: [
             { id: 'llm_calls', label: 'LLM calls, last 24 h', link: 'https://langfuse.tail6d0ed4.ts.net', help: 'Langfuse generations in the 24 h before the end of the period (a rolling gauge); the comparison is the same 24 h one period back',
               fetch: async (src, ranges) => ({ points: [], ranges: await Promise.all(ranges.map(([, b]) => src.vmAt('sum(max by (stage, model) (last_over_time(langfuse_generation_calls{project="' + o.langfuseProject + '",window="24h"}[30m])))', b))) }) }],
@@ -635,7 +635,7 @@
   };
 
   const CL_PROD = { id: 'cl', name: 'Close Listening', prod: true, sel: 'instance="prod-podcast"', logInst: 'instance:prod-podcast', traceEnv: 'prod', mcpEnv: 'environment!="stage"', langfuseProject: 'podcast-prod' };
-  const CL_STAGE = { id: 'cl-stage', name: 'Close Listening stage', prod: false, sel: 'instance="stage-cl"', logInst: 'instance:stage-cl', traceEnv: 'stage', mcpEnv: 'environment="stage"' };
+  const CL_STAGE = { id: 'cl-stage', name: 'Close Listening stage', prod: false, sel: 'instance="stage-cl"', logInst: 'instance:stage-cl', traceEnv: 'stage', mcpEnv: 'environment="stage"', langfuseProject: 'closelistening-stage' };
   const APPS = {
     cl: clApp(CL_PROD),
     'cl-stage': clApp(CL_STAGE),

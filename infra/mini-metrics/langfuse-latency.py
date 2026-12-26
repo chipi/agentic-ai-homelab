@@ -8,7 +8,8 @@ of a project, per (providedModelName, name), for the last 24 h, 7 days and 30 da
   langfuse_generation_latency_seconds{project, model, stage, window, quantile="0.5|0.95"}
 
 Projects and their keys: PROJECTS below; each key file is the mode-600 env file on the mini that
-docs/recipes/agent-access.md section 8 lists. The Hub's Close Listening page reads podcast-prod.
+docs/recipes/agent-access.md section 8 lists. The Hub's Close Listening page reads podcast-prod, its stage page
+closelistening-stage.
 "litellm-pass_through_endpoint" is left out: those are the pipeline's /tokenize token counts, not
 model calls (agent-access.md, "What lands in Langfuse"). A project that fails is skipped, so
 VictoriaMetrics keeps its last sample.
@@ -17,7 +18,9 @@ import base64, datetime, json, os, sys, urllib.parse, urllib.request
 
 LF = os.environ.get("LANGFUSE_URL", "http://127.0.0.1:4000")
 LABELS = 'service="langfuse-latency",environment="operations"'
-PROJECTS = {"podcast-prod": "~/podcast-langfuse-prod.env"}
+PROJECTS = {"podcast-prod": "~/podcast-langfuse-prod.env",
+            # Close Listening's stage (ADR-0017); the Hub's Close Listening stage page reads it
+            "closelistening-stage": "~/closelistening-langfuse-stage.env"}
 WINDOWS = {"24h": 1, "7d": 7, "30d": 30}
 SKIP = {"litellm-pass_through_endpoint"}
 

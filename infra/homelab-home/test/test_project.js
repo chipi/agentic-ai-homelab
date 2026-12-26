@@ -388,7 +388,7 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
   await t('cl-stage: every Close Listening query pins the stage, none reads prod', async () => {
     const app = P.APPS['cl-stage'];
     assert.strictEqual(app.name, 'Close Listening stage');
-    assert.deepStrictEqual(app.bands.map(b => b.title), ['Delivery', 'Database', 'Assistant tools (MCP)', 'Jobs']);
+    assert.deepStrictEqual(app.bands.map(b => b.title), ['Delivery', 'Database', 'LLM calls', 'Assistant tools (MCP)', 'Jobs']);
     assert.ok(app.bands.every(b => b.link === 'https://grafana.tail6d0ed4.ts.net/explore' && /^The stage on svc-1\./.test(b.note) && b.metrics.every(m => !m.panel)), 'a band links a prod dashboard, or lacks the "the stage on svc-1" note');
     for (const dom of [app.umamiDomains]) assert.deepStrictEqual(dom, []);
     const r = recorder();
@@ -399,7 +399,9 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     assert.ok(mine.length > 30, 'only ' + mine.length + ' stage queries seen');
     assert.deepStrictEqual(mine.filter(e => !pin.test(e)), [], 'unpinned stage queries');
     assert.deepStrictEqual(seen.filter(e => /prod-podcast|="prod"|podcast-prod|!="stage"|-environment:stage/.test(e)), [], 'stage queries that name prod');
-    assert.deepStrictEqual(seen.filter(e => /umami|cloudflare|pagespeed|langfuse|probe_/.test(e)), [], 'queries on signals the stage has none of');
+    assert.deepStrictEqual(seen.filter(e => /umami|cloudflare|pagespeed|probe_/.test(e)), [], 'queries on signals the stage has none of');
+    const lf = seen.filter(e => /langfuse/.test(e));
+    assert.ok(lf.length && lf.every(e => /project="closelistening-stage"/.test(e)), 'the stage\'s LLM calls read its own Langfuse project only');
   });
 
   console.log('PASS', n, 'tests');
