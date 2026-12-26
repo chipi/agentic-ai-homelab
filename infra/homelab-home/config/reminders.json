@@ -40,5 +40,19 @@
     "warn_days": 2,
     "link": "https://grafana.tail6d0ed4.ts.net/d/containers-cadvisor/containers-e28094-cadvisor",
     "about": "svc-1 runs most services since ADR-0016; one uncapped runaway can starve the box. Sizing needs a week of data: caps from 3 hours would cause OOM kills"
+  },
+  {
+    "text": "Clean up the mini after the svc-1 soak: the 57 stopped containers and their volumes, the moved names' Caddy state, moved secrets, obsolete plists, the orbstack context; decide its Docker engine (colima holds 20 GiB)",
+    "due": "2026-12-30",
+    "warn_days": 2,
+    "link": "https://hub.tail6d0ed4.ts.net/#hosts/mini",
+    "about": "the moves to svc-1 (ADR-0016) finished 2026-12-24; the operator gives a delete go for each exact path; db-backup stays, trimmed to Home Assistant"
+  },
+  {
+    "text": "Set the Close Listening stage's memory cap (user-999.slice, MemoryHigh 21G / MemoryMax 24G today) from 7 days of its working set",
+    "due": "2027-01-02",
+    "warn_days": 2,
+    "link": "https://grafana.tail6d0ed4.ts.net/explore",
+    "about": "max_over_time(container_memory_working_set_bytes{instance=\"svc-1\",id=\"/user.slice/user-999.slice\"}[7d]), collecting since 2026-12-25; infra sets it (ADR-0017)"
   }
 ]
