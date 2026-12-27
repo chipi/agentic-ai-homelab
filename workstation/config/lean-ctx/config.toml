@@ -45,6 +45,7 @@ shell_allowlist_extra = [
     "outpost-learn",  # Outpost's job and result bundles, libs/learning's console script (operator, 2026-12-27, asked by computer vision)
     "outpost-runner",  # Outpost's runner CLI, libs/runner's console script; whole command, so its model import too, which needs the import key (operator, 2026-12-27, asked by computer vision)
     "mission-control",  # Outpost's Mission Control CLI, apps/mission-control's console script; whole command, so `token create` too (operator, 2026-12-27, asked by computer vision)
+    "outpost-workshop",  # Outpost's Workshop CLI, apps/workshop's console script; a test Workshop on its own folder and port (operator, 2026-12-27, asked by computer vision)
     "gitleaks",
     "docker",
     "python3.12",
