@@ -36,11 +36,13 @@ committed.
 | Piece | What it does |
 |---|---|
 | `instances/<name>.env` | one per project: tailnet host, repository, branch, catalog options; `HARNESS_REF` only for a project with no pin in its `pyproject.toml` |
-| `sync` (`sync.sh`, `alpine/git`) | brings the checkout volume to `origin/<branch>` with the instance's read-only deploy key, passed on stdin (colima's engine cannot read the owner-only key folder); GitHub's host keys are pinned in `github_known_hosts` (from `gh api meta`) |
+| `sync` (`sync.sh`, `alpine/git`) | brings the `next` checkout volume to `origin/<branch>` with the instance's read-only deploy key, passed on stdin (colima's engine cannot read the owner-only key folder); GitHub's host keys are pinned in `github_known_hosts` (from `gh api meta`) |
 | `local/evh-serve:<ref>` | `python:3.12-slim` plus the harness at the pinned commit; built when a pin is new |
 | `catalog-build` | builds the catalog pages into the build volume when the commit moved, and swaps them in only when the build passed (no network) |
-| `catalog` | `evh catalog-serve --behind-proxy <host>`: the pages and the run inspector, which reads the data live |
-| `mcp` | `evh mcp --http --allowed-host <host> --path /mcp` |
+| `catalog` | `evh catalog-serve --behind-proxy <host>` (0.9: `evh catalog serve`): the pages and the run inspector, which reads the data live |
+| `mcp` | `evh mcp --http --allowed-host <host> --path /mcp` (0.9: `evh mcp serve --http`) |
+| harness 0.9 | update.sh asks the image which names it takes (`evh catalog-serve --help`, else `evh catalog serve --help`; not `evh --version`, since untagged 0.9.0 builds before the rename still take the old names) and picks them per instance (0.9.0 renamed `catalog` to `catalog build` too), so both run side by side. On 0.9 it first runs `evh migrate --check`: a project still at data format 7 gets FAIL, and its previous catalog keeps serving. The project migrates its own repo with the migration and the pin move in **one commit** (`evh migrate`, then commit both, push): a server that pulls the repo breaks between two commits in either order |
+| `next` and the swap | sync fetches into a second checkout (`next`); the pin, the command names, the migrate check and the catalog build all run there, and only then does `swap` move the served checkout (`repo`, which catalog and mcp read live) to that commit. A commit that fails any step never reaches the running servers (loop test, 2026-12-27) |
 | `update.sh` | all of the above, per instance; one line each: `OK`, `UP TO DATE` or `FAIL` |
 | `com.homelab.evh-serve.plist` | runs `update.sh` every 5 minutes; log `/tmp/evh-serve.log` |
 | Caddy (`infra/reverse-proxy`) | one tailnet node per instance; `/mcp` to the MCP server, the rest to the catalog |

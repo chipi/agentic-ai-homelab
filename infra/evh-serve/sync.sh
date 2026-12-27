@@ -1,5 +1,5 @@
 #!/bin/sh
-# Brings the instance's checkout (the repo volume) to origin/$BRANCH, then prints what update.sh
+# Brings the instance's `next` checkout (not the served `repo` volume) to origin/$BRANCH, then prints what update.sh
 # decides on: the commit, the harness pin in pyproject.toml (empty when it has none) and the commit
 # the served catalog was built from.
 set -eu

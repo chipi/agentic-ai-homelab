@@ -16,12 +16,33 @@ services:
     environment:
       REPO_URL: ${REPO_URL:?}
       BRANCH: ${BRANCH:?}
+    # sync fetches into `next`, never the served `repo`: update.sh checks and builds a commit there and moves `repo` to it
+    # (the swap below) only when that passed, so a commit the image refuses never reaches the running servers, which
+    # read the data live (the loop test of 2026-12-27: a reset served checkout broke the running catalog).
     volumes:
-      - repo:/project
+      - next:/project
       - build:/project/.build
       - ./github_known_hosts:/run/known_hosts:ro
       - ./sync.sh:/sync.sh:ro
     entrypoint: ["sh", "/sync.sh"]
+
+  swap:
+    profiles: [tools]
+    image: alpine/git:v2.49.1
+    network_mode: none
+    environment:
+      COMMIT: ${COMMIT:-unknown}
+    # build is mounted only so a new `repo` volume gets its .build mount point: catalog mounts repo read-only
+    volumes:
+      - repo:/project
+      - build:/project/.build
+      - next:/next:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        set -e; git config --global --add safe.directory '*'; cd /project;
+        [ -d .git ] || git init -q;
+        git fetch -q /next "$$COMMIT" && git reset -q --hard FETCH_HEAD && git rev-parse HEAD
 
   catalog-build:
     profiles: [tools]
@@ -31,13 +52,13 @@ services:
       EVAL_MAX_COST_USD: "0"
       COMMIT: ${COMMIT:-unknown}
     volumes:
-      - repo:/project:ro
+      - next:/project:ro
       - build:/project/.build
     entrypoint: ["sh", "-c"]
     command:
       - >-
         set -e; rm -rf .build/next .build/old;
-        evh catalog --out .build/next ${CATALOG_ARGS:-};
+        evh ${EVH_CATALOG_BUILD:-catalog} --out .build/next ${CATALOG_ARGS:-};
         printf %s "$$COMMIT" > .build/next/.deployed;
         { [ ! -d .build/catalog ] || mv .build/catalog .build/old; };
         mv .build/next .build/catalog; rm -rf .build/old
@@ -55,7 +76,9 @@ services:
     volumes:
       - repo:/project:ro
       - build:/project/.build
-    command: ["evh", "catalog-serve", "--behind-proxy", "${HOST:?}", "--bind", "0.0.0.0", "--port", "8080"]
+    # EVH_CATALOG_BUILD, EVH_CATALOG_SERVE, EVH_MCP_SERVE: the 0.8 or 0.9 command names, set by update.sh from the
+    # image's `evh --version` (0.9.0 renamed catalog to catalog build, catalog-serve to catalog serve, mcp to mcp serve).
+    command: evh ${EVH_CATALOG_SERVE:-catalog-serve} --behind-proxy ${HOST:?} --bind 0.0.0.0 --port 8080
 
   mcp:
     image: local/evh-serve:${HARNESS_REF:?}
@@ -69,10 +92,11 @@ services:
       - repo:/project:ro
     # MCP_FLAGS (instances/<name>.env): --no-agent-tools on a harness at 0.8.2 or later drops study-ask and study-tell;
     # an older harness refuses the flag, so it is set per instance.
-    command: evh mcp --http --bind 0.0.0.0 --port 8081 --path /mcp --allowed-host ${HOST:?} ${MCP_FLAGS:-}
+    command: evh ${EVH_MCP_SERVE:-mcp} --http --bind 0.0.0.0 --port 8081 --path /mcp --allowed-host ${HOST:?} ${MCP_FLAGS:-}
 
 volumes:
   repo:
+  next:
   build:
 
 networks:

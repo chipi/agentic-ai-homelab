@@ -45,14 +45,31 @@ one() {
     docker build -q --build-arg HARNESS_REF="$ref" -t "local/evh-serve:$ref" "$HERE" >/dev/null || { say "FAIL image build (harness $ref)"; return 1; }
   fi
 
+  # 0.9.0 renamed the commands (catalog to catalog build, catalog-serve to catalog serve, mcp to mcp serve) and moved
+  # the data to format 8. The names follow what the image accepts, not its version: untagged 0.9.0 builds before the
+  # rename (fleet's 1267fc7b, 2026-12-27) say 0.9.0 and still take the old names. So 0.8, early-0.9 and 0.9 instances
+  # run side by side. Every check runs on the `next` checkout; the served one moves only after them (below). A 0.9
+  # project migrates its own repo, with the migration and the pin move in one commit (evh migrate, commit, push).
+  local cli
+  if docker run --rm --network none "local/evh-serve:$ref" evh catalog-serve --help >/dev/null 2>&1; then
+    cli=old; export EVH_CATALOG_BUILD=catalog EVH_CATALOG_SERVE=catalog-serve EVH_MCP_SERVE=mcp
+  elif docker run --rm --network none "local/evh-serve:$ref" evh catalog serve --help >/dev/null 2>&1; then
+    cli=new; export EVH_CATALOG_BUILD="catalog build" EVH_CATALOG_SERVE="catalog serve" EVH_MCP_SERVE="mcp serve"
+    out="$(dc run --rm -T --entrypoint evh catalog-build migrate --check 2>&1)" \
+      || { say "FAIL data format behind harness ${ref:0:8}: migrate the project (evh migrate, commit, push); the served commit stays: $(grep -m1 -E "ERROR|format" <<<"$out" || echo "$out" | tail -1)"; return 1; }
+  else
+    say "FAIL local/evh-serve:${ref:0:8} takes neither catalog-serve nor catalog serve"; return 1
+  fi
+
   local built=""
   if [ "$deployed" != "$sha" ] || [ "$force" = --force ]; then
-    out="$(dc run --rm -T catalog-build 2>&1)" || { say "FAIL catalog build at ${sha:0:7}; the previous catalog still serves: $(echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }
+    out="$(dc run --rm -T catalog-build 2>&1)" || { say "FAIL catalog build at ${sha:0:7}; the served commit stays: $(grep -m1 -E "ERROR|Error" <<<"$out" || echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }
     built=1
   fi
+  out="$(dc run --rm -T swap 2>&1)" || { say "FAIL moving the served checkout to ${sha:0:7}: $(echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }
   out="$(dc up -d --quiet-pull catalog mcp ${EVH_EXTRA_COMPOSE:+front} 2>&1)" || { say "FAIL catalog/mcp up: $(echo "$out" | tail -2 | tr '\n' ' ')"; return 1; }
-  if [ -n "$built" ]; then say "OK ${deployed:0:7}${deployed:+ }-> ${sha:0:7} (harness ${ref:0:8})"
-  else say "UP TO DATE ${sha:0:7} (harness ${ref:0:8})"; fi
+  if [ -n "$built" ]; then say "OK ${deployed:0:7}${deployed:+ }-> ${sha:0:7} (harness ${ref:0:8}, $cli commands)"
+  else say "UP TO DATE ${sha:0:7} (harness ${ref:0:8}, $cli commands)"; fi
 }
 
 # EVH_VM_URL (svc-1's evh-serve.service): per instance, the time of this attempt and, when it passed, of its last
