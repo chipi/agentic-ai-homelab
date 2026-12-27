@@ -132,6 +132,9 @@ if [ "$(AS docker --context "$CTX" inspect rhx-postgres-postgres-1 --format '{{.
   else bad "roles.sql failed"; fi
   printf 'postgresql://corpus_ro:%s@postgres:5432/rhx_clone_rebuild4' "$PW_CORPUS_RO" | put 600 "$SRV/secrets/podcast_database_corpus_ro_url" \
     && ok "$SRV/secrets/podcast_database_corpus_ro_url (mode 600; the database comes with the refresh)" || bad "the corpus_ro URL file"
+  # The migrator's, for a schema upgrade of the clone before a load gate (a tool takes it by path, never sourced)
+  printf 'postgresql://migrator:%s@postgres:5432/rhx_clone_rebuild4' "$PW_MIGRATOR" | put 600 "$SRV/secrets/podcast_database_migrator_url" \
+    && ok "$SRV/secrets/podcast_database_migrator_url (mode 600)" || bad "the migrator URL file"
   unset PG_SUPERUSER_PASSWORD PW_MIGRATOR PW_PLAYER_RW PW_OPERATOR_RW PW_PIPELINE_RW PW_CORPUS_RO PW_MONITOR
 else bad "rhx-postgres-postgres-1 not healthy"; fi
 

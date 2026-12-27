@@ -14,7 +14,7 @@ natively on the host, not in a runner container like the CI runners (`infra/x3/c
 | `rehearsal-runner.service` | the Actions runner 2.338.2, native, registered to `chipi/closelistening-integration` only as `svc-1-rehearsal`, labels `self-hosted, svc1-rehearsal`, one job at a time |
 | `docker-compose.postgres.yml` | the corpus Postgres as prod's (chipi/infra's image digest, settings and limits, and its `roles.sql`): container `rhx-postgres-postgres-1` on network `rhx-db`, alias `postgres` |
 | volume `rhx-corpus`, `/srv/rehearsal/assets`, `/srv/rehearsal/search-index` | the corpus files, the assets and the search index the gate mounts |
-| `/srv/rehearsal/secrets/` (mode 700) | `pg.env`, the role passwords generated at setup; `podcast_database_corpus_ro_url` for `--corpus-ro-url-file` |
+| `/srv/rehearsal/secrets/` (mode 700) | `pg.env`, the role passwords generated at setup; `podcast_database_corpus_ro_url` for `--corpus-ro-url-file`; `podcast_database_migrator_url` for a schema upgrade of the clone (a tool reads it by path) |
 
 **The data comes from infra's refresh** (chipi/infra, written by infra): a dump of the database rhx serves the gate,
 `rhx_clone_rebuild4`, restored here, then the volume, the assets and the index, each time rhx gets a new rebuild.
