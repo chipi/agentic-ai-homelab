@@ -11,10 +11,18 @@ model_list:
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-flash
       api_key: os.environ/OPENROUTER_API_KEY
+    model_info:
+      mode: chat
+      input_cost_per_token: 9e-08
+      output_cost_per_token: 1.8e-07
   - model_name: fleet-triage-pro
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-pro
       api_key: os.environ/OPENROUTER_API_KEY
+    model_info:
+      mode: chat
+      input_cost_per_token: 8.9e-07
+      output_cost_per_token: 1.507e-06
   - model_name: fleet-bugfix-pro
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-pro
@@ -27,12 +35,20 @@ model_list:
   # first; no fallback outside the list, so a price change cannot come from routing. The lists are the
   # cheap fp8 providers this OpenRouter account may use (checked by one pinned call each, 2026-11-16:
   # StreamLake, SiliconFlow, GMICloud, Venice, Fireworks, CoreWeave, DigitalOcean and Morph are refused).
+    model_info:
+      mode: chat
+      input_cost_per_token: 8.9e-07
+      output_cost_per_token: 1.507e-06
   - model_name: fleet-bugfix-flash
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-flash
       api_key: os.environ/OPENROUTER_API_KEY
       extra_body:
         provider: {order: [baidu/fp8, deepinfra/fp8], allow_fallbacks: false}
+    model_info:
+      mode: chat
+      input_cost_per_token: 9e-08
+      output_cost_per_token: 1.8e-07
   - model_name: fleet-bugfix-reviewer
     litellm_params:
       model: openrouter/z-ai/glm-5.2
@@ -43,6 +59,10 @@ model_list:
   # --- direct-provider test aliases (provider bake-off; A/B vs OpenRouter) --
   # Same underlying models via api.deepseek.com. Names follow DeepSeek's
   # post-2026-07-24 scheme (deepseek-chat/reasoner deprecated).
+    model_info:
+      mode: chat
+      input_cost_per_token: 6.2e-07
+      output_cost_per_token: 2.42e-06
   - model_name: test-deepseek-direct-pro
     litellm_params:
       model: deepseek/deepseek-v4-pro
@@ -57,22 +77,42 @@ model_list:
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-flash
       api_key: os.environ/OPENROUTER_API_KEY
+    model_info:
+      mode: chat
+      input_cost_per_token: 9e-08
+      output_cost_per_token: 1.8e-07
   - model_name: homelab-pro
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-pro
       api_key: os.environ/OPENROUTER_API_KEY
+    model_info:
+      mode: chat
+      input_cost_per_token: 8.9e-07
+      output_cost_per_token: 1.507e-06
   - model_name: homelab-glm
     litellm_params:
       model: openrouter/z-ai/glm-5.2
       api_key: os.environ/OPENROUTER_API_KEY
+    model_info:
+      mode: chat
+      input_cost_per_token: 6.2e-07
+      output_cost_per_token: 2.42e-06
   - model_name: homelab-glm47-flash
     litellm_params:
       model: openrouter/z-ai/glm-4.7-flash
       api_key: os.environ/OPENROUTER_API_KEY
+    model_info:
+      mode: chat
+      input_cost_per_token: 6.05e-08
+      output_cost_per_token: 4e-07
   - model_name: homelab-kimi
     litellm_params:
       model: openrouter/moonshotai/kimi-k2.6
       api_key: os.environ/OPENROUTER_API_KEY
+    model_info:
+      mode: chat
+      input_cost_per_token: 6.5e-07
+      output_cost_per_token: 3.41e-06
 
   - model_name: homelab-qwen
     litellm_params:
@@ -83,6 +123,10 @@ model_list:
   # The chat route's cloud step, and the morning briefing's model. Qwen3.8-Flash on the operator's
   # Alibaba token plan, the account the coding bake-off uses (operator 2026-12-04: not OpenRouter).
   # Flash is the plan's fast, cheap tier. A short timeout: a briefing waits for it.
+    model_info:
+      mode: chat
+      input_cost_per_token: 1.2e-07
+      output_cost_per_token: 9e-07
   - model_name: assistant-cloud
     litellm_params:
       model: anthropic/qwen3.8-flash
@@ -206,6 +250,10 @@ model_list:
 
   # Close Listening's homelab_balanced profile (summary, insight and speaker models) on homelab/dev keys, whose
   # key may reach this alias only: idle is not unneeded (removed and restored 2026-12-11).
+    model_info:
+      mode: chat
+      input_cost_per_token: 3e-08
+      output_cost_per_token: 1.3e-07
   - model_name: homelab-flash-0731
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-flash-0731
@@ -214,6 +262,10 @@ model_list:
   # Podcast bake-off, ISOLATED on its own OpenRouter workspace key so its spend
   # can't drain the shared weekly budget the fleet routes on (#1412 incident).
   # Same underlying model as homelab-flash-0731, different api_key/account.
+    model_info:
+      mode: chat
+      input_cost_per_token: 6e-08
+      output_cost_per_token: 1.8e-07
   - model_name: podcast-flash-0731
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-flash-0731
@@ -222,10 +274,18 @@ model_list:
   # Podcast copies of homelab-qwen / qwen3.8-max / homelab-pro, billed to the
   # podcast key rather than the general homelab one (operator, 2026-10-22): podcast
   # comparisons against the DGX model spend the podcast budget, not the homelab's.
+    model_info:
+      mode: chat
+      input_cost_per_token: 6e-08
+      output_cost_per_token: 1.8e-07
   - model_name: podcast-qwen
     litellm_params:
       model: openrouter/qwen/qwen3.6-35b-a3b
       api_key: os.environ/OPENROUTER_API_KEY_PODCAST
+    model_info:
+      mode: chat
+      input_cost_per_token: 1.2e-07
+      output_cost_per_token: 9e-07
   - model_name: podcast-qwen38-max
     litellm_params:
       model: openrouter/qwen/qwen3.8-max
@@ -243,6 +303,10 @@ model_list:
   # be added (a fallback would turn a free local call into a paid cloud one; RFC-127 runs at $0).
   # The mini's container cannot resolve MagicDNS, so the DGX by its tailnet IP; the vLLM is served
   # under the placeholder key EMPTY. Timeout covers long GI/quote calls the global 120 s would cut.
+    model_info:
+      mode: chat
+      input_cost_per_token: 8.9e-07
+      output_cost_per_token: 1.507e-06
   - model_name: NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4
     litellm_params:
       model: hosted_vllm/NVFP4/Qwen3-30B-A3B-Instruct-2507-FP4
@@ -444,6 +508,10 @@ model_list:
   # Since 2026-12-12 the Claude arms call the Anthropic API on Ultra plan B's monthly credits
   # (operator: evals use the free credits first, OpenRouter only for models Anthropic lacks). The
   # last four were runtime (DB) aliases on OpenRouter; they now live here.
+    model_info:
+      mode: chat
+      input_cost_per_token: 9e-08
+      output_cost_per_token: 1.8e-07
   - model_name: eval-claude-opus
     litellm_params:
       model: anthropic/claude-opus-5-5
@@ -794,31 +862,55 @@ model_list:
     litellm_params:
       model: openrouter/meta-llama/llama-3.3-70b-instruct
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
+    model_info:
+      mode: chat
+      input_cost_per_token: 5.9e-07
+      output_cost_per_token: 7.9e-07
 
   - model_name: eval-llama-scout
     litellm_params:
       model: openrouter/meta-llama/llama-4-scout
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
+    model_info:
+      mode: chat
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 3e-07
 
   - model_name: eval-gemma-31b
     litellm_params:
       model: openrouter/google/gemma-4-31b-it
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
+    model_info:
+      mode: chat
+      input_cost_per_token: 6.9e-08
+      output_cost_per_token: 1.16e-07
 
   - model_name: eval-qwen-flash
     litellm_params:
       model: openrouter/qwen/qwen3.8-flash
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
+    model_info:
+      mode: chat
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 4.7e-07
 
   - model_name: eval-deepseek-pro
     litellm_params:
       model: openrouter/deepseek/deepseek-v4-pro
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
+    model_info:
+      mode: chat
+      input_cost_per_token: 8.9e-07
+      output_cost_per_token: 1.507e-06
 
   - model_name: eval-gpt-mini
     litellm_params:
       model: openrouter/openai/gpt-5.4-mini
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
+    model_info:
+      mode: chat
+      input_cost_per_token: 7.5e-07
+      output_cost_per_token: 4.5e-06
 
   - model_name: eval-gpt
     litellm_params:
@@ -833,16 +925,28 @@ model_list:
   # on the DGX without the brain changing: Qwen3-VL-30B-A3B (3B active) runs on the GB10.
   # Added at runtime (/model/new) the same day, so live and file agree. The key:
   # `robotics-brain` ($10 / 30 days, these two aliases only).
+    model_info:
+      mode: chat
+      input_cost_per_token: 5e-06
+      output_cost_per_token: 3e-05
   - model_name: robot-vlm
     litellm_params:
       model: openrouter/qwen/qwen3-vl-30b-a3b-instruct
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
+    model_info:
+      mode: chat
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 6e-07
   - model_name: robot-planner
     litellm_params:
       model: openrouter/qwen/qwen3-vl-30b-a3b-instruct
       api_key: os.environ/OPENROUTER_API_KEY_EVALS
   # the second open-weight vision model to compare against (operator, 2026-11-13): Gemma 4
   # 26B-A4B, 4B active, also small enough for the GB10
+    model_info:
+      mode: chat
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 6e-07
   - model_name: robot-vlm-gemma
     litellm_params:
       model: openrouter/google/gemma-4-26b-a4b-it
@@ -850,6 +954,10 @@ model_list:
   # Gemini Robotics-ER 2 (preview) for the lab's vision segment, 2026-12-25: Google directly (OpenRouter doesn't carry
   # it), on the operator's paid-tier key (billing on, so Google doesn't train on the frames). The key: `robotics-vision`
   # ($5 / 30 days, robot-er2 and robot-vlm). A closed model, outside phase 1's open-weight rule, on the operator's go.
+    model_info:
+      mode: chat
+      input_cost_per_token: 5.625e-08
+      output_cost_per_token: 1.687e-07
   - model_name: robot-er2
     litellm_params:
       model: gemini/gemini-robotics-er-2-preview

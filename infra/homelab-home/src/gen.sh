@@ -322,7 +322,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   <p class=sec id=sp_range style="margin:-8px 0 12px"></p>
   <div id=sp_main>
   <h2>Totals</h2>
-  <p class=sec style="margin:-6px 0 10px">Where these come from: <a href="$LL/ui/">LiteLLM on the mini</a> (its UI) &middot; <a href="$G/d/llm-gateway">LLM Gateway dashboard</a> (both gateways; the VPS LiteLLM has no UI on the tailnet) &middot; <a href="https://openrouter.ai/activity">OpenRouter activity</a> &middot; vendor consoles: <a href="https://platform.deepseek.com/usage">DeepSeek</a>, <a href="https://platform.moonshot.ai/console">Kimi</a>, <a href="https://z.ai/manage-apikey/billing">Z</a>, <a href="https://modelstudio.console.alibabacloud.com/">Qwen (Alibaba)</a></p>
+  <p class=sec style="margin:-6px 0 10px">Where these come from: <a href="$LL/ui/">LiteLLM on svc-1</a> (its UI) &middot; <a href="$G/d/llm-gateway">LLM Gateway dashboard</a> (both gateways; the VPS LiteLLM has no UI on the tailnet) &middot; <a href="https://openrouter.ai/activity">OpenRouter activity</a> &middot; vendor consoles: <a href="https://platform.deepseek.com/usage">DeepSeek</a>, <a href="https://platform.moonshot.ai/console">Kimi</a>, <a href="https://z.ai/manage-apikey/billing">Z</a>, <a href="https://modelstudio.console.alibabacloud.com/">Qwen (Alibaba)</a></p>
   <div class=charts id=sp_totals>&hellip;</div>
   <h2>Chat route: which backend answered</h2>
   <div class=charts id=sp_assistant>&hellip;</div>
@@ -511,7 +511,7 @@ $(ssvc "control"         "https://stage-cl-control.$TS" "control workbench")
 $(ssvc "player MCP"      "https://stage-cl-mcp.$TS"     "assistant tools on the stage corpus")
 $(ssvc "player obs MCP"  "https://stage-cl-obs.$TS"     "observability tools on the stage")
   </tbody></table>
-  <p class=sec>The services box (ADR-0016): services move here off the Mac mini in three waves, and Outpost from the X3. No GPU and no models. Unit health comes from the box's own pusher (<code>service_up{box="svc-1"}</code>).</p>
+  <p class=sec>The services box (ADR-0016): the homelab's services, moved here off the Mac mini, and Outpost's apps from the X3. No GPU and no models. Unit health comes from the box's own pusher (<code>service_up{box="svc-1"}</code>).</p>
 </div>
 <div class="col sub" data-sub=prod>
   <h2><span class="dot stale" id=st_prod></span><a href="$DASH_PROD">Production &middot; prod-podcast &rarr;</a></h2>
@@ -993,20 +993,9 @@ const SVCS={
   ['Shared','LiteLLM (prod)',['litellm','litellm-postgres','litellm-spend-push'],[]],
   ['Shared','Observability',['alloy','cadvisor'],[]]],
  mini:[
-  ['Observability','Grafana',['grafana'],[],'grafana'],
-  ['Observability','VictoriaMetrics',['victoriametrics'],[],'victoriametrics'],
-  ['Observability','VictoriaLogs',['victorialogs'],[],'victorialogs'],
-  ['Observability','VictoriaTraces',['victoriatraces'],[],'victoriatraces'],
-  ['Observability','GlitchTip',['glitchtip-web-1','glitchtip-worker-1','glitchtip-postgres-1','glitchtip-redis-1'],['telemetry.closelistening.app','telemetry.orrerylearn.com','telemetry.humancopilot.eu'],'glitchtip'],
-  ['Observability','Langfuse',['langfuse-langfuse-web-1','langfuse-langfuse-worker-1','langfuse-clickhouse-1','langfuse-postgres-1','langfuse-redis-1','langfuse-minio-1'],[],'langfuse'],
-  ['Observability','Umami',['umami','umami-db'],['analytics.closelistening.app','analytics.orrerylearn.com','analytics.humancopilot.eu','analytics.markodragoljevic.com','analytics.airandspacehistory.com'],'umami'],
-  ['Observability','Alloy',['alloy-homelab'],[]],
-  ['Gateway','LiteLLM (dev)',['litellm','litellm-postgres'],[],'litellm'],
-  ['Apps','Delivery',['delivery-email','delivery-events','delivery-push'],[]],
-  ['Apps','Evals docs + compare',['evals-docs','evals-compare'],[]],
-  ['Apps','Edge (Caddy)',['caddy'],[]],
-  ['Apps','Hub',['homelab-home'],[]],
-  ['Apps','n8n (plumbing)',['n8n','n8n-db'],[],'n8n'],
+  ['Edge','Caddy and the svc-1 forwards',['caddy','svc1-forward-grafana','svc1-forward-victoriametrics','svc1-forward-victorialogs','svc1-forward-victoriatraces','svc1-forward-glitchtip','svc1-forward-langfuse','svc1-forward-litellm','svc1-forward-umami'],[]],
+  ['Edge','Evals compare',['evals-compare'],[]],
+  ['Collectors','Alloy',['alloy-homelab'],[]],
   ['Home','Home automation',['home-assistant','mosquitto','unifi-poller'],[]]],
  dgx:[
   ['GPU','Main LLM',[],[],'MAIN'],
@@ -1025,7 +1014,26 @@ const SVCS={
   ['Runners','CI runner sync',[],[],'ci-runner-sync'],
   ['Collectors','Alloy',[],[],'alloy-optiplex']],
  'svc-1':[
-  ['Collectors','Alloy',[],[],'alloy-optiplex']]};
+  ['Observability','Grafana',['grafana'],[]],
+  ['Observability','VictoriaMetrics',['victoriametrics'],[]],
+  ['Observability','VictoriaLogs',['victorialogs'],[]],
+  ['Observability','VictoriaTraces',['victoriatraces'],[]],
+  ['Observability','GlitchTip',['glitchtip-web-1','glitchtip-worker-1','glitchtip-postgres-1','glitchtip-redis-1'],['telemetry.closelistening.app','telemetry.orrerylearn.com','telemetry.humancopilot.eu']],
+  ['Observability','Langfuse',['langfuse-langfuse-web-1','langfuse-langfuse-worker-1','langfuse-clickhouse-1','langfuse-postgres-1','langfuse-redis-1','langfuse-minio-1'],[]],
+  ['Observability','Umami',['umami','umami-db'],['analytics.closelistening.app','analytics.orrerylearn.com','analytics.humancopilot.eu','analytics.markodragoljevic.com','analytics.airandspacehistory.com']],
+  ['Gateway','LiteLLM (homelab)',['litellm','litellm-postgres'],[]],
+  ['Apps','Hub',['homelab-home','hub-jobs'],[]],
+  ['Apps','Delivery',['delivery-email','delivery-events','delivery-push'],[]],
+  ['Apps','n8n (plumbing)',['n8n','n8n-db','n8n-egress','n8n-front'],[]],
+  ['Apps','Flotilla',['flotillad','flotilla-front','flotilla-hosts','flotilla-egress','flotilla-egress-plumbing','flotilla-egress-reads','flotilla-egress-seo','flotilla-egress-shadow','flotilla-worker-marketing','flotilla-worker-ops-act-host','flotilla-worker-ops-read','flotilla-worker-plumbing','flotilla-worker-reads','flotilla-worker-triage','flotilla-worker-triage-shadow'],[]],
+  ['Apps','Evals catalogs',['podcast-evals-catalog','podcast-evals-front','podcast-evals-mcp','fleet-evals-catalog','fleet-evals-front','fleet-evals-mcp','bakeoff-evals-catalog','bakeoff-evals-front','bakeoff-evals-mcp','robotics-evals-catalog','robotics-evals-front','robotics-evals-mcp'],[]],
+  ['Apps','Robotics lab',['robotics-lab-mission-control-1','robotics-lab-observatory-1','robotics-lab-workshop-1'],[]],
+  ['Apps','Second brain',['sb-mcp','sb-mcp-front'],[]],
+  ['Apps','Translation service',['translation-service'],[]],
+  ['Apps','SearXNG',['searxng'],[]],
+  ['Edge','Caddy',['caddy'],[]],
+  ['Collectors','Alloy',[],[],'alloy-optiplex'],
+  ['Collectors','cAdvisor',['cadvisor'],[]]]};
 const SVCLAMP={},SVCCTR={};
 function fmtAge(s){s=+s;return s<3600?Math.round(s/60)+'m':(s<48*3600?(s/3600).toFixed(1)+'h':(s/86400).toFixed(1)+'d');}
 const PGS='instance="prod-podcast",job="postgres"',PGD=PGS+',datname="closelistening"';
@@ -1080,7 +1088,8 @@ async function services(){
     const el=document.getElementById('svc_'+box);if(!el)continue;
     const inst={prod:'prod-podcast',dgx:'dgx-llm-1','svc-1':'svc-1'}[box];
     const st=await byName('container_uptime_seconds{box="'+box+'"}');
-    const x3=box==='x3'||box==='ci-1'||box==='svc-1';
+    // svc-1 runs cAdvisor (instance svc-1), so its cards get memory, CPU, restarts and OOM kills like prod's
+    const x3=box==='x3'||box==='ci-1';
     const mem=x3?{}:inst?await byName('max by (name) (container_memory_working_set_bytes{instance="'+inst+'",name!=""})'):await byName('mini_container_mem_bytes');
     const lim=x3?{}:inst?await byName('max by (name) (container_spec_memory_limit_bytes{instance="'+inst+'",name!=""})'):{};
     const cpu=x3?{}:inst?await byName('sum by (name) (rate(container_cpu_usage_seconds_total{instance="'+inst+'",name!=""}[5m]))*100'):await byName('sum by (name) (rate(mini_container_cpu_seconds_total[5m]))*100');

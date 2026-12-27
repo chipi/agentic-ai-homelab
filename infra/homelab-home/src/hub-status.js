@@ -345,7 +345,7 @@
   function planPurpose(keyAlias, group) {
     // a local service's cloud fallback is chat use; every bake-off's arms are bake-off use
     if (/^(assistant|vision|translate)-cloud$/.test(group)) return 'chat';
-    if (/^(bakeoff|visionbake|transbake)-/.test(group)) return 'bakeoff';
+    if (/^(bakeoff|visionbake|transbake|recce-bench)-/.test(group)) return 'bakeoff';
     if (/^chatbake-grader-/.test(group)) return 'grading';
     return { 'ali-tryout': 'coding', 'assistant-ui-eval': 'chat', 'chat-bakeoff': 'grading' }[keyAlias] || 'other';
   }
