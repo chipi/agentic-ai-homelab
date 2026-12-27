@@ -9,7 +9,7 @@
 # read from the file, handed to the runner's state volume, used once and deleted there. Registering
 # a name again replaces the old registration (config.sh --replace).
 set -uo pipefail
-U=gh-runner
+U=${CI_RUNNER_USER:-gh-runner}   # sudo CI_RUNNER_USER=gh-runner-infra … for the infra pool (infra/optiplex/ci-runner-setup.sh)
 repo=${1:?usage: register.sh <repo> <n> <token-file>}; n=${2:?}; tok=${3:?}
 [ "$(id -u)" -eq 0 ] || { echo "!! must run as root"; exit 1; }
 [ -s "$tok" ] || { echo "!! no token in $tok"; exit 1; }

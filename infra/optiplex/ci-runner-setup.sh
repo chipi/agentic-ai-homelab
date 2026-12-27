@@ -10,6 +10,13 @@
 #   sudo bash /srv/deploy/agentic-ai-homelab/infra/optiplex/ci-runner-setup.sh
 # Then register a runner per repo with ../x3/ci-runner/register.sh (it prints the next step).
 #
+# Two pools, each its own user (2026-12-27, the operator's yes to infra's plan): every job runs as root in its
+# container, and that root is its user's uid on the host, so jobs of one user can read each other's work folders.
+# chipi/infra's runners hold prod's SSH key and the backup repo's token, so they get a user of their own:
+#   sudo CI_POOL=infra bash …/ci-runner-setup.sh          # gh-runner-infra, /var/lib/gh-runner-infra, 3 slots
+#   sudo CI_RUNNER_USER=gh-runner-infra bash ../x3/ci-runner/register.sh infra <n> <token-file>
+# The default pool (gh-runner) keeps every other repo.
+#
 # Undo: for each instance, systemctl --user -M gh-runner@ disable --now ci-runner@<instance>
 #       docker@<instance>, and delete the runner in the repo's Settings → Actions → Runners; then
 #       loginctl disable-linger gh-runner; umount /var/lib/gh-runner/ci-runner, its /etc/fstab line and
@@ -18,18 +25,27 @@
 #       /usr/local/bin/dockerd-rootless.sh, /etc/ci-runner, /etc/apparmor.d/usr.bin.rootlesskit if this
 #       script wrote it (apparmor_parser -R it first; not the distro's /etc/apparmor.d/rootlesskit) and the gh-runner lines in /etc/subuid and /etc/subgid;
 #       apt-get purge slirp4netns dbus-user-session (docker-ce-rootless-extras stays with bootstrap.sh).
+#       The infra pool: the same steps with gh-runner-infra, /var/lib/gh-runner-infra, /srv/ci-runner-infra.xfs and
+#       /srv/ci-runner-src-infra; then register infra's runners in the default pool again.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; CR="$(cd "$HERE/../x3/ci-runner" && pwd)"
-U=gh-runner
-HOMEDIR=/var/lib/gh-runner
-SUBID_START=200000   # the operator holds 100000-165535
+POOL=${CI_POOL:-default}
+case "$POOL" in
+  default) U=gh-runner; HOMEDIR=/var/lib/gh-runner; SUBID_START=200000   # the operator holds 100000-165535
+           RFS_IMG=/srv/ci-runner.xfs; RFS_GB=240; SLOTS_POOL=""; SRC_DIR=/srv/ci-runner-src; CPUS_POOL=""; MEM_POOL_MB="" ;;
+  # infra: 3 runners; the restore check peaks at about 42 GB in its work folder (infra, 2026-12-27), so its image
+  # holds that beside the 3 caches. Its cap is a share of the same CPUs: it never needs the box.
+  infra)   U=gh-runner-infra; HOMEDIR=/var/lib/gh-runner-infra; SUBID_START=270000
+           RFS_IMG=/srv/ci-runner-infra.xfs; RFS_GB=120; SLOTS_POOL=3; SRC_DIR=/srv/ci-runner-src-infra; CPUS_POOL=6; MEM_POOL_MB=8192 ;;
+  *) echo "!! CI_POOL is default or infra, not $POOL"; exit 1 ;;
+esac
 ROOTLESS_SHA=904c9b9e35f6927c0a5e65afb4d35b6bc9eb1278c878044501281fc728c9be46   # moby docker-v29.7.2 contrib/dockerd-rootless.sh
 HOST_CPUS=2          # logical CPUs left to the host: the two highest-numbered, the E-cores of a 13th-gen part
 HOST_MEM_MB=3072
-RFS_IMG=/srv/ci-runner.xfs   # the runner folder's XFS image (reflink for the venv cache); sparse
-RFS_GB=240           # the cache caps (16 x CI_CACHE_GB 12) plus the work folders of 5 jobs
-SLOTS=8              # since 2026-12-23: at full clock (the charger swap) Player's suite took 27 min here against 29 on a quiet X3, CPU pressure near 0; 30 days of busy CI ran at most 7 jobs at once 95% of the time. It was 5 from 2026-12-21, when ci-1 ran at 800 MHz behind a barrel converter (docs/wip/optiplex-rollout.md)
+# RFS_IMG, the runner folder's XFS image (reflink for the venv cache; sparse), and RFS_GB, the cache caps
+# (16 x CI_CACHE_GB 12) plus the work folders of 5 jobs, come from the pool above.
+SLOTS=${SLOTS_POOL:-8}              # since 2026-12-23: at full clock (the charger swap) Player's suite took 27 min here against 29 on a quiet X3, CPU pressure near 0; 30 days of busy CI ran at most 7 jobs at once 95% of the time. It was 5 from 2026-12-21, when ci-1 ran at 800 MHz behind a barrel converter (docs/wip/optiplex-rollout.md)
 LABEL=linux-x64      # RFC-0011 items 7-8: the capability label, not a machine label
 # The disk budget (item 21) is per runner: a cache cap and an engine cap, which entrypoint.sh enforces at every
 # container start (CI_CACHE_GB, CI_ENGINE_GB). The box has 512 GB, not the RFC's 1 TB, so the caps come from the
@@ -54,13 +70,13 @@ put() { local t rc; t=$(mktemp) || return 1; cat > "$t" && install -m "$1" -o "$
 mapfile -t cpus < <(lscpu -p=CPU | grep -v '^#' | sort -n)
 ncpu=${#cpus[@]}
 if [ "$ncpu" -ge $((HOST_CPUS + 2)) ] && [ "${cpus[0]}" = 0 ] && [ "${cpus[ncpu - 1]}" = $((ncpu - 1)) ]; then
-  CPU_QUOTA="$(( (ncpu - HOST_CPUS) * 100 ))%"
+  CPU_QUOTA="$(( ${CPUS_POOL:-$((ncpu - HOST_CPUS))} * 100 ))%"
   CPU_SET="0-$((ncpu - HOST_CPUS - 1))"
 else
   echo "!! lscpu lists $ncpu CPUs (${cpus[*]:0:3}…): expected 0..N-1 with N >= $((HOST_CPUS + 2)), so no cap can be computed"; exit 1
 fi
 mem_mb=$(( $(awk '/^MemTotal:/ { print $2 }' /proc/meminfo) / 1024 ))
-MEM_MAX_MB=$(( mem_mb - HOST_MEM_MB ))
+MEM_MAX_MB=${MEM_POOL_MB:-$(( mem_mb - HOST_MEM_MB ))}
 [ "$MEM_MAX_MB" -ge 4096 ] || { echo "!! $mem_mb MB of memory leaves $MEM_MAX_MB MB for CI after the host's $HOST_MEM_MB: too little"; exit 1; }
 MEM_HIGH_MB=$(( MEM_MAX_MB * 7 / 8 ))
 
@@ -100,6 +116,8 @@ fi
 step "user $U (no login shell, not in the docker group)"
 id "$U" >/dev/null 2>&1 || useradd --system --create-home --home-dir "$HOMEDIR" --shell /usr/sbin/nologin "$U"
 UID_R=$(id -u "$U")
+# Its home is its own: another pool's jobs (a different uid) must not read its work folders or engine data
+chmod 700 "$HOMEDIR" && ok "$HOMEDIR mode 700"
 if id -nG "$U" | tr ' ' '\n' | grep -qx docker; then bad "$U is in the docker group"; else ok "$U uid $UID_R, groups: $(id -nG "$U")"; fi
 for f in /etc/subuid /etc/subgid; do
   grep -q "^$U:" "$f" || echo "$U:$SUBID_START:65536" >> "$f"
@@ -212,16 +230,19 @@ ok "docker@.service (PATH with /usr/sbin), ci-runner@.service ($SLOTS job slots)
 step "the sync: runner fixes without sudo (ci-runner/sync.sh, as $U every 2 minutes)"
 OP=${SUDO_USER:-}
 if [ -n "$OP" ] && [ "$OP" != root ]; then
-  install -d -m 755 -o "$OP" -g "$OP" /srv/ci-runner-src
-  install -d -m 755 -o "$U" -g "$U" /srv/ci-runner-src/log
-  for f in docker@.service ci-runner@.service entrypoint.sh Dockerfile sync.sh; do install -m 644 -o "$OP" -g "$OP" "$CR/$f" /srv/ci-runner-src/; done
-  ok "/srv/ci-runner-src (writable by $OP, read by $U), log in /srv/ci-runner-src/log"
+  install -d -m 755 -o "$OP" -g "$OP" "$SRC_DIR"
+  install -d -m 755 -o "$U" -g "$U" "$SRC_DIR"/log
+  for f in docker@.service ci-runner@.service entrypoint.sh Dockerfile sync.sh; do install -m 644 -o "$OP" -g "$OP" "$CR/$f" "$SRC_DIR"/; done
+  ok ""$SRC_DIR" (writable by $OP, read by $U), log in "$SRC_DIR"/log"
 else
-  bad "run through sudo from the operator's account, so /srv/ci-runner-src gets its owner"
+  bad "run through sudo from the operator's account, so "$SRC_DIR" gets its owner"
 fi
 install -m 755 -o "$U" -g "$U" "$CR/sync.sh" "$HOMEDIR/ci-runner/sync.sh"
 install -m 644 -o "$U" -g "$U" "$CR/ci-runner-sync.service" "$CR/ci-runner-sync.timer" "$UD/"
 ok "ci-runner-sync.service, ci-runner-sync.timer"
+# The pool's own source and log folder (sync.sh reads CI_RUNNER_SRC): two pools never write one sync.log or ci-sizes.prom
+install -d -m 755 -o "$U" -g "$U" "$UD/ci-runner-sync.service.d"
+printf '[Service]\nEnvironment=CI_RUNNER_SRC=%s\n' "$SRC_DIR" | put 644 "$UD/ci-runner-sync.service.d/50-src.conf" && ok "sync reads $SRC_DIR" || bad "could not write the sync's source drop-in"
 
 # AS <instance> <command…>: a command as gh-runner against that instance's engine.
 AS() { local i=$1; shift; sudo -u "$U" env XDG_RUNTIME_DIR="/run/user/$UID_R" DOCKER_HOST="unix:///run/user/$UID_R/e-$i/docker.sock" "$@"; }
