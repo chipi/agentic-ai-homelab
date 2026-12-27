@@ -121,7 +121,7 @@ def cmd_litellm(a):
                        "messages": [{"role": "user", "content": "x"}]}, headers=auth, method="POST")
         check(code in (401, 403), f"model outside the key ({other}) is refused (HTTP {code})")
     print("\nAdd this row to the credentials table in docs/recipes/agent-access.md:")
-    print(f"| LiteLLM `{a.alias}` | `set -a; . {a.out}; set +a` | `LITELLM_API_KEY` (models {', '.join(models)}; "
+    print(f"| LiteLLM `{a.alias}` | `{a.out}` (a key file: a tool takes its path, never sourced) | `LITELLM_API_KEY` (models {', '.join(models)}; "
           f"${a.budget} cap{' per ' + a.budget_duration if a.budget_duration else ''}{'; expires ' + a.duration if a.duration else ''}{'; traces to Langfuse' if a.langfuse_keys else ''}) "
           f"+ `LITELLM_API_BASE` and `LITELLM_BASE_URL` = `{a.base}` |")
 
@@ -172,7 +172,7 @@ def cmd_glitchtip(a):
     else:
         print("  [SKIP] no read endpoint known for these scopes; verify by hand")
     print("\nAdd this row to the credentials table in docs/recipes/agent-access.md:")
-    print(f"| GlitchTip `{a.label}` | `set -a; . {a.out}; set +a` | `{a.var}` ({', '.join(scopes)}, org-wide) |")
+    print(f"| GlitchTip `{a.label}` | `{a.out}` (a key file: a tool takes its path, never sourced) | `{a.var}` ({', '.join(scopes)}, org-wide) |")
 
 
 def cmd_revoke_litellm(a):

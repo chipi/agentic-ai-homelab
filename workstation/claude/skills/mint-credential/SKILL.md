@@ -55,7 +55,7 @@ models only. Provider keys never go into dev files.
 
 ```bash
 ssh marko@svc-1 \
-  'set -a; . ~/glitchtip/x-sourcemaps.env; set +a; printf %s "$GLITCHTIP_SOURCEMAP_TOKEN"' \
+  'sed -n "s/^GLITCHTIP_SOURCEMAP_TOKEN=//p" ~/glitchtip/x-sourcemaps.env | tr -d "\n"' \
   | gh secret set NAME --repo chipi/<repo> [--env prod]
 gh secret list --repo chipi/<repo> [--env prod] | grep NAME     # names and dates only
 ```
