@@ -4,52 +4,102 @@
 #
 # The training repo is checked out at /opt/robotics/<project> by ./prepare.sh (a pinned commit);
 # ROBOTICS_PROJECT picks which: microduck_rl (Pollen's walker, the default) or microduck-nav
-# (chipi/microduck-nav, obstacle avoidance on that walker). Each project has its own venv under
-# /opt/robotics/cache (their lock files differ); uv's cache and the Python uv installs are shared.
-# Checkpoints and TensorBoard logs land in the checkout's logs/ (rsl_rl's default). Nothing is
-# installed on the host.
+# (chipi/microduck-nav, obstacle avoidance on that walker). Nothing is installed on the host.
+#
+# Closed by default (robotics lab ADR-0045, operator 2026-12-27): `prepare` has the network and fetches the
+# packages into the project's own environment; `train` then runs with no network at all, reads the code, the
+# environment and the inputs, and writes only the project's logs/ (results and checkpoints) and its own cache.
+# Both run as `robotrain`, a user made for training only (no sudo, no docker group; ./train-user-setup.sh), with
+# every capability dropped, no privilege gain and a read-only root. Per project on the host:
+#   /opt/robotics/<project>              the checkout (ops writes it, through prepare.sh)     read-only
+#   /opt/robotics/<project>/logs         results and checkpoints                               train writes
+#   /opt/robotics/cache/<project>/env    its Python environment                                prepare writes
+#   /opt/robotics/cache/<project>/home   HOME: Warp's kernel cache and other run-time caches   train writes
+#   /opt/robotics/cache/uv-train         uv's download cache, shared                            prepare writes
+#   /opt/robotics/cache/assets           inputs (the walker policy, obstacle pools)            read-only
+# The way back: this file at 2515fca1 (git show 2515fca1:infra/robotics/microduck/docker-compose.yml), which ran
+# everything as ops in one container with the network on.
 #
 # GB10 memory is one pool for CPU and GPU (121 GiB usable): the container is capped so a runaway job
 # cannot squeeze the host (the wedges in infra/dgx/bin/gpu-mode-swap.sh's notes). Raise the cap only
 # from a measured run.
+x-closed: &closed
+  image: ghcr.io/astral-sh/uv@sha256:85d4cb1afa769a7338e095b927bee941cf5ec92266c7424b3f6c0f2748567248
+  user: "${ROBOTICS_UID:-1101}:${ROBOTICS_GID:-1101}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=4g,mode=1777"]
+  working_dir: /work/${ROBOTICS_PROJECT:-microduck_rl}
+  logging:
+    driver: json-file
+    options:
+      max-size: "50m"
+      max-file: "3"
+
 services:
-  train:
+  prepare:
+    <<: *closed
     # ghcr.io/astral-sh/uv:python3.12-bookworm, the multi-arch index (linux/arm64 for the GB10)
-    image: ghcr.io/astral-sh/uv@sha256:85d4cb1afa769a7338e095b927bee941cf5ec92266c7424b3f6c0f2748567248
-    container_name: robotics-train
-    runtime: nvidia
-    user: "${ROBOTICS_UID:-1001}:${ROBOTICS_GID:-1001}"
-    mem_limit: ${ROBOTICS_MEM_LIMIT:-64g}
-    memswap_limit: ${ROBOTICS_MEM_LIMIT:-64g}
-    shm_size: 8g
-    working_dir: /work/${ROBOTICS_PROJECT:-microduck_rl}
+    container_name: robotics-prepare
+    mem_limit: 8g
     volumes:
-      - ${ROBOTICS_ROOT:-/opt/robotics}/${ROBOTICS_PROJECT:-microduck_rl}:/work/${ROBOTICS_PROJECT:-microduck_rl}
-      - ${ROBOTICS_ROOT:-/opt/robotics}/cache:/cache
+      - ${ROBOTICS_ROOT:-/opt/robotics}/${ROBOTICS_PROJECT:-microduck_rl}:/work/${ROBOTICS_PROJECT:-microduck_rl}:ro
+      - ${ROBOTICS_ROOT:-/opt/robotics}/cache/${ROBOTICS_PROJECT:-microduck_rl}/env:/env
+      - ${ROBOTICS_ROOT:-/opt/robotics}/cache/uv-train:/uv
     environment:
-      - NVIDIA_VISIBLE_DEVICES=all
-      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
-      - HOME=/cache/home
-      - UV_CACHE_DIR=/cache/uv
-      - UV_PYTHON_INSTALL_DIR=/cache/python
-      # microduck_rl keeps the venv it had before there were two projects
-      - UV_PROJECT_ENVIRONMENT=/cache/venv${ROBOTICS_PROJECT:+-${ROBOTICS_PROJECT}}
+      - HOME=/tmp
+      - UV_CACHE_DIR=/uv
+      - UV_PROJECT_ENVIRONMENT=/env
+      - UV_PYTHON_DOWNLOADS=never   # the image's Python 3.12, which train has too
       - UV_LINK_MODE=copy
       # the first sync pulls ~2 GB of CUDA wheels (the repo's README, for DGX Spark)
       - UV_HTTP_TIMEOUT=600
+    command: ["uv", "sync", "--frozen"]
+    restart: "no"
+
+  train:
+    <<: *closed
+    container_name: robotics-train
+    runtime: nvidia
+    network_mode: none
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    mem_limit: ${ROBOTICS_MEM_LIMIT:-64g}
+    memswap_limit: ${ROBOTICS_MEM_LIMIT:-64g}
+    shm_size: 8g
+    volumes:
+      - ${ROBOTICS_ROOT:-/opt/robotics}/${ROBOTICS_PROJECT:-microduck_rl}:/work/${ROBOTICS_PROJECT:-microduck_rl}:ro
+      - ${ROBOTICS_ROOT:-/opt/robotics}/${ROBOTICS_PROJECT:-microduck_rl}/logs:/work/${ROBOTICS_PROJECT:-microduck_rl}/logs
+      - ${ROBOTICS_ROOT:-/opt/robotics}/cache/${ROBOTICS_PROJECT:-microduck_rl}/env:/env:ro
+      - ${ROBOTICS_ROOT:-/opt/robotics}/cache/${ROBOTICS_PROJECT:-microduck_rl}/home:/home/train
+      - ${ROBOTICS_ROOT:-/opt/robotics}/cache/assets:/cache/assets:ro
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - HOME=/home/train
+      - XDG_CACHE_HOME=/home/train/.cache
+      - WARP_CACHE_PATH=/home/train/.cache/warp
+      - MPLCONFIGDIR=/home/train/.cache/matplotlib
+      - VIRTUAL_ENV=/env
+      - PATH=/env/bin:/usr/local/bin:/usr/bin:/bin
       # microduck-nav's tasks drive Pollen's walker policy and refuse to start without it, e.g.
-      # /cache/assets/walker-seed-v10/velstand.onnx (duck-sim seed-v10, sha256 ce894d30…63e0a)
+      # /cache/assets/walker-seed-v10/velstand.onnx (duck-sim seed-v10, sha256 ce894d30…63e0a); MICRODUCK_POOL names
+      # an obstacle pool under /cache/assets. Both are inputs, read-only.
       - MICRODUCK_WALKER_ONNX=${MICRODUCK_WALKER_ONNX:-}
+      - MICRODUCK_POOL=${MICRODUCK_POOL:-}
     # One run, bounded: past ROBOTICS_MAX_RUNTIME (GNU timeout: one number, one unit, e.g. 210m, never
     # 3h30m) the trainer gets SIGINT (and the stack's grace below);
     # it resumes from its last checkpoint with ROBOTICS_TRAIN_ARGS="--agent.resume True ...".
+    # The entry runs from the environment prepare built, not through uv, so nothing at run time syncs or fetches.
+    # The logger stays tensorboard: mjlab's default, wandb, would reach for the network (none here) and stop.
     command:
       - sh
       - -c
       - >-
-        uv sync --frozen &&
         exec timeout --signal=INT --kill-after=120 ${ROBOTICS_MAX_RUNTIME:-2h}
-        uv run --frozen ${ROBOTICS_TRAIN_ENTRY:-train} ${ROBOTICS_TASK:-Mjlab-Velocity-Flat-MicroDuck}
+        /env/bin/${ROBOTICS_TRAIN_ENTRY:-train} ${ROBOTICS_TASK:-Mjlab-Velocity-Flat-MicroDuck}
         --env.scene.num-envs ${ROBOTICS_NUM_ENVS:-4096}
         --agent.logger ${ROBOTICS_LOGGER:-tensorboard} ${ROBOTICS_TRAIN_ARGS:-}
     restart: "no"
@@ -58,8 +108,3 @@ services:
     # --agent.save_interval in ROBOTICS_TRAIN_ARGS. The grace lets it end cleanly, nothing more.
     stop_signal: SIGINT
     stop_grace_period: 120s
-    logging:
-      driver: json-file
-      options:
-        max-size: "50m"
-        max-file: "3"

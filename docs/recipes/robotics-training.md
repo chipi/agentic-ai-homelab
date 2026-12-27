@@ -24,14 +24,14 @@ sudo docker logs -f robotics-train       # uv sync, then the trainer's output
 
 | What | Where |
 |---|---|
-| The stack | `infra/robotics/microduck/docker-compose.yml` in the ops checkout (`/home/ops/agentic-ai-homelab`), container `robotics-train`, as uid 1001 (ops) |
+| The stack | `infra/robotics/microduck/docker-compose.yml` in the ops checkout (`/home/ops/agentic-ai-homelab`): `robotics-prepare` (network on: `uv sync --frozen` into the project's environment), then `robotics-train` (**no network**), both as `robotrain` (uid 1101; no sudo, no docker group), every capability dropped, no privilege gain, a read-only root and a tmpfs `/tmp` (closed by default, 2026-12-27) |
 | The image | `ghcr.io/astral-sh/uv:python3.12-bookworm`, pinned by digest; nothing is installed on the host |
-| The training code | `/opt/robotics/<project>` (`microduck_rl` by default), the commit pinned in `prepare.sh` (change it in a reviewed commit) |
-| The venv, uv's cache, uv's Python | `/opt/robotics/cache` (the first `uv sync` pulls ~2 GB of CUDA wheels) |
-| Checkpoints, TensorBoard logs | `/opt/robotics/<project>/logs/` (rsl_rl's default) |
+| The training code | `/opt/robotics/<project>` (`microduck_rl` by default), the commit pinned in `prepare.sh` (change it in a reviewed commit); read-only in both containers |
+| The environment, the caches | per project: `/opt/robotics/cache/<project>/env` (written by prepare, read-only in train) and `…/home` (HOME in train: Warp's kernel cache, written); uv's download cache `/opt/robotics/cache/uv-train` (shared, prepare only); inputs in `/opt/robotics/cache/assets` (read-only). The first sync of a project pulls ~2 GB of CUDA wheels. The old shared `cache/venv` and `cache/venv-microduck-nav` are no longer used |
+| Checkpoints, TensorBoard logs | `/opt/robotics/<project>/logs/` (rsl_rl's default), the one folder train writes in the checkout |
 | Its log | `docker logs robotics-train` (Alloy ships container logs) |
 
-The run: `uv sync --frozen`, then `uv run train Mjlab-Velocity-Flat-MicroDuck --env.scene.num-envs 4096`,
+The run: `uv sync --frozen` (prepare, with the network), then `/env/bin/train Mjlab-Velocity-Flat-MicroDuck --env.scene.num-envs 4096` (train, no network; not through uv, so nothing syncs at run time),
 bounded by `timeout` (2 h by default), SIGINT at the end. Settings, in `infra/robotics/microduck/.env`
 on the DGX (not in git), as for the vLLM stacks:
 
@@ -58,6 +58,11 @@ clear (chipi/infra IADR-007): be back in prod by 23:30Z (prod's cold start is ~7
 operator for a window; check that prod is idle first (`docker logs --since 30m vllm-prod-vllm`).
 
 ## Once, before the first run
+
+For the closed setup (2026-12-27), also once, as an admin: `sudo bash /home/ops/agentic-ai-homelab/infra/robotics/microduck/train-user-setup.sh`
+(the `robotrain` user, the per-project folders, the logs folders' group; it moves nothing). The way back to the open
+setup is `git show 2515fca1:infra/robotics/microduck/docker-compose.yml`. **Changed, not proven:** no run has used it
+yet; the first one is a smoke run, on the operator's go.
 
 ```bash
 sudo install -d -o ops -g ops /opt/robotics          # an admin, once
