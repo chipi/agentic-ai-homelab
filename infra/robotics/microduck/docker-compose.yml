@@ -51,6 +51,7 @@ services:
       - HOME=/tmp
       - UV_CACHE_DIR=/uv
       - UV_PROJECT_ENVIRONMENT=/env
+      - PYTHONDONTWRITEBYTECODE=1
       - UV_PYTHON_DOWNLOADS=never   # the image's Python 3.12, which train has too
       - UV_LINK_MODE=copy
       # the first sync pulls ~2 GB of CUDA wheels (the repo's README, for DGX Spark)
@@ -83,6 +84,12 @@ services:
       - WARP_CACHE_PATH=/home/train/.cache/warp
       - MPLCONFIGDIR=/home/train/.cache/matplotlib
       - VIRTUAL_ENV=/env
+      # the checkout is read-only and ops's: no bytecode written into it, and git (in the image, 2.39) may read it as
+      # robotrain without "dubious ownership" (rsl_rl's logger reads the repos' state through GitPython)
+      - PYTHONDONTWRITEBYTECODE=1
+      - GIT_CONFIG_COUNT=1
+      - GIT_CONFIG_KEY_0=safe.directory
+      - GIT_CONFIG_VALUE_0=*
       - PATH=/env/bin:/usr/local/bin:/usr/bin:/bin
       # microduck-nav's tasks drive Pollen's walker policy and refuse to start without it, e.g.
       # /cache/assets/walker-seed-v10/velstand.onnx (duck-sim seed-v10, sha256 ce894d30…63e0a); MICRODUCK_POOL names

@@ -61,7 +61,7 @@ operator for a window; check that prod is idle first (`docker logs --since 30m v
 
 For the closed setup (2026-12-27), also once, as an admin: `sudo bash /home/ops/agentic-ai-homelab/infra/robotics/microduck/train-user-setup.sh`
 (the `robotrain` user, the per-project folders, the logs folders' group; it moves nothing). The way back to the open
-setup is `git show 2515fca1:infra/robotics/microduck/docker-compose.yml`. **Changed, not proven:** no run has used it
+setup is `git show 2515fca1:infra/robotics/microduck/docker-compose.yml`. A task that uses an obstacle pool needs `MICRODUCK_POOL` in `.env`, a path under `/cache/assets`: the pool's default place is inside the read-only checkout. **Changed, not proven:** no run has used it
 yet; the first one is a smoke run, on the operator's go.
 
 ```bash
