@@ -9,7 +9,7 @@
 #   sudo bash bootstrap.sh ci-1      # or svc-1
 # Then, on ci-1: sudo bash /srv/deploy/agentic-ai-homelab/infra/optiplex/ci-runner-setup.sh
 #
-# Undo: systemctl disable --now optiplex-host.timer alloy-optiplex svc1-backup.timer evh-serve.timer (svc-1); rm /etc/sysctl.d/60-svc1-nonlocal-bind.conf (svc-1); rm /etc/systemd/system/optiplex-host.{service,timer}; rm /etc/systemd/system/alloy-optiplex.service
+# Undo: systemctl disable --now optiplex-host.timer alloy-optiplex svc1-backup.timer evh-serve.timer (svc-1); rm /etc/sysctl.d/60-svc1-nonlocal-bind.conf /etc/docker/daemon.json (svc-1); rm /etc/systemd/system/optiplex-host.{service,timer}; rm /etc/systemd/system/alloy-optiplex.service
 #       /etc/systemd/system/multi-user.target.wants/alloy-optiplex.service; rm -r /opt/alloy /opt/alloy-1.17.0
 #       /var/lib/alloy-optiplex; rm /etc/ssh/sshd_config.d/00-homelab-hardening.conf and systemctl reload ssh;
 #       rm /etc/systemd/journald.conf.d/50-homelab.conf /etc/apt/apt.conf.d/20auto-upgrades
@@ -138,6 +138,22 @@ if [ "$fpr" = "$DOCKER_FPR" ]; then
     && ok "$(docker --version), $(docker compose version | head -1), rootlesskit $(rootlesskit --version 2>/dev/null | head -1)" || bad "apt install docker-ce"
 else
   bad "Docker's key fingerprint is '${fpr:-none}', not $DOCKER_FPR: the repo is not added"
+fi
+
+if [ "$BOX" = svc-1 ]; then
+  step "Docker daemon settings (svc-1): live-restore, and a wider address pool"
+  # Docker's default pools (172.17-31 as /16s, 192.168 as /20s) were spent by 35 networks on 2026-12-26: "all predefined
+  # address pools have been fully subnetted", and no new compose project could start. New networks take /24s from
+  # 10.230.128.0/17 (128 of them); 10.230.0-127 stay for the stacks that pin a subnet (glitchtip, langfuse, umami, litellm,
+  # backend), and stage-guard already covers 10.230.0.0/16. live-restore keeps containers running across a dockerd restart.
+  # A pool change needs a restart (systemctl restart docker); live-restore is read on reload.
+  DJ=$DEPLOY/infra/optiplex/docker/daemon.svc-1.json
+  if [ -f "$DJ" ] && ! cmp -s "$DJ" /etc/docker/daemon.json; then
+    install -d /etc/docker && install -m 644 "$DJ" /etc/docker/daemon.json && systemctl reload docker \
+      && ok "/etc/docker/daemon.json written and reloaded; restart docker for the pool (containers stay up)" || bad "daemon.json"
+  else
+    ok "/etc/docker/daemon.json up to date"
+  fi
 fi
 
 step "journald: persistent, capped at 1G"

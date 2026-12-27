@@ -1,0 +1,6 @@
+{
+  "live-restore": true,
+  "default-address-pools": [
+    { "base": "10.230.128.0/17", "size": 24 }
+  ]
+}
