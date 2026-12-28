@@ -112,7 +112,7 @@ Parked: the provider bake-off (on hold); the operator's thinking on the Sites ta
 
 ## Decisions waiting on the operator
 
-### X3 maintenance window (reboot + updates), open, added 2026-11-21, refreshed 2026-12-19
+### X3 maintenance window (reboot + updates), open, added 2026-11-21, refreshed 2026-12-28 (operator: later)
 
 The "planned for the week of 2026-11-23" date passed with no window; the GPU failed 2026-12-07, so the GPU-memory
 step is gone. The rest stands, and now matters more: the X3 hosts the 16 CI runners. Until the window, **no
@@ -125,8 +125,14 @@ Why: the kernel's fs-verity check refuses corrupted reads of freshly written con
 2026-11-21: btrfs device stats all 0; NVMe SMART: no critical warning, 0 media errors, 0 error-log entries).
 The same block read twice gave two different answers (01:38:44), which points at a read-path fault in the
 kernel (btrfs with zstd compression + fs-verity), not the stored data. Not proven. The X3 has run kernel
-7.2.5-3-omarchy, containerd 2.3.5 and docker 29.7.2 since they were installed 2026-09-30. Not re-checked
-2026-12-19 (needs the live host).
+7.2.5-3-omarchy, containerd 2.3.5 and docker 29.7.2 since they were installed 2026-09-30.
+
+Re-checked 2026-12-28 (#194): still happening, and more often. `journalctl -k --since -14d | grep -c -i
+"verity\|FILE CORRUPTED"` = 222: FILE CORRUPTED 164 on 12-21, 40 on 12-24, 3 on 12-25 (last 12-25 14:45, dm-0),
+with the CI runners already off, so it is not only CI builds. Still kernel 7.2.5-3-omarchy; `/` is btrfs with
+`compress=zstd:3`. The same day the dev engine's build cache and unused images were pruned (operator's go, 147 GB
+reclaimed, `/` 86% to 81% used). The operator set the window for later (2026-12-28); the X3's runners come back
+on 2027-01-05, so before then is the natural slot.
 
 - [ ] **In the window, in this order:**
   1. stop or let finish whatever runs on the X3 (CI runners, flotilla's remote containers, Outpost);
