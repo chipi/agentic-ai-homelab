@@ -9,11 +9,16 @@ services:
   litellm:
     ports: !override
       - "100.108.94.75:18070:4000"
+    # langfuse_media: Langfuse's MinIO as `minio`, for the media uploads (infra/langfuse/docker-compose.svc-1.yml)
+    networks: [default, litellm_clients, langfuse_media]
   postgres:
     ports: !override
       - "100.108.94.75:18071:5432"
 
 networks:
+  langfuse_media:
+    external: true
+    name: langfuse_media
   default:
     ipam:
       config:

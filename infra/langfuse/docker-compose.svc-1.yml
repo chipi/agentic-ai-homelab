@@ -2,7 +2,22 @@
 # LANGFUSE_PORT=18061), for the mini's Caddy (langfuse.tail6d0ed4.ts.net) and the mini's LiteLLM; the network on a
 # fixed subnet that flotilla's egress proxy allows (svc-1's eval networks hold the 172.20 the mini's had).
 #   docker compose -f docker-compose.yml -f docker-compose.svc-1.yml up -d
+# LiteLLM uploads trace media to the presigned http://minio:9000 URLs Langfuse hands out, so MinIO also sits on
+# langfuse_media (internal, made by hand) as `minio`, a network holding only MinIO and LiteLLM. LiteLLM cannot join
+# `default`: its own database is `postgres`, and this network has one too. Made 2026-12-28:
+#   docker network create --internal langfuse_media
+#   docker network connect --alias minio langfuse_media langfuse-minio-1
+services:
+  minio:
+    networks:
+      default:
+      langfuse_media:
+        aliases: [minio]
+
 networks:
+  langfuse_media:
+    external: true
+    name: langfuse_media
   default:
     ipam:
       config:
