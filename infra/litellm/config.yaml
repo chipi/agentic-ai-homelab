@@ -515,6 +515,7 @@ model_list:
   - model_name: eval-claude-opus
     litellm_params:
       model: anthropic/claude-opus-5-5
+      drop_params: true   # temperature 1 only on 5.5; callers sending 0 got UnsupportedParamsError (#238, #263)
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
       timeout: 600
     model_info:
@@ -548,6 +549,7 @@ model_list:
   - model_name: eval-claude-haiku-55
     litellm_params:
       model: anthropic/claude-haiku-5-5
+      drop_params: true   # temperature 1 only on 5.5; callers sending 0 got UnsupportedParamsError (#238, #263)
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
       timeout: 600
     model_info:
@@ -559,6 +561,7 @@ model_list:
   - model_name: eval-claude-sonnet-55
     litellm_params:
       model: anthropic/claude-sonnet-5-5
+      drop_params: true   # temperature 1 only on 5.5; callers sending 0 got UnsupportedParamsError (#238, #263)
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
       timeout: 600
     model_info:
@@ -626,6 +629,7 @@ model_list:
   - model_name: chatbake-grader-claude
     litellm_params:
       model: anthropic/claude-sonnet-5-5
+      drop_params: true   # temperature 1 only on 5.5; callers sending 0 got UnsupportedParamsError (#238, #263)
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
       timeout: 120
     model_info:
@@ -1001,6 +1005,7 @@ model_list:
   - model_name: recce-bench-claude-haiku-55
     litellm_params:
       model: anthropic/claude-haiku-5-5
+      drop_params: true   # temperature 1 only on 5.5; callers sending 0 got UnsupportedParamsError (#238, #263)
       timeout: 600
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
     model_info:
@@ -1010,6 +1015,7 @@ model_list:
   - model_name: recce-bench-claude-sonnet-55
     litellm_params:
       model: anthropic/claude-sonnet-5-5
+      drop_params: true   # temperature 1 only on 5.5; callers sending 0 got UnsupportedParamsError (#238, #263)
       timeout: 600
       api_key: os.environ/ANTHROPIC_API_KEY_EVALS
     model_info:
