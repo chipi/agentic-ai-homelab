@@ -6,7 +6,12 @@
 #   - an image no container uses goes when it is not among its repository's 2 newest and was built and
 #     pulled 14 or more days ago; an untagged one when 14 days old;
 #   - containers and volumes are never removed (they can hold data): the report lists the stopped
-#     containers and the unused volumes, with sizes, for their owners.
+#     containers and the unused volumes, with sizes, for their owners;
+#   - an image labelled homelab.keep=true is never removed (build with `--label homelab.keep=true`): for an
+#     image a service starts only now and then, so no container holds it between runs, such as Recce's
+#     recce/openmvs:develop (35 minutes of 24 cores to rebuild). A prune by hand on the X3 keeps it too:
+#     `docker --context dev image prune -a --filter "label!=homelab.keep=true"`; never a bare `-a`
+#     (2026-12-28: a bare `image prune -a` removed recce/openmvs:develop).
 #   dev-engine-prune.sh           prune and report
 #   dev-engine-prune.sh --dry-run report what would go, remove nothing
 # Report: ~/.local/state/dev-engine-prune/<UTC date>.txt (the last 12 kept), and the journal. A real run
@@ -46,6 +51,7 @@ $D image ls --no-trunc --format '{{.ID}}\t{{.Repository}}\t{{.Tag}}\t{{.CreatedA
   | sort -t$'\t' -k2,2 -k4,4r \
   | while IFS=$'\t' read -r id repo tag created size; do
       if grep -qx "$id" <<<"$used"; then continue; fi
+      [ "$($D image inspect -f '{{index .Config.Labels "homelab.keep"}}' "$id" 2>/dev/null)" = true ] && continue
       if [ "$repo" = "${prev:-}" ]; then n=$((n + 1)); else n=1; prev=$repo; fi
       [ "$repo" != "<none>" ] && [ "$n" -le "$KEEP" ] && continue
       built=$(date -d "${created% [A-Z]*}" +%s 2>/dev/null || echo "$now")
