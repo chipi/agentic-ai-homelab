@@ -15,6 +15,8 @@ here is tracked in git, so it's findable and diffable.
   claims in flotilla's MCP, Slack as the operator's window), with the advisor's review; for flotilla to assess.
 - `staging-envs-brief.md`: staging environments on svc-1 for Close Listening and its sibling projects, each with
   its own rootless engine and capped share; what fits, and what infra decides.
+- `x3-maintenance-window.md`: the X3's update-and-reboot window for the fs-verity read errors (#194), step by step,
+  with what to stop, how to prove the fix, and the rollback; the operator sets the date.
 - `lean_ctx_measure.py` — the lean-ctx numbers for any window of sessions (baseline and the governor re-measurement,
   due on or after 2027-01-04).
 - `ctx_sizes.py` — main-session context size per request, for the auto-compact follow-up (open in `NEXT_STEPS.md`).

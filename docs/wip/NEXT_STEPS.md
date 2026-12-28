@@ -132,7 +132,7 @@ Re-checked 2026-12-28 (#194): still happening, and more often. `journalctl -k --
 with the CI runners already off, so it is not only CI builds. Still kernel 7.2.5-3-omarchy; `/` is btrfs with
 `compress=zstd:3`. The same day the dev engine's build cache and unused images were pruned (operator's go, 147 GB
 reclaimed, `/` 86% to 81% used). The operator set the window for later (2026-12-28); the X3's runners come back
-on 2027-01-05, so before then is the natural slot.
+on 2027-01-05, so before then is the natural slot. The step-by-step plan: [x3-maintenance-window.md](x3-maintenance-window.md).
 
 - [ ] **In the window, in this order:**
   1. stop or let finish whatever runs on the X3 (CI runners, flotilla's remote containers, Outpost);

@@ -92,7 +92,8 @@
     },
     {
       "name": "Optional",
-      "glob": ["docs/wip/*.md", "docs/history/*.md"]
+      "glob": ["docs/wip/*.md", "docs/history/*.md"],
+      "exclude": ["docs/wip/x3-maintenance-window.md"]
     }
   ]
 }

@@ -165,6 +165,7 @@ nav:
     - "lean-ctx: still useful? (2026-12-19)": wip/lean-ctx-usefulness-2026-12-19.md
     - "Agent team bus: brief for flotilla (2026-12-25)": wip/agent-team-bus-brief.md
     - "Staging on svc-1: brief for infra (2026-12-25)": wip/staging-envs-brief.md
+    - "X3 maintenance window: plan (2026-12-28)": wip/x3-maintenance-window.md
   - History:
     - Overview: history/README.md
     - "0001 — Genesis": history/0001-genesis.md
