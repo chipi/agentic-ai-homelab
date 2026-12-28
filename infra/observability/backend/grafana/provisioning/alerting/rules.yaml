@@ -2906,7 +2906,7 @@ groups:
         execErrState: Alerting
         labels: { severity: warning, kind: podcast, instance: prod-podcast, service: podcast-pipeline, environment: prod }
         annotations:
-          summary: "The nightly's corpus index subprocess exited non-zero (logged as non-fatal; the run still says overall_ok). Search and vector results miss the new episodes until a reindex. Find the exit code in VictoriaLogs: instance:prod-podcast service:podcast-pipeline \"Corpus index subprocess exited\". -9 is an OOM kill."
+          summary: "The nightly's corpus index subprocess exited non-zero. Since Close Listening's A30 release this fails the nightly (exit 1, ERROR \"Corpus index subprocess exited (killed by signal 9)\" on an OOM kill); corpus_run_summary.json's overall_ok stays true, written before the index runs. Search and vector results miss the new episodes until a reindex. Find the exit code in VictoriaLogs: instance:prod-podcast service:podcast-pipeline \"Corpus index subprocess exited\". -9 is an OOM kill."
         data:
           - refId: q
             relativeTimeRange: { from: 7200, to: 0 }
