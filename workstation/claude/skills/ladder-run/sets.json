@@ -1,0 +1,120 @@
+{
+  "about": "Test sets of the ladder. No data is kept here. source.path and fetch are relative to the data root on the host ($DATA). reference.files are 'data:<glob>' (under the data root) or 'refs:<glob>' (unpacked by reference.unpack under the work folder).",
+  "sets": [
+    {
+      "name": "eth3d-courtyard",
+      "title": "ETH3D courtyard",
+      "camera": "DSLR",
+      "workflow": "camera",
+      "url": "https://www.eth3d.net/datasets",
+      "licence": "CC BY-NC-SA 4.0 (testing only, not for a product page)",
+      "source": {"kind": "dir", "path": "datasets/eth3d/courtyard/images/dslr_images"},
+      "photos": ["*.jpg", "*.jpeg", "*.png"],
+      "leave_out": [],
+      "expected_photos": 38,
+      "reference": {
+        "kind": "ETH3D: cameras from the benchmark's calibration, a laser scan",
+        "unpack": [{"archive": "datasets/eth3d/multi_view_training_dslr_scan_eval.7z", "member": "courtyard", "gives": "courtyard"}],
+        "files": {"cameras": "data:datasets/eth3d/courtyard/dslr_calibration_jpg", "surface": "refs:courtyard/**/scan_alignment.mlp"}
+      },
+      "fetch": [
+        "mkdir -p $DATA/datasets/eth3d && cd $DATA/datasets/eth3d",
+        "curl -L --fail -C - -O https://www.eth3d.net/data/multi_view_training_dslr_jpg.7z",
+        "curl -L --fail -C - -O https://www.eth3d.net/data/multi_view_training_dslr_scan_eval.7z",
+        "bsdtar -xf multi_view_training_dslr_jpg.7z courtyard"
+      ],
+      "not_checked": ["the fetch commands and the archive's inner layout: not run by this skill", "the expected count is from Recce's notes, not counted"],
+      "notes": "Two full-pass comparisons use it as an accuracy test."
+    },
+    {
+      "name": "hovo40-2018",
+      "title": "HovoPhoto40 summit 2018",
+      "camera": "mirrorless",
+      "workflow": "camera",
+      "url": "https://zenodo.org/records/16631844",
+      "licence": "CC BY 4.0",
+      "source": {"kind": "zip", "path": "datasets/showcase/hovophoto40/2018_images.zip"},
+      "photos": ["*.jpg", "*.jpeg", "*.png"],
+      "leave_out": ["HovoPhoto40.png"],
+      "expected_photos": 40,
+      "reference": {
+        "kind": "HovoPhoto40: total-station control points, stated to about 4 mm",
+        "unpack": [{"archive": "datasets/showcase/hovophoto40/2018_param.zip", "gives": "2018_param"}],
+        "files": {
+          "control_points": "refs:2018_param/HV40_2018_object_points.txt",
+          "control_observations": "refs:2018_param/HV40_2018_image_points.txt"
+        }
+      },
+      "fetch": [
+        "mkdir -p $DATA/datasets/showcase/hovophoto40 && cd $DATA/datasets/showcase/hovophoto40",
+        "curl -L --fail -C - -o 2018_images.zip https://zenodo.org/api/records/16631844/files/2018_images.zip/content",
+        "curl -L --fail -C - -o 2018_param.zip https://zenodo.org/api/records/16631844/files/2018_param.zip/content"
+      ],
+      "not_checked": [],
+      "notes": "Two of the 22 control points lay about 10 cm off on one run: read the median beside the rms."
+    },
+    {
+      "name": "odm-aukerman",
+      "title": "ODM aukerman park",
+      "camera": "drone, GPS in the files",
+      "workflow": "drone",
+      "url": "https://github.com/OpenDroneMap/odm_data_aukerman",
+      "licence": "CC0-1.0",
+      "source": {"kind": "zip", "path": "datasets/showcase/odm-aukerman/master.zip"},
+      "photos": ["*.jpg", "*.jpeg", "*.png"],
+      "leave_out": ["aukerman.png"],
+      "expected_photos": 77,
+      "fetch": [
+        "mkdir -p $DATA/datasets/showcase/odm-aukerman && cd $DATA/datasets/showcase/odm-aukerman",
+        "curl -L --fail -C - -o master.zip https://github.com/OpenDroneMap/odm_data_aukerman/archive/refs/heads/master.zip"
+      ],
+      "not_checked": ["the expected count is the entries in the repository's images folder"],
+      "notes": "aukerman.png is the repository's preview picture; imported, it was placed as a camera. A project made before this list may still hold it."
+    },
+    {
+      "name": "coral-sample",
+      "title": "Coral ramets sample",
+      "camera": "action camera, under water",
+      "workflow": "uw-action",
+      "url": "https://zenodo.org/records/23674764",
+      "licence": "CC BY 4.0",
+      "source": {"kind": "zip", "path": "datasets/showcase/coral-accuracy/data_sample.zip"},
+      "photos": ["*.jpg", "*.jpeg", "*.png"],
+      "leave_out": [],
+      "expected_photos": 228,
+      "fetch": [
+        "mkdir -p $DATA/datasets/showcase/coral-accuracy && cd $DATA/datasets/showcase/coral-accuracy",
+        "curl -L --fail -C - -o data_sample.zip https://zenodo.org/api/records/23674764/files/data_sample.zip/content"
+      ],
+      "not_checked": ["its in-air reference models are not wired in as a reference", "the expected count is from Recce's plan"],
+      "notes": "The living-coral accuracy set. Not the Sweet Corals reef set."
+    },
+    {
+      "name": "sweet-corals-sample",
+      "title": "Sweet Corals sample",
+      "camera": "two action cameras, under water",
+      "url": "not checked",
+      "licence": "not checked",
+      "unestablished": "its source, unpacking and photograph list are not checked; one earlier script names it, none shows how it was made. Fill this entry in first.",
+      "not_checked": ["everything"]
+    },
+    {
+      "name": "iuvanum",
+      "title": "Iuvanum theatre",
+      "camera": "small drone",
+      "workflow": "drone",
+      "url": "https://zenodo.org/records/17431997",
+      "licence": "CC BY 4.0",
+      "source": {"kind": "rar", "path": "datasets/showcase/iuvanum/UAV_Images.rar"},
+      "photos": ["*.jpg", "*.jpeg", "*.png"],
+      "leave_out": [],
+      "expected_photos": 146,
+      "fetch": [
+        "mkdir -p $DATA/datasets/showcase/iuvanum && cd $DATA/datasets/showcase/iuvanum",
+        "curl -L --fail -C - -o UAV_Images.rar https://zenodo.org/api/records/17431997/files/UAV_Images.rar/content"
+      ],
+      "not_checked": ["its laser scan and 15 control points are not wired in as a reference", "the page says 169 photographs, the archive lists 146"],
+      "notes": "Needs bsdtar on the host."
+    }
+  ]
+}

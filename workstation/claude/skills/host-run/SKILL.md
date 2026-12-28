@@ -27,6 +27,7 @@ them.
 | `homelab-claude` | the mini's `claude` account (`ssh homelab-claude`) |
 | `svc-1` (or `optiplex`) | the OptiPlex service box (`ssh marko@svc-1`): LiteLLM, GlitchTip, Langfuse, the backend, the hub |
 | `dgx` | `dgx-llm-1` |
+| `x3` (or `omarchy`) | the X3 workstation (`ssh omarchy`); the script's copy goes under `~/.cache/host-run`, not `/tmp` (a small tmpfs there) |
 | `prod` | `deploy@prod-podcast` |
 
 - `.py` files run with `python3`, anything else with `bash`.

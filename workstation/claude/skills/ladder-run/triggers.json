@@ -1,0 +1,6 @@
+{
+ "prompt": [
+  "\\b(run|do|measure)\\b[^\\n]{0,40}\\bthrough the ladder\\b",
+  "\\b(run the next set|next set on the ladder|measure (it|them) again with the (new )?(ruler|coach))\\b"
+ ]
+}
