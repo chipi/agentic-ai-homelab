@@ -1076,34 +1076,9 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: gt, params: [100] } }]
 
-      # --- OpenRouter credit running out (2026-11-02; threshold 10 -> 1 on 2026-11-23) ----
-      # Source: openrouter_account_usd (mini-metrics/openrouter-spend.sh, account-wide
-      # /api/v1/credits). At 0 every OpenRouter call on every key fails (fleet, podcast,
-      # evals, orrery /ask). Threshold USD 1 (operator, 2026-11-23): auto top-up adds about USD 10 when the
-      # balance drops, so a USD 10 threshold fired between top-ups and was noise. Under 1 means top-up failed.
-      # noDataState OK: pushed metric — a paused collector isn't an empty account.
-      - uid: billing-openrouter-credit-low
-        title: "OpenRouter credit low (under USD 1 left)"
-        condition: threshold
-        for: 0s
-        noDataState: OK
-        labels: { severity: warning, kind: billing }
-        annotations:
-          summary: "OpenRouter account has USD {{ printf `%.2f` $values.q.Value }} of credit left (threshold 1; auto top-up should have refilled it). At 0 every OpenRouter call fails. Top up at openrouter.ai/settings/credits."
-        data:
-          - refId: q
-            relativeTimeRange: { from: 7200, to: 0 }
-            datasourceUid: victoriametrics
-            model:
-              expr: 'max(last_over_time(openrouter_account_usd{kind="credits"}[2h])) - max(last_over_time(openrouter_account_usd{kind="usage"}[2h]))'
-              instant: true
-              queryType: instant
-          - refId: threshold
-            datasourceUid: __expr__
-            model:
-              type: threshold
-              expression: q
-              conditions: [{ evaluator: { type: lt, params: [1] } }]
+      # OpenRouter credit low (billing-openrouter-credit-low) was removed on 2026-12-28 (operator): auto top-up
+      # refills the account when it runs low, so the alert's emails and its triage issues were noise. The hub's
+      # Spend tab still shows the balance.
 
       # --- per-fleet daily spend (2026-11-29) --------------------------------------
       # Source: flotilla_spend_day_usd{routine="<fleet>/<name>"} (flotillad, per routine,

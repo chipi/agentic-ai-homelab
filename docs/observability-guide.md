@@ -143,8 +143,8 @@ node (`grafana.`, `langfuse.`, `glitchtip.`, `umami.`, `litellm.` `/ui/`, `vm.`,
 `litellm-gateway-down` (critical), `langfuse-export-down` (dead-man for key drift), memory and CPU temperature
 (`mini-cpu-temp-crit` critical), the colima port-forward and VM egress rules, `infra-disk-low`/`-crit`,
 `infra-inodes-low`, `infra-mem-*`, `infra-oom-kill`, homelab and off-site backup staleness, Docker prune staleness,
-`ingest-logs-homelab-dark`, `grafana-alert-rules-drift`, and billing (`billing-openrouter-credit-low`,
-`billing-fleet-day-high`).
+`ingest-logs-homelab-dark`, `grafana-alert-rules-drift`, and billing
+(`billing-fleet-day-high`).
 
 **When it is down.** This is the one that matters most: the mini is the backend *and* the alert evaluator. Every
 other system keeps working, but nothing is stored (beyond the prod box's 12-hour buffer), nobody is alerted, the hub
