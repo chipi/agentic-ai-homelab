@@ -252,7 +252,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
 <!-- Projects: one page per app (hub-project.js), usage / delivery / jobs against a comparison.
      Orrery, Evals and the websites get their own entry in HubProject.APPS and a link here. -->
 <section class=tab id=t-projects>
-<nav class=subtabs id=pj_apps><a href="#projects/cl" target=_self data-app=cl>Close Listening</a><a href="#projects/cl-stage" target=_self data-app=cl-stage>Close Listening stage</a><a href="#projects/orrery" target=_self data-app=orrery>Orrery</a><a href="#projects/evals" target=_self data-app=evals>Evals</a><a href="#projects/web" target=_self data-app=web>Websites</a></nav>
+<nav class=subtabs id=pj_apps><a href="#projects/cl" target=_self data-app=cl>Close Listening</a><a href="#projects/cl-stage" target=_self data-app=cl-stage>Close Listening stage</a><a href="#projects/fintel-stage" target=_self data-app=fintel-stage>fintel stage</a><a href="#projects/orrery" target=_self data-app=orrery>Orrery</a><a href="#projects/evals" target=_self data-app=evals>Evals</a><a href="#projects/web" target=_self data-app=web>Websites</a></nav>
 <div id=pj_page></div>
 <div class=pband id=pj_slo></div>
 </section>
@@ -511,6 +511,11 @@ $(ssvc "control"         "https://stage-cl-control.$TS" "control workbench")
 $(ssvc "player MCP"      "https://stage-cl-mcp.$TS"     "assistant tools on the stage corpus")
 $(ssvc "player obs MCP"  "https://stage-cl-obs.$TS"     "observability tools on the stage")
   </tbody></table>
+  <h3 class=sectitle>fintel stage</h3>
+  <p class=ln id=stage_jobs_fintel>&hellip;</p>
+  <table><thead><tr><th>Service</th><th>Role</th></tr></thead><tbody>
+$(ssvc "web app"         "https://stage-fintel.$TS"     "fintel V1 on the stage, for the operator (tailnet only)")
+  </tbody></table>
   <p class=sec>The services box (ADR-0016): the homelab's services, moved here off the Mac mini, and Outpost's apps from the X3. No GPU and no models. Unit health comes from the box's own pusher (<code>service_up{box="svc-1"}</code>).</p>
 </div>
 <div class="col sub" data-sub=prod>
@@ -716,8 +721,11 @@ async function svc1(){
   const sw=await g1('node_memory_SwapTotal_bytes'+X+'-node_memory_SwapFree_bytes'+X),ps=await g1('rate(node_pressure_memory_waiting_seconds_total'+X+'[5m])*100');
   const up=await g1('node_time_seconds'+X+'-node_boot_time_seconds'+X);
   // the stage's scrape jobs (ADR-0017): one lamp each, grey when the job has no series
-  {const sj=document.getElementById('stage_jobs');if(sj){const up={};(await q('max by (job) (last_over_time(up{environment="stage"}[3m]))')).forEach(r=>up[r.metric.job]=+r.value[1]);
+  {const sj=document.getElementById('stage_jobs');if(sj){const up={};(await q('max by (job) (last_over_time(up{environment="stage",instance="stage-cl"}[3m]))')).forEach(r=>up[r.metric.job]=+r.value[1]);
    sj.innerHTML=['api','player_mcp','player_obs','postgres','alloy'].map(j=>'<span class="dot '+(up[j]==null?'stale':(up[j]===1?'up':'down'))+'"></span>'+j).join(' &nbsp; ');}}
+  // fintel's stage: its jobs are infra's to name, so one lamp per job it has; none yet reads as "no targets yet"
+  {const sf=document.getElementById('stage_jobs_fintel');if(sf){const rs=await q('max by (job) (last_over_time(up{instance="stage-fintel"}[3m]))');
+   sf.innerHTML=rs.length?rs.map(r=>'<span class="dot '+(+r.value[1]===1?'up':'down')+'"></span>'+r.metric.job).join(' &nbsp; '):'<span class="dot stale"></span>no scrape targets yet';}}
   const r=document.getElementById('svc1row');if(r)r.innerHTML='Load <b>'+L(l1)+' / '+L(l5)+' / '+L(l15)+'</b> &middot; Swap used <b>'+(sw?GB(+sw[1]):'&mdash;')+'</b> &middot; Memory pressure <b>'+(ps?(+ps[1]).toFixed(1)+'%':'&mdash;')+'</b> &middot; Up <b>'+(up?fmtUp(up[1]):'&mdash;')+'</b>';
 }
 async function prod(){

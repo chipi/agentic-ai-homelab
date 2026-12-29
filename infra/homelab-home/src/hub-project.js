@@ -636,9 +636,34 @@
 
   const CL_PROD = { id: 'cl', name: 'Close Listening', prod: true, sel: 'instance="prod-podcast"', logInst: 'instance:prod-podcast', traceEnv: 'prod', mcpEnv: 'environment!="stage"', langfuseProject: 'podcast-prod' };
   const CL_STAGE = { id: 'cl-stage', name: 'Close Listening stage', prod: false, sel: 'instance="stage-cl"', logInst: 'instance:stage-cl', traceEnv: 'stage', mcpEnv: 'environment="stage"', langfuseProject: 'closelistening-stage' };
+  // fintel's stage (ADR-0017; user stage-fintel on svc-1, ports 28400-28499). Until infra's stack exports its own
+  // metrics, the page reads what svc-1 already has: the stage's scrape targets (instance stage-fintel), its slice's
+  // memory (cAdvisor, user-995.slice, capped at 8 GB), its error log lines, and Langfuse project fintel-stage.
+  const FS_SLICE = 'instance="svc-1",job="cadvisor",id="/user.slice/user-995.slice"';
+  const fsErrRows = async (src, lo, hi) => (await src.vl('_time:[' + Math.floor(lo) + ', ' + Math.floor(hi) + '] instance:stage-fintel level:error | fields _time'))
+    .map(r => [Date.parse(r._time) / 1000, 1]);
+  const FINTEL_STAGE = {
+    id: 'fintel-stage', name: 'fintel stage', umamiDomains: [],
+    bands: [
+      { title: 'Health', link: G + '/explore',
+        note: 'The stage on svc-1. Its scrape targets (instance stage-fintel), the memory of its slice (capped at 8 GB) and the error lines its containers log.',
+        metrics: [
+          { id: 'fs_up', label: 'Scrape targets up', help: 'Targets whose last scrape in the period succeeded (instance="stage-fintel")',
+            expr: 'sum(last_over_time(up{instance="stage-fintel"}[$W])) or vector(0)' },
+          { id: 'fs_mem', label: 'Peak memory', unit: 'B', up: false, chart: true, help: 'The most the stage-fintel slice used in the period; the cap is 8 GB',
+            expr: 'max(max_over_time(container_memory_usage_bytes{' + FS_SLICE + '}[$W]))' },
+          { id: 'fs_cpu', label: 'CPU used', unit: 's', up: false, help: 'CPU seconds the slice used in the period (its cap is 6 CPUs)',
+            expr: 'sum(increase(container_cpu_usage_seconds_total{' + FS_SLICE + '}[$W]))' },
+          { id: 'fs_err', label: 'Error log lines', up: false, chart: true, rows: fsErrRows, retention: 30 * DAY, help: 'Lines at level error from instance stage-fintel in VictoriaLogs (30 days)' }] },
+      { title: 'LLM calls', link: 'https://langfuse.tail6d0ed4.ts.net',
+        note: 'The stage on svc-1. Its model calls, traced in Langfuse project fintel-stage (the mini\'s pusher, every 10 minutes).',
+        metrics: [
+          { id: 'llm_calls', label: 'LLM calls, last 24 h', link: 'https://langfuse.tail6d0ed4.ts.net', help: 'Langfuse generations in the 24 h before the end of the period (a rolling gauge)',
+            fetch: async (src, ranges) => ({ points: [], ranges: await Promise.all(ranges.map(([, b]) => src.vmAt('sum(max by (stage, model) (last_over_time(langfuse_generation_calls{project="fintel-stage",window="24h"}[30m])))', b))) }) }] }] };
   const APPS = {
     cl: clApp(CL_PROD),
     'cl-stage': clApp(CL_STAGE),
+    'fintel-stage': FINTEL_STAGE,
     orrery: {
       id: 'orrery', name: 'Orrery', umamiDomains: ['orrerylearn.com'],
       bands: [

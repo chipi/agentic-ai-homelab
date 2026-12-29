@@ -26,6 +26,12 @@ policies:
           - alertname =~ "DatasourceNoData|DatasourceError|Watchdog"
         mute_time_intervals: [always]
         continue: false
+      # STAGE (ADR-0017 rule 4): an alert labelled environment="stage" (fintel's stage, Close Listening's) is visible in
+      # Grafana, never sent: a stage pages nobody. Prod's rules select prod, so they never fire on a stage.
+      - receiver: default
+        matchers: ['environment = "stage"']
+        mute_time_intervals: [always]
+        continue: false
       # GOOD TO KNOW: visible in Grafana, never sent (operator, 2026-12-03: messages only when the
       # operator has to act). Outside providers' status pages (theirs to fix; the impact on us has
       # its own rules), self-healing or self-enforcing events, a warning sign with a rule behind it,

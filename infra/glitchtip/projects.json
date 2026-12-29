@@ -50,6 +50,12 @@
       "reports": "operator viewer web dev runs (podcast_scraper b647d1633: environment dev, tag worktree). Master copy of the DSN ~/glitchtip/gi-kg-viewer-dev.env on the mini (mode 600)"
     },
     {
+      "slug": "fintel-stage",
+      "team": "fintel",
+      "platform": "python",
+      "reports": "fintel's stage on svc-1 (ADR-0017): its api and its pipeline, one client key each (the default key is the api's). DSNs on svc-1: ~/stage-fintel/glitchtip-dsns.env (mode 600), copy in /var/lib/stage-fintel/data/secrets/"
+    },
+    {
       "slug": "podcast-api-stage",
       "team": "podcast",
       "platform": "python",

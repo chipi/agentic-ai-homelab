@@ -104,6 +104,25 @@ Two GitHub Actions runners run on svc-1 as rehearsal, each a user unit in `/var/
 | `svc-1-rehearsal` | chipi/closelistening-integration | `svc1-rehearsal` | `rehearsal-runner` | `~rehearsal/actions-runner` |
 | `svc-1-stage` | chipi/infra | `svc1-stage` | `rehearsal-runner-infra` | `~rehearsal/actions-runner-infra` |
 
+## fintel's stage (ADR-0017)
+
+`stage-fintel/setup.sh` (operator's go, 2026-12-29) sets up fintel's stage on the pattern of Close Listening's; infra owns
+the stack itself. Run as root from the deploy checkout, with a chipi/infra registration token file; it ends `SETUP PASS`.
+
+| What | Where |
+|---|---|
+| User | `stage-fintel`, uid 995, home `/var/lib/stage-fintel`, lingering; no sudo, not in the docker group |
+| Cap | `user-995.slice`: `MemoryMax=8G`, `MemoryHigh=7G`, `CPUQuota=600%`, `IOWeight=25`, `TasksMax=8192` |
+| Engine | `stage-fintel-docker` (rootless, user unit), context `svc1-stage-fintel`, socket `/run/user/995/docker.sock` |
+| Ports | `28400-28499` on svc-1's tailnet address `100.108.94.75` only (never 0.0.0.0); 28400 is the web |
+| Name | `https://stage-fintel.tail6d0ed4.ts.net` -> `100.108.94.75:28400` (`../reverse-proxy/Caddyfile`), tailnet only |
+| Runner | `svc-1-stage-fintel`, chipi/infra, labels `self-hosted, svc1-stage-fintel`, unit `stage-fintel-runner`, folder `~stage-fintel/actions-runner`; `DOCKER_HOST` is its own engine |
+| Data | `/var/lib/stage-fintel/data/`: `incoming/` (marko's, group-readable: the operator's starting copy goes here), `backups/`, `secrets/` (700: the GlitchTip DSNs and Langfuse keys) |
+| Observability | GlitchTip `fintel-stage`, Langfuse `fintel-stage`, the hub's "fintel stage" tab and svc-1 section; alerts labelled `environment="stage"` are muted (`policies.yaml`) |
+
+Status: `sudo systemctl --user -M stage-fintel@ status stage-fintel-docker stage-fintel-runner`. The guard below covers
+uid 995 and its block. Undo: the header of `stage-fintel/setup.sh`.
+
 `svc-1-stage` exists because the stage pulls prod's private release images, and the pull tokens are chipi/infra secrets. Its
 unit and `.env` set `DOCKER_HOST=unix:///run/user/999/docker.sock`. Its jobs get rehearsal's limits: no sudo, no
 homelab Docker, the slice caps and the network guard below. Status:
@@ -112,9 +131,9 @@ homelab Docker, the slice caps and the network guard below. Status:
 ## Stage network guard (ADR-0017)
 
 A stage's containers could open the homelab's own ports on svc-1, the Umami and LiteLLM databases included.
-`stage-guard/stage-guard.nft` refuses that. Traffic from the stage users (rehearsal, uid 999) to svc-1 itself, its Docker
+`stage-guard/stage-guard.nft` refuses that. Traffic from the stage users (rehearsal, uid 999; stage-fintel, uid 995) to svc-1 itself, its Docker
 networks (`10.230.0.0/16`, `172.16.0.0/12`) or the LAN (`192.168.0.0/16`) passes only to DNS, Langfuse (18061), LiteLLM
-(18070), VictoriaMetrics, Logs and Traces (18072-18074) and the stages' own 28300-28399. Everything else gets a reset,
+(18070), VictoriaMetrics, Logs and Traces (18072-18074) and the stages' own 28300-28399 and 28400-28499. Everything else gets a reset,
 and refusals log as `stage-guard refused:` in the kernel log (6 lines a minute at most). The rule doesn't touch the
 TLS names, the DGX or the internet: they aren't svc-1's addresses.
 

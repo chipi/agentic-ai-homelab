@@ -404,5 +404,18 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     assert.ok(lf.length && lf.every(e => /project="closelistening-stage"/.test(e)), 'the stage\'s LLM calls read its own Langfuse project only');
   });
 
+  await t('fintel-stage: every query pins fintel\'s stage or its slice, none reads prod or Close Listening', async () => {
+    const app = P.APPS['fintel-stage'];
+    assert.strictEqual(app.name, 'fintel stage');
+    assert.deepStrictEqual(app.bands.map(b => b.title), ['Health', 'LLM calls']);
+    assert.ok(app.bands.every(b => /^The stage on svc-1\./.test(b.note)), 'a band lacks the "the stage on svc-1" note');
+    const r = recorder();
+    await P.render({ innerHTML: '' }, app, '7d', 'prev', r.src, 'all');
+    const seen = [...new Set(r.q)];
+    assert.ok(seen.length >= 5, 'only ' + seen.length + ' queries seen');
+    assert.deepStrictEqual(seen.filter(e => !/instance="stage-fintel"|instance:stage-fintel|user-995\.slice|project="fintel-stage"/.test(e)), [], 'unpinned queries');
+    assert.deepStrictEqual(seen.filter(e => /prod|stage-cl|closelistening|user-999/.test(e)), [], 'queries that read prod or Close Listening\'s stage');
+  });
+
   console.log('PASS', n, 'tests');
 })();
