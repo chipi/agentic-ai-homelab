@@ -1,0 +1,21 @@
+# The GitHub Actions runner svc-1-stage-fintel for chipi/infra (label svc1-stage-fintel), run natively as stage-fintel
+# on svc-1 (ADR-0017): infra's stage workflows deploy fintel's stack to stage-fintel's own engine, with that user's
+# limits (no sudo, no homelab Docker, the slice cap, the stage network guard). Registered by setup.sh with a token file.
+[Unit]
+Description=Actions runner svc-1-stage-fintel (chipi/infra, label svc1-stage-fintel; ADR-0017)
+After=stage-fintel-docker.service
+Wants=stage-fintel-docker.service
+
+[Service]
+WorkingDirectory=%h/actions-runner
+Environment=PATH=/usr/local/bin:/usr/bin:/usr/sbin
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=%h/actions-runner/run.sh
+Restart=always
+RestartSec=10
+KillMode=process
+KillSignal=SIGINT
+TimeoutStopSec=5min
+
+[Install]
+WantedBy=default.target
