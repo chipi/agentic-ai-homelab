@@ -32,10 +32,9 @@ services:
       - --alias
       - gemma4:12b
       - -c
-      # 16384 since 2026-12-29 (operator): computer vision's world-designer test on this model (its prompts reach
-      # ~15k tokens) through the $0 alias robot-gemma4-12b-local. Back to 4096 after the test, or at once if the
-      # box's MemAvailable drops under 4 GiB (#63: an out-of-memory here froze the DGX).
-      - "16384"
+      # 16384 for computer vision's world-designer test on 2026-12-29 (214 calls; MemAvailable stayed 8.4-10.4 GiB,
+      # the KV cache is allocated at load). Back to 4096 after it, per the fixed footprint above.
+      - "4096"
       # an image needs all its tokens in one non-causal batch; at the default 512 llama.cpp caps an image at 512
       - -b
       - "2048"
