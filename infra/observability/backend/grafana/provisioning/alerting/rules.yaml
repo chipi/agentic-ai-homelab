@@ -2927,6 +2927,41 @@ groups:
               expression: reduced
               conditions: [{ evaluator: { type: gt, params: [0] } }]
 
+      # RFC-145 (Close Listening's nightly as a chain: pipeline, then index, then derive, each
+      # exec'ing the next) keeps a failed derive link's exit code, so the job row stays green and
+      # podcast-pipeline-jobs-failing cannot see it. The failure is the derive link's
+      # corpus_derive.completed event with status failed (also in nightly_chain.completed). The
+      # operator's go in Database's chat, 2026-12-29. Checked against VictoriaLogs over a fixture
+      # (rules-drift/derive_failed_replay.py) until the chain emits it. Same 2h window as the index.
+      - uid: podcast-derive-step-failed
+        title: "Podcast nightly: corpus derive step failed"
+        condition: threshold
+        for: 0m
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: podcast, instance: prod-podcast, service: podcast-pipeline, environment: prod }
+        annotations:
+          summary: "The nightly's derive link failed (corpus_derive.completed, status failed). The run's exit code and job row stay green by design (RFC-145 Decision 2); the corpus manifest does not advance, so the next night retries. Find the error_class and chain_id in VictoriaLogs: instance:prod-podcast service:podcast-pipeline event_type:\"corpus_derive.completed\" status:failed, then nightly_chain.completed for the same chain_id. A derive link the kernel kills exits 137 and fails the run instead."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 7200, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:prod-podcast service:podcast-pipeline event_type:"corpus_derive.completed" status:failed | stats count() as value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: q
+              reducer: last
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
       # --- Naming coverage (#2304 S8) -----------------------------------------------
       # The batch finalize measures how many served episodes publish no named voice and the api
       # serves it on /metrics (podcast_corpus_episodes_no_named_voice, from the nightly's

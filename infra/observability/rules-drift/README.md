@@ -64,3 +64,9 @@ Each replays one rule from `rules.yaml` over real history; run it after changing
   a 15-minute window each fail it. It does not fire on the 2026-10-31 Umami outage (14 h of 502s too
   sparse for 10 in 5m); `site-probe-failing` covers that.
 - `rule_history_replay.py` — any VictoriaMetrics rule by uid, live.
+- `derive_failed_replay.py` — `podcast-derive-step-failed`, over a fixture
+  (`fixtures/derive-failed-events.jsonl`) until Close Listening's chained nightly (RFC-145) emits
+  `corpus_derive.completed`. It ingests the fixture into a scratch VictoriaLogs you start
+  (`VLOGS_SCRATCH_URL`, no default: it writes) and runs the rule's own expression. PASS = one hit, the
+  failed prod derive, not a failed index, a succeeded derive, `nightly_chain.completed` or another
+  instance. Mutants status:succeeded, no event_type, no instance and no status each fail it.
