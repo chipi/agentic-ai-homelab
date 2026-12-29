@@ -120,6 +120,7 @@ shell_allowlist_extra = [
     "brush_app",  # Brush v0.3.0 (Apache-2.0) Gaussian splat trainer in ~/.cache/recce/tools/brush, checksum verified; recce's splats of the owner's captures (operator ran `lean-ctx allow`, 2026-12-24, asked by recce)
     "lab.sh",  # the robotics lab's mini labs (A/B duck batches under the simulator lock), e.g. ~/.cache/rls/fix2/lab.sh (operator, 2026-12-24, asked by robotics lab)
     "install-agent.sh",  # recce's render-agent installer (recce/scripts/install-agent.sh, and the copy a Studio serves, saved under that name): installs into ~/.local/share/recce-agent, pairs, and (re)starts the launchd agent net.recce.agent. By name, so any file called install-agent.sh runs; `sh` and `curl | sh` stay refused (operator, 2026-12-24, asked by recce)
+    "pdftoppm",  # poppler: render a PDF page to an image (PNG at a chosen dpi), read-only on local files; asked by orrery for a scanned NASA table, later withdrawn; added on the operator's yes (2026-12-29); gs not added (it runs PostScript programs)
 ]
 
 [autonomy]
