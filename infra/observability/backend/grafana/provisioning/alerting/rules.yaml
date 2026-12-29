@@ -2912,7 +2912,10 @@ groups:
             relativeTimeRange: { from: 7200, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'instance:prod-podcast service:podcast-pipeline "Corpus index subprocess exited" | stats count() as value'
+              # podcast-api too (batch 5): after a chained nightly's non-zero exit, the API's job monitor
+              # (podcast_scraper.server.jobs, container compose-api-1) logs "Corpus index subprocess exited N
+              # (nightly chain <id>: the index link was killed)" for an index link the kernel killed.
+              expr: 'instance:prod-podcast (service:podcast-pipeline OR service:podcast-api) "Corpus index subprocess exited" | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -2948,6 +2951,41 @@ groups:
             datasourceUid: victorialogs
             model:
               expr: 'instance:prod-podcast service:podcast-pipeline event_type:"corpus_derive.completed" status:failed | stats count() as value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: q
+              reducer: last
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
+      # --- Nightly chain: a link other than the index ended the run (batch 5, RFC-145 §5) -------
+      # After a chained nightly exits non-zero, the API's job monitor (podcast_scraper.server.jobs,
+      # _log_chain_after_exit; service podcast-api, container compose-api-1) names the link that ended it:
+      # "nightly chain <id>: the <link> link ended <status>; container exit <N>" at ERROR. A killed index link
+      # logs the index form instead, which podcast-index-step-failed matches. A failed nightly either way, so
+      # it fires like one. Replayed by rules-drift/chain_link_replay.py.
+      - uid: podcast-chain-link-ended
+        title: "Podcast nightly: a chain link ended the run"
+        condition: threshold
+        for: 0m
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: podcast, instance: prod-podcast, service: podcast-api, environment: prod }
+        annotations:
+          summary: "The chained nightly exited non-zero, and the job monitor named the link that ended it (not the index, which has its own alert). The run failed; the next night retries. Find the link, its status and the exit code in VictoriaLogs: instance:prod-podcast service:podcast-api \"nightly chain\" \"link ended\"; then nightly_chain.completed for that chain_id. Exit 137 is an OOM kill."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 7200, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:prod-podcast service:podcast-api "nightly chain" "link ended" "container exit" | stats count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__

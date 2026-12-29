@@ -70,3 +70,8 @@ Each replays one rule from `rules.yaml` over real history; run it after changing
   (`VLOGS_SCRATCH_URL`, no default: it writes) and runs the rule's own expression. PASS = one hit, the
   failed prod derive, not a failed index, a succeeded derive, `nightly_chain.completed` or another
   instance. Mutants status:succeeded, no event_type, no instance and no status each fail it.
+- `chain_link_replay.py` — `podcast-chain-link-ended` and `podcast-index-step-failed`, over
+  `fixtures/chain-link-lines.jsonl`: the lines the API's job monitor logs after a chained nightly's non-zero exit
+  (Public's server/jobs.py at 4f0148041). Same scratch VictoriaLogs as above. PASS = the chain rule matches only the
+  prod link-ended line, and the index rule matches both the monitor's killed-index line (podcast-api) and the
+  pipeline's own. With the index rule's old `service:podcast-pipeline` alone it fails (1 of 2).
