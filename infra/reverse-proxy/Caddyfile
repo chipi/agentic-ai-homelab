@@ -104,6 +104,13 @@ https://hub.tail6d0ed4.ts.net {
 	reverse_proxy 100.108.94.75:18076
 }
 
+# Bathys's stage (ADR-0017): the stage-bathys user's rootless engine on svc-1, ports 28500-28599; 28500 is the web.
+# Tailnet only. Never prod's names or data.
+https://stage-bathys.tail6d0ed4.ts.net {
+	bind tailscale/stage-bathys
+	reverse_proxy 100.108.94.75:28500
+}
+
 # fintel's stage (ADR-0017): the stage-fintel user's rootless engine on svc-1, ports 28400-28499; 28400 is the web.
 # Tailnet only, for the operator. Never prod's names or data.
 https://stage-fintel.tail6d0ed4.ts.net {
