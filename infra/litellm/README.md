@@ -60,6 +60,14 @@ keys, and three old podcast acceptance and validation keys). The pairs: `*-flash
 cost $0 here (a prepaid token plan), so a key's budget does not cap them; the plan's own quota does. The OpenRouter
 aliases stay as the fallback. A new key that gets an OpenRouter alias with an `ali-*` twin gets the twin too.
 
+**Capping an `ali-*` model's reasoning (tested 2026-12-30).** The `ali-*` aliases reach Alibaba's Anthropic-style API, so the
+control is Anthropic's `thinking` field, sent with `"allowed_openai_params": ["thinking"]` (without it LiteLLM refuses the
+field with a 400 for models it doesn't know take it). `{"type": "enabled", "budget_tokens": N}` caps reasoning on
+`ali-deepseek-v4-pro`, `ali-glm-54` and `ali-qwen38-flash` (on 17 qwen38-flash inputs that had spent ~7,800 tokens
+reasoning, a 2048 budget held them to 298-1,268); keep `max_tokens` above the budget plus the answer. `{"type": "disabled"}`
+turns it off on deepseek and qwen38-flash; Alibaba refuses it for glm-54. Don't use `reasoning_effort`: `"none"` made
+deepseek reason through the whole limit and answer nothing.
+
 Minted with the master key; consumers NEVER get the master key. The keys live in
 LiteLLM's **postgres** (`LiteLLM_VerificationToken` table), so a DB reset /
 stack-recreate **wipes them** — after which the fleet 401-floods (see recreate
