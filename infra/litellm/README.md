@@ -50,6 +50,16 @@ dump's 79 `GRANT`s to it fail. Tested 2026-12-24: snapshot 0d3151f1 restored wit
 
 ## Virtual keys (per-consumer budgets — the money backstop)
 
+**Alibaba first where a model is on both (operator, 2026-12-30).** Every key that allows an OpenRouter alias whose model
+the Alibaba token plan also serves now allows the matching `ali-*` alias too, and callers should prefer it: 14 keys,
+nothing removed (`robotics-language`, `fintel-dgx-dev`, `proj-podcast-dev`, `eval-harness`, the fleet and eval-fleet
+keys, and three old podcast acceptance and validation keys). The pairs: `*-flash-0731` -> `ali-deepseek-v4-flash-0731`;
+`*-pro`, `*-triage-pro`, `eval-deepseek-pro` -> `ali-deepseek-v4-pro`; `eval-deepseek-41flash` -> `ali-deepseek-v41-flash`;
+`fleet-bugfix-reviewer`, `homelab-glm` -> `ali-glm-52`; `podcast-qwen38-max` -> `ali-qwen38-max`; `eval-qwen-37max`,
+`eval-qwen-37plus`, `eval-qwen-flash` -> `ali-qwen37-max`, `ali-qwen37-plus`, `ali-qwen38-flash`. The `ali-*` aliases
+cost $0 here (a prepaid token plan), so a key's budget does not cap them; the plan's own quota does. The OpenRouter
+aliases stay as the fallback. A new key that gets an OpenRouter alias with an `ali-*` twin gets the twin too.
+
 Minted with the master key; consumers NEVER get the master key. The keys live in
 LiteLLM's **postgres** (`LiteLLM_VerificationToken` table), so a DB reset /
 stack-recreate **wipes them** — after which the fleet 401-floods (see recreate
