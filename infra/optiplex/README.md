@@ -112,7 +112,7 @@ the stack itself. Run as root from the deploy checkout, with a chipi/infra regis
 | What | Where |
 |---|---|
 | User | `stage-fintel`, uid 995, home `/var/lib/stage-fintel`, lingering; no sudo, not in the docker group |
-| Cap | `user-995.slice`: `MemoryMax=8G`, `MemoryHigh=7G`, `CPUQuota=600%`, `IOWeight=25`, `TasksMax=8192` |
+| Cap | `user-995.slice`: `MemoryMax=12G`, `MemoryHigh=10G` (from 8G/7G on 2026-12-30: file cache held it at the soft limit), `CPUQuota=600%`, `IOWeight=25`, `TasksMax=8192` |
 | Engine | `stage-fintel-docker` (rootless, user unit), context `svc1-stage-fintel`, socket `/run/user/995/docker.sock` |
 | Ports | `28400-28499` on svc-1's tailnet address `100.108.94.75` only (never 0.0.0.0); 28400 is the web |
 | Name | `https://stage-fintel.tail6d0ed4.ts.net` -> `100.108.94.75:28400` (`../reverse-proxy/Caddyfile`), tailnet only |

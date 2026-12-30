@@ -1,6 +1,6 @@
 #!/bin/bash
 # svc-1: fintel's stage (ADR-0017; operator's go 2026-12-29), on the pattern of Close Listening's (../rehearsal):
-#   user stage-fintel (no login shell, no sudo, not in the docker group), lingering, its slice capped at 8 GB and 6 CPUs,
+#   user stage-fintel (no login shell, no sudo, not in the docker group), lingering, its slice capped at 12 GB and 6 CPUs,
 #   below the homelab services for disk I/O, with a bounded process table;
 #   its rootless engine (stage-fintel-docker.service), docker context svc1-stage-fintel, publishing on svc-1's tailnet
 #   address in fintel's block 28400-28499 (28400 the web, which Caddy serves as stage-fintel.tail6d0ed4.ts.net);
@@ -24,7 +24,7 @@ HOMEDIR=/var/lib/stage-fintel
 DATA=$HOMEDIR/data
 SUBID_START=400000          # marko 100000-165535, rehearsal 300000
 CPU_QUOTA=600%
-MEM_MAX=8G; MEM_HIGH=7G     # api, worker, web, Postgres 18 and the nightly pipeline; raised only from measured use
+MEM_MAX=12G; MEM_HIGH=10G   # raised from 8G/7G (operator, 2026-12-30): the app used 1.6 GB, but corpus file cache held the slice at 7G, throttling sockets ~12k times
 TS_ADDR=100.108.94.75       # svc-1's tailnet address: the block is bound there, never 0.0.0.0
 SMOKE_PORT=28499
 CTX=svc1-stage-fintel
