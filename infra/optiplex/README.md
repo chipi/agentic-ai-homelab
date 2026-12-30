@@ -137,7 +137,7 @@ homelab Docker, the slice caps and the network guard below. Status:
 | What | Where |
 |---|---|
 | User | `stage-bathys`, uid 994, home `/var/lib/stage-bathys`, lingering |
-| Cap | `user-994.slice`: `MemoryMax=6G`, `MemoryHigh=4G`, `CPUQuota=400%`, `IOWeight=25`, `TasksMax=8192` (the 6.3 GB full heatwave detection never runs on the stage) |
+| Cap | `user-994.slice`: `MemoryMax=8G`, `MemoryHigh=6G` (from 6G/4G on 2026-12-30: file cache held it at the soft limit), `CPUQuota=400%`, `IOWeight=25`, `TasksMax=8192` (the 6.3 GB full heatwave detection never runs on the stage) |
 | Engine | `stage-bathys-docker`, context `svc1-stage-bathys`, socket `/run/user/994/docker.sock` |
 | Ports | `28500-28599` on `100.108.94.75` only; 28500 is the web |
 | Name | `https://stage-bathys.tail6d0ed4.ts.net` -> `100.108.94.75:28500`, tailnet only |

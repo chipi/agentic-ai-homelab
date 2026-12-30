@@ -663,7 +663,7 @@
               fetch: async (src, ranges) => ({ points: [], ranges: await Promise.all(ranges.map(([, b]) => src.vmAt('sum(max by (stage, model) (last_over_time(langfuse_generation_calls{project="' + o.langfuse + '",window="24h"}[30m])))', b))) }) }] }].filter(Boolean) };
   };
   const FINTEL_STAGE = stageApp({ id: 'fintel-stage', name: 'fintel stage', inst: 'stage-fintel', uid: 995, cap: '12 GB', cpus: 6, langfuse: 'fintel-stage' });
-  const BATHYS_STAGE = stageApp({ id: 'bathys-stage', name: 'Bathys stage', inst: 'stage-bathys', uid: 994, cap: '6 GB', cpus: 4 });
+  const BATHYS_STAGE = stageApp({ id: 'bathys-stage', name: 'Bathys stage', inst: 'stage-bathys', uid: 994, cap: '8 GB', cpus: 4 });
   const APPS = {
     cl: clApp(CL_PROD),
     'cl-stage': clApp(CL_STAGE),

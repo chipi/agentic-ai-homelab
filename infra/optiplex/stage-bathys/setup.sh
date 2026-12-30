@@ -1,6 +1,6 @@
 #!/bin/bash
 # svc-1: Bathys's stage (ADR-0017; operator's go 2026-12-30), on the pattern of Close Listening's (../rehearsal):
-#   user stage-bathys (no login shell, no sudo, not in the docker group), lingering, its slice capped at 6 GB and 4 CPUs,
+#   user stage-bathys (no login shell, no sudo, not in the docker group), lingering, its slice capped at 8 GB and 4 CPUs,
 #   below the homelab services for disk I/O, with a bounded process table;
 #   its rootless engine (stage-bathys-docker.service), docker context svc1-stage-bathys, publishing on svc-1's tailnet
 #   address in Bathys's block 28500-28599 (28500 the web, which Caddy serves as stage-bathys.tail6d0ed4.ts.net);
@@ -24,7 +24,7 @@ HOMEDIR=/var/lib/stage-bathys
 DATA=$HOMEDIR/data
 SUBID_START=500000          # marko 100000-165535, rehearsal 300000, stage-fintel 400000
 CPU_QUOTA=400%
-MEM_MAX=6G; MEM_HIGH=4G     # web, api, Postgres and the incremental daily detection; the 6.3 GB full detection never runs on the stage
+MEM_MAX=8G; MEM_HIGH=6G     # from 6G/4G (operator, 2026-12-30): the app used 0.42 GB, but file cache held the slice at 4G
 TS_ADDR=100.108.94.75       # svc-1's tailnet address: the block is bound there, never 0.0.0.0
 SMOKE_PORT=28599
 CTX=svc1-stage-bathys
