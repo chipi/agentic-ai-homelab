@@ -48,7 +48,7 @@ Every app runs in at most three environments, plus the homelab's own services:
    pressure the kernel reclaims and kills a stage before a service.
 6. **Each environment has its own addresses.**
    - Stage ports are `28300-28399` on svc-1 for Close Listening, with a block per later app. They never use
-     `18000-18099`, the homelab's. fintel's block is `28400-28499` (2026-12-29), bound to svc-1's tailnet address.
+     `18000-18099`, the homelab's. fintel's block is `28400-28499` (2026-12-29) and Bathys's `28500-28599` (2026-12-30), bound to svc-1's tailnet address.
    - Stage Caddy names are `stage-<app>.tail6d0ed4.ts.net`.
    - Dev gets no tailnet names.
 7. **Promotion runs dev, then stage, then prod (a target, not yet enforced).** A change should reach prod only

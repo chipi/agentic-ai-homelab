@@ -128,12 +128,31 @@ unit and `.env` set `DOCKER_HOST=unix:///run/user/999/docker.sock`. Its jobs get
 homelab Docker, the slice caps and the network guard below. Status:
 `sudo -u rehearsal env XDG_RUNTIME_DIR=/run/user/999 systemctl --user status rehearsal-runner-infra`.
 
+
+## Bathys's stage (ADR-0017)
+
+`stage-bathys/setup.sh` (operator's go, 2026-12-30) is the same playbook as fintel's. The Bathys session owns the stack
+(web, api, Postgres, a jobs container run by hand); v1.0.0 deploys by hand from its release runbook.
+
+| What | Where |
+|---|---|
+| User | `stage-bathys`, uid 994, home `/var/lib/stage-bathys`, lingering |
+| Cap | `user-994.slice`: `MemoryMax=6G`, `MemoryHigh=4G`, `CPUQuota=400%`, `IOWeight=25`, `TasksMax=8192` (the 6.3 GB full heatwave detection never runs on the stage) |
+| Engine | `stage-bathys-docker`, context `svc1-stage-bathys`, socket `/run/user/994/docker.sock` |
+| Ports | `28500-28599` on `100.108.94.75` only; 28500 is the web |
+| Name | `https://stage-bathys.tail6d0ed4.ts.net` -> `100.108.94.75:28500`, tailnet only |
+| Runner | `svc-1-stage-bathys`, chipi/infra, labels `self-hosted, svc1-stage-bathys`, unit `stage-bathys-runner`; for infra's deploy workflow when it comes |
+| Data | `/var/lib/stage-bathys/data/`: `incoming/`, `backups/`, `secrets/` (700: the GlitchTip DSNs) |
+| Observability | GlitchTip `bathys-stage` (unused until the app reports errors), the hub's "Bathys stage" tab and svc-1 section; no Langfuse project or LiteLLM key: the app calls no models |
+
+Acting as the user: `sudo -u stage-bathys env HOME=/var/lib/stage-bathys XDG_RUNTIME_DIR=/run/user/994 docker --context svc1-stage-bathys ...`
+(its shell is nologin, so `sudo -iu` does not work).
 ## Stage network guard (ADR-0017)
 
 A stage's containers could open the homelab's own ports on svc-1, the Umami and LiteLLM databases included.
-`stage-guard/stage-guard.nft` refuses that. Traffic from the stage users (rehearsal, uid 999; stage-fintel, uid 995) to svc-1 itself, its Docker
+`stage-guard/stage-guard.nft` refuses that. Traffic from the stage users (rehearsal, uid 999; stage-fintel, uid 995; stage-bathys, uid 994) to svc-1 itself, its Docker
 networks (`10.230.0.0/16`, `172.16.0.0/12`) or the LAN (`192.168.0.0/16`) passes only to DNS, Langfuse (18061), LiteLLM
-(18070), VictoriaMetrics, Logs and Traces (18072-18074) and the stages' own 28300-28399 and 28400-28499. Everything else gets a reset,
+(18070), VictoriaMetrics, Logs and Traces (18072-18074) and the stages' own 28300-28599. Everything else gets a reset,
 and refusals log as `stage-guard refused:` in the kernel log (6 lines a minute at most). The rule doesn't touch the
 TLS names, the DGX or the internet: they aren't svc-1's addresses.
 
