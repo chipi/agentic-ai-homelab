@@ -11,10 +11,6 @@ services:
       - "100.108.94.75:18070:4000"
     # langfuse_media: Langfuse's MinIO as `minio`, for the media uploads (infra/langfuse/docker-compose.svc-1.yml)
     networks: [default, litellm_clients, langfuse_media]
-    # TEMPORARY (2026-12-28, #151): the Langfuse SDK's debug log, to see what its "Unexpected error occurred"
-    # bursts hide (evenings, 19-22 UTC on 12-26/27). Remove after one burst is caught.
-    environment:
-      LANGFUSE_DEBUG: "true"
   postgres:
     ports: !override
       - "100.108.94.75:18071:5432"
