@@ -1,0 +1,27 @@
+# stage-bathys's rootless Docker engine (svc-1, ADR-0017), for Bathys's stage stack (web, api, Postgres), deployed by hand from its release runbook for v1.0.0, then by infra's workflows through the runner beside it.
+# rootlesskit's builtin port driver, so the stack publishes on svc-1's tailnet address
+# (28500-28599), which svc-1's Caddy proxies stage-bathys.tail6d0ed4.ts.net to.
+[Unit]
+Description=Docker engine (rootless) for Bathys's stage (ADR-0017)
+
+[Service]
+Environment=PATH=/usr/local/bin:/usr/bin:/usr/sbin
+Environment=DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=builtin
+ExecStart=/usr/local/bin/dockerd-rootless.sh --data-root %h/.local/share/docker
+ExecReload=/bin/kill -s HUP $MAINPID
+TimeoutSec=0
+RestartSec=2
+Restart=always
+StartLimitBurst=3
+StartLimitInterval=60s
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+Delegate=yes
+Type=notify
+NotifyAccess=all
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

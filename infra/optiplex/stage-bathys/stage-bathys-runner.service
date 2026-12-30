@@ -1,0 +1,21 @@
+# The GitHub Actions runner svc-1-stage-bathys for chipi/infra (label svc1-stage-bathys), run natively as stage-bathys
+# on svc-1 (ADR-0017): infra's stage workflows (once they exist) deploy Bathys's stack to stage-bathys's own engine, with that user's
+# limits (no sudo, no homelab Docker, the slice cap, the stage network guard). Registered by setup.sh with a token file.
+[Unit]
+Description=Actions runner svc-1-stage-bathys (chipi/infra, label svc1-stage-bathys; ADR-0017)
+After=stage-bathys-docker.service
+Wants=stage-bathys-docker.service
+
+[Service]
+WorkingDirectory=%h/actions-runner
+Environment=PATH=/usr/local/bin:/usr/bin:/usr/sbin
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=%h/actions-runner/run.sh
+Restart=always
+RestartSec=10
+KillMode=process
+KillSignal=SIGINT
+TimeoutStopSec=5min
+
+[Install]
+WantedBy=default.target
