@@ -417,5 +417,16 @@ const jobs = P.APPS.cl.bands.find(x => x.title === 'Jobs');
     assert.deepStrictEqual(seen.filter(e => /prod|stage-cl|closelistening|user-999/.test(e)), [], 'queries that read prod or Close Listening\'s stage');
   });
 
+  await t('bathys-stage: every query pins the Bathys stage or its slice, none reads another environment', async () => {
+    const app = P.APPS['bathys-stage'];
+    assert.deepStrictEqual(app.bands.map(b => b.title), ['Health']);
+    const r = recorder();
+    await P.render({ innerHTML: '' }, app, '7d', 'prev', r.src, 'all');
+    const seen = [...new Set(r.q)];
+    assert.ok(seen.length >= 4, 'only ' + seen.length + ' queries seen');
+    assert.deepStrictEqual(seen.filter(e => !/instance="stage-bathys"|instance:stage-bathys|user-994\.slice/.test(e)), [], 'unpinned queries');
+    assert.deepStrictEqual(seen.filter(e => /prod|stage-cl|stage-fintel|fintel|user-99[59]/.test(e)), [], 'queries that read another environment');
+  });
+
   console.log('PASS', n, 'tests');
 })();
