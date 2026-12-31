@@ -30,8 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = os.path.join(HERE, "..", "backend", "grafana", "provisioning", "alerting", "rules.yaml")
 FIXTURE = os.path.join(HERE, "fixtures", "storylines-refused-events.jsonl")
 UID = "enrich-common-storylines-refused"
-WANT_CLASSES = ["GateModelMismatch", "GateUnavailable"]
-WANT_RUNS = ["e0f78005-1500-4da5-9b02-15a01b9661f1", "r-mismatch"]
+WANT_CLASSES = ["GateModelMismatch", "GateUnavailable", "StorylineThemeVectorsMissing"]
+WANT_RUNS = ["e0f78005-1500-4da5-9b02-15a01b9661f1", "r-mismatch", "r-tvm"]
 WINDOW = {"start": "2026-12-31T00:00:00Z", "end": "2026-12-31T04:00:00Z"}
 
 
@@ -65,8 +65,8 @@ def main():
     counts = sorted(int(r.get("n", 0)) for r in rows)
     lines = query(base, f"check_run:{run} {expr.split('|', 1)[0].strip()} | fields _msg")
     runs = sorted(m.split("run_id=", 1)[1].split()[0] if "run_id=" in m else "?" for m in (r.get("_msg", "") for r in lines))
-    good = classes == WANT_CLASSES and counts == [1, 1] and runs == WANT_RUNS
-    print(f"{UID}: {expr}\n  rows {classes} counts {counts} (expected {WANT_CLASSES}, [1, 1]); "
+    good = classes == WANT_CLASSES and counts == [1] * len(WANT_CLASSES) and runs == WANT_RUNS
+    print(f"{UID}: {expr}\n  rows {classes} counts {counts} (expected {WANT_CLASSES}, one each); "
           f"matched {runs} (expected {WANT_RUNS}): {'ok' if good else 'WRONG'}")
     print("PASS" if good else "FAIL")
     return 0 if good else 1
