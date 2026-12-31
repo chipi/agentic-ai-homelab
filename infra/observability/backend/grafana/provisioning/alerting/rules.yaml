@@ -3911,6 +3911,36 @@ groups:
               expression: reduced
               conditions: [{ evaluator: { type: gt, params: [0] } }]
 
+      # Common's vllm_storyline_gate refuses a storylines run it cannot serve (the DGX model missing or wrong, groups
+      # left pending) and emits storylines.refused the way storylines.run is emitted (emit_event: event_type is a field).
+      # Warning, as registry-bad: a refused night keeps yesterday's storylines, so nothing is lost (database, 2026-12-31).
+      # One alert per error_class and model_id, so the class reaches the email. Replayed by rules-drift/storylines_refused_replay.py.
+      - uid: enrich-common-storylines-refused
+        title: "Storylines refused"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        labels: { app: podcast, kind: enrichment, severity: warning, instance: prod-podcast, service: podcast-pipeline, environment: prod }
+        annotations:
+          summary: "The storyline gate refused tonight's storylines run ({{ $labels.error_class }}, model {{ $labels.model_id }}); yesterday's storylines stay. Read refusal, groups_asked, groups_pending and run_id on the storylines.refused event."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:prod-podcast event_type:"storylines.refused" | stats by (error_class, model_id) count() as n'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
   # Home automation (chipi/home-automation, RFC-004 step 5): household alerts from Home
   # Assistant's /api/prometheus (job=home-assistant). meta="true": they terminate at the
   # operator (email), never at the triage fleet or GitHub; a warm freezer is not an issue in a
