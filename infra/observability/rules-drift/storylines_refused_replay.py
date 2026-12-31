@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Check rule enrich-common-storylines-refused against VictoriaLogs itself, over a fixture.
 
-Common's vllm_storyline_gate refuses a storylines run it cannot serve and emits storylines.refused the way
-storylines.run is emitted (emit_event: _msg and event_type are the event's name; prod's storylines.run lines on svc-1,
-2026-12-31, carry event_type as a field). This ingests fixtures/storylines-refused-events.jsonl into a SCRATCH
-VictoriaLogs and runs the rule's own expression. Expected: one row per error_class for the two prod refusals, and
-nothing for stage's refusal, a storylines.run or a plain-text line without event_type.
+Common's vllm_storyline_gate refuses a storylines run it cannot serve. It logs, from topic_theme_clusters (the logger
+and container of registry-bad's line), "storylines: refused error_class=... refusal=... model_id=... run_id=...", and
+emits storylines.refused. The rule reads the plain line: on prod, emit_event's fields reach VictoriaLogs only through
+the run's events artifact (source=artifact), and the container's raw podcast_scraper.events line keeps its JSON in _msg.
+The fixture is Ingestion's real pair (slice 2, 98e5923d) in prod's stored shapes, a synthetic second class, and lines
+that must not match: stage's refusal, a healthy registry line and the raw events logger line. Expected: one row per
+error_class for the two prod plain lines, the event not counted again.
 
     docker --context dev run -d --rm --name vl-refused-check -p 127.0.0.1:19428:9428 \
         victoriametrics/victoria-logs:v1.52.0
@@ -28,8 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = os.path.join(HERE, "..", "backend", "grafana", "provisioning", "alerting", "rules.yaml")
 FIXTURE = os.path.join(HERE, "fixtures", "storylines-refused-events.jsonl")
 UID = "enrich-common-storylines-refused"
-WANT_CLASSES = ["storyline_gate_model_mismatch", "storyline_gate_unavailable"]
-WANT_RUNS = ["r-mismatch", "r-model"]
+WANT_CLASSES = ["GateModelMismatch", "GateUnavailable"]
+WANT_RUNS = ["e0f78005-1500-4da5-9b02-15a01b9661f1", "r-mismatch"]
 WINDOW = {"start": "2026-12-31T00:00:00Z", "end": "2026-12-31T04:00:00Z"}
 
 
@@ -61,7 +63,8 @@ def main():
     rows = query(base, f"check_run:{run} {expr}")
     classes = sorted(str(r.get("error_class")) for r in rows)
     counts = sorted(int(r.get("n", 0)) for r in rows)
-    runs = sorted(str(r.get("run_id")) for r in query(base, f"check_run:{run} {expr.split('|', 1)[0].strip()} | fields run_id"))
+    lines = query(base, f"check_run:{run} {expr.split('|', 1)[0].strip()} | fields _msg")
+    runs = sorted(m.split("run_id=", 1)[1].split()[0] if "run_id=" in m else "?" for m in (r.get("_msg", "") for r in lines))
     good = classes == WANT_CLASSES and counts == [1, 1] and runs == WANT_RUNS
     print(f"{UID}: {expr}\n  rows {classes} counts {counts} (expected {WANT_CLASSES}, [1, 1]); "
           f"matched {runs} (expected {WANT_RUNS}): {'ok' if good else 'WRONG'}")

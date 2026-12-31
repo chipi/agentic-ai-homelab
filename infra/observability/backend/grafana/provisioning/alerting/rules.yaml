@@ -3911,8 +3911,12 @@ groups:
               expression: reduced
               conditions: [{ evaluator: { type: gt, params: [0] } }]
 
-      # Common's vllm_storyline_gate refuses a storylines run it cannot serve (the DGX model missing or wrong, groups
-      # left pending) and emits storylines.refused the way storylines.run is emitted (emit_event: event_type is a field).
+      # Common's vllm_storyline_gate refuses a storylines run it cannot serve and logs, from the same logger and container
+      # as registry-bad's line, "topic_theme_clusters: storylines: refused error_class=... refusal=... model_id=...".
+      # It reads that plain line, not the storylines.refused event: on prod, emit_event's fields reach VictoriaLogs only
+      # through the run's events artifact (source=artifact, so far only storylines.run), while the container's line
+      # always ships. The event's own _msg "storylines.refused" does not match the phrase (replayed); the logger name only
+      # ties the alert to the enricher.
       # Warning, as registry-bad: a refused night keeps yesterday's storylines, so nothing is lost (database, 2026-12-31).
       # One alert per error_class and model_id, so the class reaches the email. Replayed by rules-drift/storylines_refused_replay.py.
       - uid: enrich-common-storylines-refused
@@ -3923,13 +3927,13 @@ groups:
         execErrState: Alerting
         labels: { app: podcast, kind: enrichment, severity: warning, instance: prod-podcast, service: podcast-pipeline, environment: prod }
         annotations:
-          summary: "The storyline gate refused tonight's storylines run ({{ $labels.error_class }}, model {{ $labels.model_id }}); yesterday's storylines stay. Read refusal, groups_asked, groups_pending and run_id on the storylines.refused event."
+          summary: "The storyline gate refused tonight's storylines run ({{ $labels.error_class }}, model {{ $labels.model_id }}); yesterday's storylines stay. Read refusal, groups_asked, groups_pending and run_id on the line (topic_theme_clusters: storylines: refused)."
         data:
           - refId: q
             relativeTimeRange: { from: 900, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'instance:prod-podcast event_type:"storylines.refused" | stats by (error_class, model_id) count() as n'
+              expr: 'instance:prod-podcast "topic_theme_clusters: storylines: refused" | extract "error_class=<error_class> " | extract "model_id=<model_id> " | stats by (error_class, model_id) count() as n'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__

@@ -76,8 +76,9 @@ Each replays one rule from `rules.yaml` over real history; run it after changing
   prod link-ended line, and the index rule matches both the monitor's killed-index line (podcast-api) and the
   pipeline's own. With the index rule's old `service:podcast-pipeline` alone it fails (1 of 2).
 - `storylines_refused_replay.py` — `enrich-common-storylines-refused`, over
-  `fixtures/storylines-refused-events.jsonl` until Close Listening's storyline gate emits `storylines.refused` (shaped
-  like prod's `storylines.run`: `event_type` is a field). Same scratch VictoriaLogs as above. PASS = one row per
-  error_class for the two prod refusals, not stage's refusal, a `storylines.run` or a plain line without `event_type`.
-  Mutants without the instance filter, with any storylines line, with the plain phrase instead of `event_type`, and
-  without the grouping each fail it.
+  `fixtures/storylines-refused-events.jsonl`: Ingestion's real refusal (slice 2, 98e5923d), as prod stores both its
+  plain line (`topic_theme_clusters: storylines: refused error_class=…`) and its event (source=artifact). The rule
+  reads the plain line, which always ships from the pipeline container. Same scratch VictoriaLogs as above. PASS = one
+  row per error_class for the two prod plain lines, the event not counted twice, not stage's refusal, a healthy
+  registry line or the raw events logger line. Mutants without the instance filter, reading the event instead, and
+  without the extraction each fail it.
