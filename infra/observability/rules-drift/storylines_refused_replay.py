@@ -28,8 +28,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = os.path.join(HERE, "..", "backend", "grafana", "provisioning", "alerting", "rules.yaml")
 FIXTURE = os.path.join(HERE, "fixtures", "storylines-refused-events.jsonl")
 UID = "enrich-common-storylines-refused"
-WANT_CLASSES = ["groups_pending", "model_unavailable"]
-WANT_RUNS = ["r-model", "r-pending"]
+WANT_CLASSES = ["storyline_gate_model_mismatch", "storyline_gate_unavailable"]
+WANT_RUNS = ["r-mismatch", "r-model"]
 WINDOW = {"start": "2026-12-31T00:00:00Z", "end": "2026-12-31T04:00:00Z"}
 
 
