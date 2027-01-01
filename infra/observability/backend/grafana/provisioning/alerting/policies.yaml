@@ -48,7 +48,7 @@ policies:
         mute_time_intervals: [always]
         continue: false
       - receiver: default
-        matchers: ['alertname = "Hetzner bulletin for our datacenter (prod-podcast, NBG1-DC3)"']
+        matchers: ['alertname = "Hetzner bulletin for a prod location (NBG1, FSN1, HEL1)"']
         mute_time_intervals: [always]
         continue: false
       - receiver: default

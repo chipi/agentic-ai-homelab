@@ -63,7 +63,7 @@
         "graphMode": "none",
         "textMode": "auto"
       },
-      "description": "Our datacenter NBG1-DC3 (prod-podcast), a whole-NBG1 bulletin, or text naming our DC. Alerts.",
+      "description": "Our datacenter NBG1-DC3 (prod-podcast), a whole-location bulletin for NBG1, FSN1 or HEL1 (prod-apps-1, -2, -3), or text naming our DC. Alerts.",
       "id": 1
     },
     {
@@ -112,7 +112,7 @@
         "graphMode": "none",
         "textMode": "auto"
       },
-      "description": "Same city, other or unknown datacenter: other NBG1 DCs; FSN1 (the audio Storage Box).",
+      "description": "Same city, other or unknown datacenter: another NBG1, FSN1 or HEL1 datacenter (the app boxes' datacenters are not known yet).",
       "id": 2
     },
     {

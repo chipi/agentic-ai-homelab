@@ -70,7 +70,7 @@
   const MUTED = new Set([
     'Provider incident or maintenance on what we use (GitHub, OpenRouter)',
     'Cloudflare incident on a component we use',
-    'Hetzner bulletin for our datacenter (prod-podcast, NBG1-DC3)',
+    'Hetzner bulletin for a prod location (NBG1, FSN1, HEL1)',
     'n8n egress proxy refused a host',
     'Mac mini colima auto-restarted (host↔VM forward broke and was recovered)',
     'Container near its memory limit on prod (>85%)',

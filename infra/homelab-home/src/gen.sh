@@ -528,7 +528,13 @@ $(ssvc "website"         "https://stage-bathys.$TS"     "Bathys v1 on the stage 
 <div class="col sub" data-sub=apps>
   <h2><span class="dot stale" id=st_apps></span><a href="$DASH_APPS">Production &middot; the app boxes &rarr;</a></h2>
   <table><thead><tr><th>Box</th><th>For</th><th>Collector</th><th>Load</th><th>CPU</th><th>Memory</th><th>Disk free</th><th>Swap used</th><th>Containers</th><th>Up</th></tr></thead><tbody id=apps_rows></tbody></table>
-  <p class=sec>Three Hetzner ARM boxes beside prod-podcast (chipi/infra IADR-012): prod-apps-1 Bathys (nbg1), prod-apps-2 orrery and the websites (fsn1), prod-apps-3 fintel (hel1). No app runs on them yet; each box's Alloy and cAdvisor (compose project apps-observability) push host metrics, container metrics and the journal with <code>instance=prod-apps-N</code>, <code>environment=prod</code>. A box's name opens its host board. The lamp is the worst of the three collectors.</p>
+  <h3 class=sectitle>prod-apps-1 &middot; Bathys</h3>
+  <div id=svc_prod-apps-1 class=svcs></div>
+  <h3 class=sectitle>prod-apps-2 &middot; orrery and the websites</h3>
+  <div id=svc_prod-apps-2 class=svcs></div>
+  <h3 class=sectitle>prod-apps-3 &middot; fintel</h3>
+  <div id=svc_prod-apps-3 class=svcs></div>
+  <p class=sec>Three Hetzner ARM boxes beside prod-podcast (chipi/infra IADR-012): prod-apps-1 Bathys (nbg1), prod-apps-2 orrery and the websites (fsn1), prod-apps-3 fintel (hel1). The websites run on prod-apps-2 (since 2027-01-01); Bathys and fintel are still to come. Each box's Alloy and cAdvisor (compose project apps-observability) push host metrics, container metrics and the journal with <code>instance=prod-apps-N</code>, <code>environment=prod</code>. A box's name opens its host board. The lamp is the worst of the three collectors.</p>
 </div>
 <div class="col sub" data-sub=prod>
   <h2><span class="dot stale" id=st_prod></span><a href="$DASH_PROD">Production &middot; prod-podcast &rarr;</a></h2>
@@ -879,7 +885,7 @@ async function hetzner(){
   const when=m=>{const s=m.start?new Date(m.start):null,e=m.end?new Date(m.end):null,f=d=>d.toISOString().slice(0,16).replace('T',' ')+'Z';
     return m.phase==='upcoming'?'starts '+(s?f(s):'?'):'ongoing'+(e?' until '+f(e):'')+(s?', since '+f(s):'');};
   const order={direct:0,nearby:1,service:2},cls={direct:'crit',nearby:'warn',service:'plumb'},
-        what={direct:'our datacenter (prod-podcast, NBG1-DC3)',nearby:'near us (same city)',service:'a Hetzner service we use'};
+        what={direct:'a prod location (NBG1, FSN1, HEL1)',nearby:'near us (same city)',service:'a Hetzner service we use'};
   rows.sort((a,b)=>(order[a.metric.relevance]??9)-(order[b.metric.relevance]??9));
   el.innerHTML=rows.map(r=>{const m=r.metric;return '<a class="abar '+(cls[m.relevance]||'plumb')+'" href="'+esc(m.link)+'">'
     +'<span class=hz>Hetzner &middot; '+esc(m.kind)+' &middot; '+esc(what[m.relevance]||m.relevance)+'</span><b>'+esc(m.category)+'</b> &mdash; '+esc(m.title)+' <span style="opacity:.75">('+esc(when(m))+')</span></a>';}).join('');
@@ -1032,9 +1038,17 @@ const SVCS={
   ['Orrery','Lab API',['orrery-lab-api'],['lab-api.orrerylearn.com']],
   ['Orrery','MCP',['orrery-mcp'],['mcp.orrerylearn.com']],
   ['Evals','Evals',['evals-nginx','evals-inspector','evals-mcp'],['evals.humancopilot.eu']],
-  ['Websites','Static sites',['websites-nginx'],['www.humancopilot.eu','www.markodragoljevic.com','airandspacehistory.com','www.devwhateverops.com']],
   ['Shared','LiteLLM (prod)',['litellm','litellm-postgres','litellm-spend-push'],[]],
   ['Shared','Observability',['alloy','cadvisor'],[]]],
+ // the prod app boxes (chipi/infra IADR-012): the websites moved to prod-apps-2 on 2027-01-01; Bathys (prod-apps-1) and
+ // fintel (prod-apps-3) join as they deploy. No container inventory runs there: apps() cards read cAdvisor (cadvisorState).
+ 'prod-apps-1':[
+  ['Collectors · prod-apps-1','Alloy and cAdvisor',['alloy','cadvisor'],[]]],
+ 'prod-apps-2':[
+  ['Websites','Static sites',['websites-nginx'],['www.humancopilot.eu','www.markodragoljevic.com','airandspacehistory.com','www.devwhateverops.com']],
+  ['Collectors · prod-apps-2','Alloy and cAdvisor',['alloy','cadvisor'],[]]],
+ 'prod-apps-3':[
+  ['Collectors · prod-apps-3','Alloy and cAdvisor',['alloy','cadvisor'],[]]],
  mini:[
   ['Edge','Caddy and the svc-1 forwards',['caddy','svc1-forward-grafana','svc1-forward-victoriametrics','svc1-forward-victorialogs','svc1-forward-victoriatraces','svc1-forward-glitchtip','svc1-forward-langfuse','svc1-forward-litellm','svc1-forward-umami'],[]],
   ['Edge','Evals compare',['evals-compare'],[]],
@@ -1078,6 +1092,15 @@ const SVCS={
   ['Collectors','Alloy',[],[],'alloy-optiplex'],
   ['Collectors','cAdvisor',['cadvisor'],[]]]};
 const SVCLAMP={},SVCCTR={};
+// A box with cAdvisor but no container inventory (the prod app boxes): rows shaped like container_uptime_seconds{box},
+// running while cAdvisor saw the container in the last 3 minutes, valued with its uptime.
+async function cadvisorState(b){
+  const I='instance="'+b+'",name!=""',out={};
+  const seen=await q('max by (name) (time()-container_last_seen{'+I+'})'),up=await q('max by (name) (time()-container_start_time_seconds{'+I+'})');
+  const upOf={};up.forEach(r=>upOf[r.metric.name]=r.value[1]);
+  seen.forEach(r=>{const n=r.metric.name;out[n]={metric:{name:n,state:+r.value[1]<180?'running':'exited'},value:[r.value[0],upOf[n]||'0']};});
+  return out;
+}
 function fmtAge(s){s=+s;return s<3600?Math.round(s/60)+'m':(s<48*3600?(s/3600).toFixed(1)+'h':(s/86400).toFixed(1)+'d');}
 const PGS='instance="prod-podcast",job="postgres"',PGD=PGS+',datname="closelistening"';
 async function pgTop(){
@@ -1127,10 +1150,11 @@ async function services(){
   const xsu=await byName('last_over_time(service_up{box="x3"}[3m])','service');
   const csu=await byName('last_over_time(service_up{box="ci-1"}[3m])','service');
   const ssu=await byName('last_over_time(service_up{box="svc-1"}[3m])','service');
-  for(const box of ['prod','mini','dgx','x3','ci-1','svc-1']){
+  for(const box of ['prod','mini','dgx','x3','ci-1','svc-1',...HubStatus.APP_BOXES]){
     const el=document.getElementById('svc_'+box);if(!el)continue;
-    const inst={prod:'prod-podcast',dgx:'dgx-llm-1','svc-1':'svc-1'}[box];
-    const st=await byName('container_uptime_seconds{box="'+box+'"}');
+    const appBox=HubStatus.APP_BOXES.includes(box);
+    const inst=appBox?box:{prod:'prod-podcast',dgx:'dgx-llm-1','svc-1':'svc-1'}[box];
+    const st=appBox?await cadvisorState(box):await byName('container_uptime_seconds{box="'+box+'"}');
     // svc-1 runs cAdvisor (instance svc-1), so its cards get memory, CPU, restarts and OOM kills like prod's
     const x3=box==='x3'||box==='ci-1';
     const mem=x3?{}:inst?await byName('max by (name) (container_memory_working_set_bytes{instance="'+inst+'",name!=""})'):await byName('mini_container_mem_bytes');
@@ -1210,7 +1234,7 @@ async function services(){
         }
         if(off){lamp='stale';why=['off in mode '+mode];}
       }
-      (groups[g]=groups[g]||[]).push('<a class=card href="'+(box==='prod'?G+'/d/prod-infra-containers/containers':(box==='dgx'?DGXDASH:(box==='x3'?X3DASH:(box==='ci-1'?CI1DASH:(box==='svc-1'?SVC1DASH:G)))))+'"><h3><span class="dot '+lamp+'"></span>'+hx(title)+'</h3>'+
+      (groups[g]=groups[g]||[]).push('<a class=card href="'+(box==='prod'?G+'/d/prod-infra-containers/containers':(box==='dgx'?DGXDASH:(box==='x3'?X3DASH:(box==='ci-1'?CI1DASH:(box==='svc-1'?SVC1DASH:(appBox?G+'/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node='+box:G))))))+'"><h3><span class="dot '+lamp+'"></span>'+hx(title)+'</h3>'+
         (why.length?'<div class=ln style="color:'+(lamp==='down'?'#f85149':(lamp==='mid'?'#d29922':'#8888aa'))+'">'+hx(why.join(' · '))+'</div>':'')+
         lines.map(x=>'<div class=ln>'+x+'</div>').join('')+'</a>');
     }

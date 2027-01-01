@@ -294,7 +294,7 @@ const check = (name, cond, detail) => {
       && !/GPU busy|GPU memory|eng_ci-1|Docker disk/.test(ci1) && /var-node=ci-1/.test(src), ci1.slice(0, 200));
     check('gen.sh: ci-1 reads its node metrics by instance, its units by service_up{box="ci-1"}, its freshness by HubStatus.boxes, and is refreshed with the page',
       /async function ci1\(\)\{\s*const X='\{instance="ci-1"\}'/.test(src) && !/x_gpu|node_drm/.test(src.slice(src.indexOf('async function ci1()'), src.indexOf('async function ci1()') + 2000).split('async function prod')[0]) && /service_up\{box="ci-1"\}/.test(src) && /'ci-1':\[\s*\['Runners','CI runner sync',\[\],\[\],'ci-runner-sync'\]/.test(src)
-      && /\['st_ci-1',B\['ci-1'\]\]/.test(src) && /x3\(\);ci1\(\);svc1\(\);apps\(\);prod\(\)/.test(src) && /for\(const box of \['prod','mini','dgx','x3','ci-1','svc-1'\]\)/.test(src));
+      && /\['st_ci-1',B\['ci-1'\]\]/.test(src) && /x3\(\);ci1\(\);svc1\(\);apps\(\);prod\(\)/.test(src) && /for\(const box of \['prod','mini','dgx','x3','ci-1','svc-1',\.\.\.HubStatus\.APP_BOXES\]\)/.test(src));
   }
 
   {
@@ -315,6 +315,18 @@ const check = (name, cond, detail) => {
     check('gen.sh: apps() reads each box by its instance from HubStatus.APP_BOXES, and fresh() lamps the worst of the three',
       /for\(const b of HubStatus\.APP_BOXES\)/.test(fn) && /'\{instance="'\+b\+'"\}'/.test(fn) && /container_last_seen\{instance="'\+b\+'"/.test(fn)
       && /\['st_apps',worstBox\(HubStatus\.APP_BOXES\.map\(b=>B\[b\]\)\)\]/.test(src), fn.slice(0, 200));
+  }
+
+  // the prod app boxes' service cards (2027-01-01): the websites moved to prod-apps-2; cAdvisor stands in for the inventory
+  {
+    const sv = src.slice(src.indexOf('const SVCS={'), src.indexOf(' mini:['));
+    const prodPart = sv.slice(0, sv.indexOf("'prod-apps-1':["));
+    check('gen.sh: the Websites card sits under prod-apps-2, not prod-podcast, and each app box has a collectors card and a section',
+      /'prod-apps-2':\[\s*\['Websites','Static sites',\['websites-nginx'\]/.test(sv) && !/websites-nginx/.test(prodPart)
+      && ['prod-apps-1', 'prod-apps-2', 'prod-apps-3'].every(b => sv.includes("['Collectors · " + b + "','Alloy and cAdvisor',['alloy','cadvisor'],[]]") && src.includes('<div id=svc_' + b + ' class=svcs></div>')), sv.slice(0, 300));
+    check('gen.sh: the service loop covers HubStatus.APP_BOXES and reads their containers from cAdvisor (cadvisorState)',
+      /for\(const box of \['prod','mini','dgx','x3','ci-1','svc-1',\.\.\.HubStatus\.APP_BOXES\]\)/.test(src) && /const st=appBox\?await cadvisorState\(box\)/.test(src)
+      && /async function cadvisorState\(b\)\{/.test(src) && /time\(\)-container_last_seen\{/.test(src));
   }
 
   // prod service cards: the Database card (postgres-exporter), the Background jobs freshness and the
@@ -345,8 +357,8 @@ const check = (name, cond, detail) => {
       };
       const el = { innerHTML: '' };
       const doc = { getElementById: id => id === 'svc_prod' ? el : null };
-      const f = new Function('q', 'document', 'uptime', 'fmtUp', 'G', 'DGXDASH', 'X3DASH', mS[0] + '\nreturn services;');
-      await f(qStub, doc, { c: {} }, s => Math.round(s / 3600) + 'h', 'https://g', 'https://g', 'https://g')();
+      const f = new Function('q', 'document', 'uptime', 'fmtUp', 'G', 'DGXDASH', 'X3DASH', 'HubStatus', mS[0] + '\nreturn services;');
+      await f(qStub, doc, { c: {} }, s => Math.round(s / 3600) + 'h', 'https://g', 'https://g', 'https://g', require('../src/hub-status.js'))();
       const card = title => (el.innerHTML.split('<a class=card').find(c => c.includes('</span>' + title + '</h3>')) || '');
       return { card, lamp: title => ((card(title).match(/class="dot ([a-z]+)"/) || [])[1]) };
     };
@@ -355,6 +367,25 @@ const check = (name, cond, detail) => {
     check('background jobs card: pipeline and digest ages, quiet daily_recap is not amber', v.lamp('Background jobs') === 'up' && /pipeline ok 3\.8h ago &middot; enrichment 3\.5h ago/.test(v.card('Background jobs')) && /digests ok: daily recap 36\.7h, recommendations 27\.8d/.test(v.card('Background jobs')), v.card('Background jobs'));
     v = await run({ pgUp: 0 });
     check('database card: red when pg_up is 0', v.lamp('Database') === 'down' && /pg_up 0/.test(v.card('Database')));
+    // the prod app boxes: no inventory, so cadvisorState() turns cAdvisor's last-seen and start times into rows
+    const runApp = async (lastSeenAgo) => {
+      const qStub = async (e) => {
+        if (/time\(\)-container_last_seen\{instance="prod-apps-2"/.test(e)) return ['websites-nginx', 'alloy', 'cadvisor'].map(n => ({ metric: { name: n }, value: [0, String(lastSeenAgo)] }));
+        if (/time\(\)-container_start_time_seconds\{instance="prod-apps-2"/.test(e)) return ['websites-nginx', 'alloy', 'cadvisor'].map(n => ({ metric: { name: n }, value: [0, '7200'] }));
+        return [];
+      };
+      const el = { innerHTML: '' };
+      const doc = { getElementById: id => id === 'svc_prod-apps-2' ? el : null };
+      const f = new Function('q', 'document', 'uptime', 'fmtUp', 'G', 'DGXDASH', 'X3DASH', 'HubStatus', mS[0] + '\nreturn services;');
+      await f(qStub, doc, { c: {} }, s => Math.round(s / 3600) + 'h', 'https://g', 'https://g', 'https://g', require('../src/hub-status.js'))();
+      const card = title => (el.innerHTML.split('<a class=card').find(c => c.includes('</span>' + title + '</h3>')) || '');
+      return { card, lamp: title => ((card(title).match(/class="dot ([a-z]+)"/) || [])[1]) };
+    };
+    let a = await runApp(20);
+    check('prod-apps-2: the Static sites card is green from cAdvisor, with uptime, and links the box\'s host board',
+      a.lamp('Static sites') === 'up' && /up 2h/.test(a.card('Static sites')) && /var-node=prod-apps-2/.test(a.card('Static sites')), a.card('Static sites'));
+    a = await runApp(600);
+    check('prod-apps-2: a container cAdvisor has not seen for 10 min reads not running (red)', a.lamp('Static sites') === 'down' && /0\/1 running/.test(a.card('Static sites')), a.card('Static sites'));
     v = await run({ pgUp: 1, conn: 85 });
     check('database card: amber over 80% of max_connections', v.lamp('Database') === 'mid' && /connections over 80%/.test(v.card('Database')));
     v = await run({ pgUp: 1, rec: 40 * 86400, pipe: 30 * 3600 });

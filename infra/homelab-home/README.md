@@ -56,6 +56,10 @@ serves the name, to `svc-1`'s port 18076.
     containers and uptime, from the box's own node and cAdvisor metrics. The boxes are `HubStatus.APP_BOXES`, so
     `status.json`'s `boxes` and `capacity` carry them too, and the briefing names one that goes silent. The sub-tab's lamp
     is the worst of the three.
+    - Under the rows, each box has its service cards: a collectors card (Alloy and cAdvisor), and on `prod-apps-2` the
+      Static sites card (`websites-nginx`, moved from prod-podcast on 2027-01-01). No container inventory runs on these
+      boxes, so a card's running state and uptime come from cAdvisor: a container it saw in the last 3 minutes is running.
+      Bathys and fintel get cards as they deploy.
   - The Hosts tab's prod service cards add a Database card and freshness on Background jobs.
     - **Database:** connections against max_connections, cache hit over 1 h, size, the longest
       open transaction and deadlocks in 24 h. Red on `pg_up` 0. Amber over 80% of max_connections,

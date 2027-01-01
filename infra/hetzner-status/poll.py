@@ -7,9 +7,9 @@ one event per new or updated bulletin to VictoriaLogs (app=hetzner-status), with
 an alert or a panel needs: title, category, location, relevance, kind, start, end, link.
 
 `relevance` correlates each bulletin with where prod runs (ours.json):
-  direct  — our exact datacenter (NBG1-DC3), a whole-location bulletin for the server's location
-            (NBG1), or a bulletin whose text names one of our datacenters
-  nearby  — same city, other or unknown datacenter (other NBG1 DCs; FSN1, the Storage Box's city)
+  direct  — our exact datacenter (NBG1-DC3), a whole-location bulletin for a prod location (NBG1;
+            FSN1 and HEL1, the app boxes', since 2027-01-01), or a bulletin whose text names one of our datacenters
+  nearby  — same city, other or unknown datacenter (the app boxes' own datacenters are not known yet)
   service — a Hetzner service we use (Cloud Server, Network, …), not tied to a place
   other   — everything else
 Only `direct` alerts (rules.yaml, group hetzner-status). Every poll also publishes
