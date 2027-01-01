@@ -1,7 +1,7 @@
 #!/bin/bash
 # svc-1's nightly backup (ADR-0014, ADR-0016): consistent copies of Outpost's live SQLite stores and dumps of wave 2's
 # databases, then one restic snapshot of Outpost's data, its state, its installation file, wave 2's .env files and
-# those copies, through infra/backup/restic-backup.sh
+# those copies, and Bathys's stage (its database and data without maps/), through infra/backup/restic-backup.sh
 # (which pushes homelab_backup_last_success_timestamp{host="svc-1"} for the homelab-backup-stale alert).
 # Runs as marko from svc1-backup.timer; installed by bootstrap.sh svc-1.
 set -uo pipefail
@@ -49,6 +49,18 @@ if grep -qx delivery-email <<<"$running"; then
     echo "SVC1 BACKUP delivery state: $(stat -c %s "$STAGE/delivery-state.tar.gz") bytes"
   else echo "SVC1 BACKUP FAIL: delivery state"; rc=1; fi
 else echo "SVC1 BACKUP skip (not running): delivery-email"; fi
+# Bathys's stage (operator, 2027-01-01): its live database, dumped through the stage user's rootless engine, and
+# data/ocean-v1.1.0 without maps/ (rebuilt from raw). Its files are world-readable, and stage-bathys/setup.sh gives
+# marko passage through the home and data folders; the engine needs the stage user, hence sudo -u.
+BS=/var/lib/stage-bathys/data/ocean-v1.1.0
+if sudo -n -u stage-bathys env HOME=/var/lib/stage-bathys XDG_RUNTIME_DIR=/run/user/994 docker --context svc1-stage-bathys ps --format '{{.Names}}' 2>/dev/null | grep -qx bathys-stage-db-1; then
+  if sudo -n -u stage-bathys env HOME=/var/lib/stage-bathys XDG_RUNTIME_DIR=/run/user/994 docker --context svc1-stage-bathys exec bathys-stage-db-1 pg_dump -U bathys bathys_v110 | gzip > "$STAGE/bathys-stage.sql.gz" \
+     && [ "$(stat -c %s "$STAGE/bathys-stage.sql.gz")" -gt 200 ]; then
+    echo "SVC1 BACKUP dump bathys-stage-db-1 (bathys_v110): $(stat -c %s "$STAGE/bathys-stage.sql.gz") bytes"
+  else echo "SVC1 BACKUP FAIL: pg_dump bathys-stage-db-1"; rc=1; fi
+else echo "SVC1 BACKUP skip (not running): bathys-stage-db-1"; fi
+if [ -d "$BS" ]; then for e in "$BS"/*; do [ "$(basename "$e")" = maps ] || paths+=("$e"); done
+else echo "SVC1 BACKUP skip (missing): $BS"; fi
 [[ " ${paths[*]} " == *" $STAGE "* ]] || paths+=("$STAGE")
 while IFS= read -r e; do paths+=("$e"); done < <(find "$DEPLOY/infra" -name .env -type f)
 # delivery (chipi/infra, moved 2026-12-24): its .env here, its state volume (sent-index, ledgers) copied above
