@@ -137,7 +137,8 @@ homelab Docker, the slice caps and the network guard below. Status:
 | What | Where |
 |---|---|
 | User | `stage-bathys`, uid 994, home `/var/lib/stage-bathys`, lingering |
-| Cap | `user-994.slice`: `MemoryMax=8G`, `MemoryHigh=6G` (from 6G/4G on 2026-12-30: file cache held it at the soft limit), `CPUQuota=400%`, `IOWeight=25`, `TasksMax=8192` (the 6.3 GB full heatwave detection never runs on the stage) |
+| Cap | `user-994.slice`: `MemoryMax=8G`, `MemoryHigh=6G` (from 6G/4G on 2026-12-30: file cache held it at the soft limit), `CPUQuota=400%`, `IOWeight=25`, `TasksMax=8192`. A normal week's peak with 1.2's feeds worker is 2.1 GB |
+| Temporary window | Bathys 1.2.0's first Monday recompute (2027-01-04 from 09:00Z, two runs of about 8 min at up to 8.4 GB, over the 8G): the one-shot root timer `bathys-mem-window.timer` adds `user-994.slice.d/60-bathys-mem-window.conf` (`MemoryHigh=11G`, `MemoryMax=13G`) at 08:00Z that day (operator, 2027-01-01). When Bathys reports both runs done: `rm` that drop-in, `systemctl daemon-reload`, disable and delete `bathys-mem-window.{timer,service}` in `/etc/systemd/system`, then check 6G/8G |
 | Engine | `stage-bathys-docker`, context `svc1-stage-bathys`, socket `/run/user/994/docker.sock` |
 | Ports | `28500-28599` on `100.108.94.75` only; 28500 is the web |
 | Name | `https://stage-bathys.tail6d0ed4.ts.net` -> `100.108.94.75:28500`, tailnet only |

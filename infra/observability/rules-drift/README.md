@@ -68,3 +68,8 @@ Each replays one rule from `rules.yaml` over real history; run it after changing
   the seven real deploy-bathys-stage runs (2026-12-30/31) as the ci-ops-poller wrote them, and three that must not
   match (a failed fintel stage run, the same title in another repo, a cancelled run). Scratch VictoriaLogs as above.
   PASS = one row each for the two real failures.
+- `prod_apps_feeds_replay.py` — the rules widened or added on 2027-01-01: `sec-ssh-authfail` and `sec-fail2ban-ban` over
+  prod-podcast and the prod app boxes by instance (fail2ban from its own log too; an Unban or "Restore Ban" is not a ban),
+  and `bathys-stage-feed-not-ok` and `bathys-stage-feeds-silent` on the Bathys stage's feed_status events. The events are
+  built in the script relative to now (the silent rule counts `_time:26h`). Scratch VictoriaLogs as above. PASS = each
+  rule's rows as expected, the silent rule quiet before the worker's first report.

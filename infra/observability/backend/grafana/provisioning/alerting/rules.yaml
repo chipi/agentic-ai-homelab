@@ -222,7 +222,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"prod-podcast|x3|ci-1"} / node_memory_MemTotal_bytes)'
+              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"prod-podcast|prod-apps-1|prod-apps-2|prod-apps-3|x3|ci-1"} / node_memory_MemTotal_bytes)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -270,7 +270,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"dgx-llm-1|prod-podcast|x3|ci-1"} / node_memory_MemTotal_bytes)'
+              expr: 'min by (instance) (node_memory_MemAvailable_bytes{instance=~"dgx-llm-1|prod-podcast|prod-apps-1|prod-apps-2|prod-apps-3|x3|ci-1"} / node_memory_MemTotal_bytes)'
               instant: true
               queryType: instant
           - refId: threshold
@@ -1549,13 +1549,13 @@ groups:
         execErrState: Alerting
         labels: { tenant: common, severity: warning, kind: security }
         annotations:
-          summary: "Elevated SSH auth failures/probes on prod-podcast (>15 in 5m)."
+          summary: "Elevated SSH auth failures/probes on {{ $labels.instance }} (>15 in 5m)."
         data:
           - refId: q
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'instance:prod-podcast unit:ssh.service ("Failed password" OR "Invalid user" OR "authentication failure" OR "Connection closed by authenticating user") | stats count() as value'
+              expr: 'instance:~"^prod-(podcast|apps-[123])$" unit:ssh.service ("Failed password" OR "Invalid user" OR "authentication failure" OR "Connection closed by authenticating user") | stats by (instance) count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -1584,13 +1584,16 @@ groups:
         # "act now" page; criticals push to Slack #ops-critical. Still emailed.
         labels: { tenant: common, severity: warning, kind: security }
         annotations:
-          summary: "fail2ban banned a host on prod-podcast — a jail tripped."
+          summary: "fail2ban banned a host on {{ $labels.instance }} — a jail tripped."
         data:
           - refId: q
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: victorialogs
             model:
-              expr: 'instance:prod-podcast unit:fail2ban.service "Ban" -"Unban" | stats count() as value'
+              # fail2ban writes its bans to its own log (job:fail2ban, shipped from the file); its journal unit carries only the
+              # start-up lines, so reading the unit alone could never fire (2027-01-01, operator). A restart re-applies old bans
+              # as "Restore Ban": not a new ban.
+              expr: 'instance:~"^prod-(podcast|apps-[123])$" (job:fail2ban OR unit:fail2ban.service) "Ban" -"Unban" -"Restore" | stats by (instance) count() as value'
               queryType: stats
           - refId: reduced
             datasourceUid: __expr__
@@ -5114,3 +5117,204 @@ groups:
               type: threshold
               expression: reduced
               conditions: [{ evaluator: { type: gt, params: [0] } }]
+
+  # The prod app boxes (chipi/infra IADR-012; operator, 2027-01-01): Hetzner ARM boxes beside prod-podcast, each with its
+  # own Alloy and cAdvisor (compose project apps-observability) pushing to svc-1. Disk is covered by infra-disk-low/-crit
+  # (no instance filter) and memory by infra-mem-low/-crit; SSH probes and fail2ban bans by the security-common rules.
+  # Warning, not critical like prod-silent, while no app runs on them: raise a box's dark rule when its first app deploys.
+  - orgId: 1
+    name: prod-apps-hosts
+    folder: "Alerts"
+    interval: 1m
+    rules:
+      - uid: prod-apps-dark
+        title: "prod app box dark (no samples 10m)"
+        condition: threshold
+        for: 0s
+        noDataState: Alerting
+        execErrState: Alerting
+        labels: { severity: warning, kind: infra, service: host-metrics, environment: prod }
+        annotations:
+          summary: "No node samples from {{ $labels.instance }} for 10m: the box or its Alloy is down (Hetzner console, then `docker compose -p apps-observability ps` in /home/deploy/observability)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              # one series per box even when it sends nothing: the or-vectors fill in a silent box with 0
+              expr: 'sum by (instance) (count_over_time(node_load1{instance=~"prod-apps-1|prod-apps-2|prod-apps-3"}[10m])) or label_replace(vector(0), "instance", "prod-apps-1", "", "") or label_replace(vector(0), "instance", "prod-apps-2", "", "") or label_replace(vector(0), "instance", "prod-apps-3", "", "")'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+      - uid: prod-apps-alloy-dropping
+        title: "prod app box Alloy dropping log entries (sender-side)"
+        condition: threshold
+        for: 5m
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: telemetry, service: telemetry, environment: prod }
+        annotations:
+          summary: "Alloy on {{ $labels.instance }} dropped log entries in the last 15m: the sink is rejecting or unreachable. See `reason` on loki_write_dropped_entries_total."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'sum by (instance) (increase(loki_write_dropped_entries_total{instance=~"prod-apps-1|prod-apps-2|prod-apps-3"}[15m]))'
+              instant: true
+              queryType: instant
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: q
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+      # A quiet box still logs 9+ lines in every 15 min (tailscaled, logind, cron; 2027-01-01), so 30 min of nothing is
+      # the shipping, not the box. One rule per box: a box that sends nothing has no row to group.
+      - uid: prod-apps-1-logs-dark
+        title: "prod-apps-1 logs dark (no lines 30m)"
+        condition: threshold
+        for: 0m
+        noDataState: Alerting
+        execErrState: Alerting
+        labels: { severity: warning, kind: telemetry, host: prod-apps-1, instance: prod-apps-1, service: telemetry, environment: prod }
+        annotations:
+          summary: "No log lines from prod-apps-1 (Bathys) for 30m. If prod-apps-dark is quiet the box is up: check its Alloy (compose project apps-observability)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:prod-apps-1 | stats count() as value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+      # A quiet box still logs 9+ lines in every 15 min (tailscaled, logind, cron; 2027-01-01), so 30 min of nothing is
+      # the shipping, not the box. One rule per box: a box that sends nothing has no row to group.
+      - uid: prod-apps-2-logs-dark
+        title: "prod-apps-2 logs dark (no lines 30m)"
+        condition: threshold
+        for: 0m
+        noDataState: Alerting
+        execErrState: Alerting
+        labels: { severity: warning, kind: telemetry, host: prod-apps-2, instance: prod-apps-2, service: telemetry, environment: prod }
+        annotations:
+          summary: "No log lines from prod-apps-2 (orrery and the websites) for 30m. If prod-apps-dark is quiet the box is up: check its Alloy (compose project apps-observability)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:prod-apps-2 | stats count() as value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+      # A quiet box still logs 9+ lines in every 15 min (tailscaled, logind, cron; 2027-01-01), so 30 min of nothing is
+      # the shipping, not the box. One rule per box: a box that sends nothing has no row to group.
+      - uid: prod-apps-3-logs-dark
+        title: "prod-apps-3 logs dark (no lines 30m)"
+        condition: threshold
+        for: 0m
+        noDataState: Alerting
+        execErrState: Alerting
+        labels: { severity: warning, kind: telemetry, host: prod-apps-3, instance: prod-apps-3, service: telemetry, environment: prod }
+        annotations:
+          summary: "No log lines from prod-apps-3 (fintel) for 30m. If prod-apps-dark is quiet the box is up: check its Alloy (compose project apps-observability)."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 1800, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:prod-apps-3 | stats count() as value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+
+  # Bathys 1.2's feeds worker on the stage (operator, 2027-01-01): once a day at 20:00Z it writes one feed_status event per
+  # feed (fields feed, status ok|late|quiet, last_good_run, newest_day), service bathys-feeds (chipi/infra 8f67ca7). The
+  # platform's push keeps the event type as _msg
+  # (_msg_field=event_type), hence both spellings. Its container's stdout copy of the same event carries no fields, so it
+  # never matches status:* and cannot double-count. The 26 h window holds yesterday's event too until 22:00Z: a feed that
+  # recovered keeps firing that long. Not stage-muted (no environment="stage"), as bathys-stage-deploy-failed.
+  - orgId: 1
+    name: bathys-stage-feeds
+    folder: "Alerts"
+    interval: 5m
+    rules:
+      - uid: bathys-stage-feed-not-ok
+        title: "Bathys stage feed late or quiet"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: app, app: bathys, instance: stage-bathys, service: bathys-feeds, environment: ci }
+        annotations:
+          summary: "Bathys stage feed {{ $labels.feed }} reported {{ $labels.status }} in its last daily check (20:00Z). NOAA's temperature copy stopped on 2026-12-21, so an early quiet on temperature is the source, not the worker."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 93600, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:stage-bathys service:bathys-feeds (event_type:feed_status OR _msg:feed_status) status:* -status:ok | stats by (feed, status) count() as n'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+      - uid: bathys-stage-feeds-silent
+        title: "Bathys stage feeds worker silent (no feed_status in 26 h)"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: app, app: bathys, instance: stage-bathys, service: bathys-feeds, environment: ci }
+        annotations:
+          summary: "No feed_status event from the Bathys stage's feeds worker in 26 h: its daily 20:00Z check did not run. The worker is down or stopped pushing."
+        data:
+          - refId: q
+            # 14 days back so the rule stays quiet until the worker has reported once (the filter drops the row before then)
+            relativeTimeRange: { from: 1209600, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:stage-bathys service:bathys-feeds (event_type:feed_status OR _msg:feed_status) | stats count() if (_time:26h) as value, count() as total | filter total:>0 | fields value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
