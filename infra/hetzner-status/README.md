@@ -10,8 +10,8 @@ the hub page shows as a banner.
 
 | relevance | when | alerts | hub banner |
 |---|---|---|---|
-| `direct` | our exact datacenter (`NBG1-DC3`, prod-podcast), a whole-location bulletin for a prod location (`NBG1`: prod-podcast and prod-apps-1; `FSN1`: prod-apps-2 and the Storage Box; `HEL1`: prod-apps-3), or text that names one of our datacenters | yes | red, ongoing or starting within 7 days |
-| `nearby` | same city, other or unknown datacenter: another `NBG1-*`, `FSN1-*` or `HEL1-*` (the app boxes' and the Storage Box's datacenters are not known yet) | no | amber, ongoing or starting within 7 days |
+| `direct` | our exact datacenters (`NBG1-DC3`: prod-podcast and prod-apps-1; `FSN1-DC14`: prod-apps-2; `HEL1-DC2`: prod-apps-3), a whole-location bulletin for a prod location (`NBG1`: prod-podcast and prod-apps-1; `FSN1`: prod-apps-2 and the Storage Box; `HEL1`: prod-apps-3), or text that names one of our datacenters | yes | red, ongoing or starting within 7 days |
+| `nearby` | same city, other or unknown datacenter: another `NBG1-*`, `FSN1-*` or `HEL1-*` (the Storage Box's datacenter is not known) | no | amber, ongoing or starting within 7 days |
 | `service` | a Hetzner service we use (`Cloud Server`, `Network`, `Storage Box`, …), not tied to a place | no | grey, only while ongoing |
 | `other` | everything else | no | no |
 

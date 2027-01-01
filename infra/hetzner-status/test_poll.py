@@ -45,11 +45,11 @@ def test_parse_fields():
 
 def test_classification():
     b = {x["title"]: x for x in poll.parse(FEED)}
-    # FSN1 (prod-apps-2 and the Storage Box), datacenter unknown -> nearby, not direct
+    # FSN1-DC22: prod-apps-2's city, not its datacenter (FSN1-DC14) -> nearby, not direct
     assert (b["Maintenance UPS systems in FSN1-DC22"]["relevance"], b["Maintenance UPS systems in FSN1-DC22"]["location"],
             b["Maintenance UPS systems in FSN1-DC22"]["kind"]) == ("nearby", "FSN1-DC22", "maintenance")
     assert b["Urgent maintenance on all core routers"]["relevance"] == "service"
-    assert (b["Disk failures in HEL1-DC1"]["relevance"], b["Disk failures in HEL1-DC1"]["kind"]) == ("nearby", "incident")   # HEL1 = prod-apps-3's location, its datacenter unknown
+    assert (b["Disk failures in HEL1-DC1"]["relevance"], b["Disk failures in HEL1-DC1"]["kind"]) == ("nearby", "incident")   # HEL1-DC1: prod-apps-3's city, not its datacenter (HEL1-DC2)
 
 
 def test_correlation_levels():
@@ -60,7 +60,9 @@ def test_correlation_levels():
     assert c(["NBG1-DC5"]) == "nearby"            # same city, other datacenter
     assert c(["FSN1"]) == "direct"                # whole-location bulletin: prod-apps-2 (and the Storage Box)
     assert c(["HEL1"]) == "direct"                # whole-location bulletin: prod-apps-3
-    assert c(["HEL1-DC2"]) == "nearby"            # an app box's city, its datacenter not known yet
+    assert c(["HEL1-DC2"]) == "direct"            # prod-apps-3's datacenter
+    assert c(["FSN1-DC14"]) == "direct"           # prod-apps-2's datacenter
+    assert c(["HEL1-DC1"]) == "nearby"            # prod-apps-3's city, another datacenter
     assert c(["ASH"]) == "other"                  # a location we are not in
     assert c(["NBG10-DC1"]) == "other"            # NBG10 is not NBG1
     assert c(["General"], "x", "NBG1-DC30 maintenance") == "other"   # DC30 is not DC3

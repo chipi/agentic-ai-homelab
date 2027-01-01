@@ -4054,9 +4054,9 @@ groups:
               expression: q
               conditions: [{ evaluator: { type: gt, params: [1800] } }]
 
-  # relevance direct = our datacenter NBG1-DC3 (prod-podcast), a whole-location bulletin for a prod
+  # relevance direct = our datacenters NBG1-DC3 (prod-podcast, prod-apps-1), FSN1-DC14 (prod-apps-2) and HEL1-DC2 (prod-apps-3), a whole-location bulletin for a prod
   # location (NBG1; FSN1 and HEL1 since 2027-01-01, prod-apps-2 and -3), or text naming our DC; nearby =
-  # another datacenter in one of those cities (the app boxes' own datacenters are not known yet); service = a
+  # another datacenter in one of those cities; service = a
   # Hetzner service we use; other = the rest. Only `direct` alerts (operator, 2026-10-29: alert
   # only when relevant to us); nearby/service show on the hub banner and the dashboard. A new or
   # updated bulletin is one event; backfill=true events never alert. meta="true": email to the
@@ -4074,7 +4074,7 @@ groups:
         noDataState: OK
         labels: { severity: warning, kind: provider, host: homelab, service: hetzner-status, environment: operations, meta: "true" }
         annotations:
-          summary: "Hetzner posted or updated a {{ $labels.kind }} for {{ $labels.category }}: \"{{ $labels.title }}\" (start {{ $labels.start }}). It names prod-podcast's datacenter NBG1-DC3 or a whole prod location: NBG1 (prod-podcast, prod-apps-1), FSN1 (prod-apps-2, the Storage Box) or HEL1 (prod-apps-3). Details: {{ $labels.link }}"
+          summary: "Hetzner posted or updated a {{ $labels.kind }} for {{ $labels.category }}: \"{{ $labels.title }}\" (start {{ $labels.start }}). It names one of our datacenters (NBG1-DC3: prod-podcast and prod-apps-1; FSN1-DC14: prod-apps-2; HEL1-DC2: prod-apps-3) or a whole prod location: NBG1 (prod-podcast, prod-apps-1), FSN1 (prod-apps-2, the Storage Box) or HEL1 (prod-apps-3). Details: {{ $labels.link }}"
         data:
           - refId: q
             relativeTimeRange: { from: 900, to: 0 }

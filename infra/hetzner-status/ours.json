@@ -1,13 +1,15 @@
 {
   "_comment": "What prod runs where at Hetzner, for correlating status bulletins (poll.py). Keep in step with chipi/infra infra/terraform (location, audio_storage_box_location, apps.tf's app_servers). datacenters = exact datacenters we are in; server_locations = locations where a bulletin for the whole location (no datacenter) hits us directly; nearby_locations = same city, other or unknown datacenter.",
   "datacenters": {
-    "NBG1-DC3": "prod-podcast server (Hetzner metadata availability-zone nbg1-dc3, read 2026-10-29)"
+    "NBG1-DC3": "prod-podcast and prod-apps-1 (Hetzner metadata availability-zone nbg1-dc3, read 2026-10-29 and 2027-01-01)",
+    "FSN1-DC14": "prod-apps-2 (availability-zone fsn1-dc14, read 2027-01-01)",
+    "HEL1-DC2": "prod-apps-3 (availability-zone hel1-dc2, read 2027-01-01)"
   },
   "server_locations": ["NBG1", "FSN1", "HEL1"],
   "nearby_locations": {
-    "NBG1": "prod-podcast's and prod-apps-1's location, other datacenters (prod-apps-1's datacenter not known yet)",
-    "FSN1": "prod-apps-2 and the audio Storage Box (neither datacenter known: no Hetzner token outside GitHub Actions)",
-    "HEL1": "prod-apps-3 (its datacenter not known yet)"
+    "NBG1": "prod-podcast's and prod-apps-1's location, other datacenters",
+    "FSN1": "prod-apps-2's location, other datacenters; the audio Storage Box (its datacenter is not known: no Hetzner token outside GitHub Actions)",
+    "HEL1": "prod-apps-3's location, other datacenters"
   },
   "services": ["Cloud Server", "Network", "Storage Box", "Cloud Volumes", "Cloud Networks", "Robot", "Console", "DNS"]
 }
