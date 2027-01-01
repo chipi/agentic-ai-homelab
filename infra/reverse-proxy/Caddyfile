@@ -96,7 +96,20 @@ https://umami.tail6d0ed4.ts.net {
 https://glitchtip.tail6d0ed4.ts.net {
 	bind tailscale/glitchtip
 	# on svc-1 since 2026-12-23 (ADR-0016 wave 2; infra/glitchtip/docker-compose.svc-1.yml)
-	reverse_proxy 100.108.94.75:18060
+	# No visitor address reaches GlitchTip (operator, 2027-01-01): it fills user.ip_address from X-Real-IP and
+	# CF-Connecting-IP, which the prod edges pass on from Cloudflare, and its scrubIPAddresses only zeroes the last
+	# octet. X-Forwarded-For is this proxy's own (the sender's tailnet address, never stored). Proved with test events
+	# to bathys-web-stage: 1.1.1.1 in X-Real-IP and 1.0.0.1 in CF-Connecting-IP were stored as 1.1.1.0 and 1.0.0.0 before.
+	reverse_proxy 100.108.94.75:18060 {
+		header_up -X-Real-IP
+		header_up -Cf-Connecting-Ip
+		header_up -True-Client-Ip
+		header_up -X-Client-Ip
+		header_up -Forwarded
+		header_up -Cf-Ipcountry
+		header_up -Cf-Ray
+		header_up -Cf-Visitor
+	}
 }
 
 https://hub.tail6d0ed4.ts.net {
