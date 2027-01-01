@@ -326,8 +326,9 @@ serves the name, to `svc-1`'s port 18076.
     line of the commit message, actor; jobs: steps), plus two real job logs (`log-<repo>-<job>.txt`, GitHub-masked,
     one CI-only database password replaced by `***`).
   - **What it reads** (GET only, `api.github.com`), for every chipi repo that runs Actions (15 since 2026-11-27,
-    `HUB_CI_REPOS`); runners only on the five with X3 runners (`HUB_CI_RUNNER_REPOS`: closelistening-studio,
-    -common, -player, -integration, chipi/infra), and only those feed the queue gauges and the long-queue alert.
+    `HUB_CI_REPOS`; chipi/bathys and chipi/fintel since 2027-01-01); runners only on the six with self-hosted runners
+    (`HUB_CI_RUNNER_REPOS`: closelistening-studio, -common, -player, -integration, chipi/infra, chipi/fintel, the last
+    on ci-1 since 2027-01-01), and only those feed the queue gauges and the long-queue alert.
     Each repo's public/private flag (`/repos/<repo>`) splits GitHub minutes into free (public) and billed (private).
     First-seen runs' jobs are read at most 100 per repo and 150 over all repos per collection (`HUB_CI_JOBS_BUDGET`),
     so the first fill of the 30 days takes a few hours; ci.json lists the newest 3,000 runs and says so when capped:
