@@ -64,3 +64,7 @@ Each replays one rule from `rules.yaml` over real history; run it after changing
   a 15-minute window each fail it. It does not fire on the 2026-10-31 Umami outage (14 h of 502s too
   sparse for 10 in 5m); `site-probe-failing` covers that.
 - `rule_history_replay.py` — any VictoriaMetrics rule by uid, live.
+- `bathys_stage_deploy_replay.py` — `bathys-stage-deploy-failed`, over `fixtures/bathys-stage-deploy-runs.jsonl`:
+  the seven real deploy-bathys-stage runs (2026-12-30/31) as the ci-ops-poller wrote them, and three that must not
+  match (a failed fintel stage run, the same title in another repo, a cancelled run). Scratch VictoriaLogs as above.
+  PASS = one row each for the two real failures.

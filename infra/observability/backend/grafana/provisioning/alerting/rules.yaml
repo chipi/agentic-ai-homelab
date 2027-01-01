@@ -5077,3 +5077,40 @@ groups:
               type: threshold
               expression: q
               conditions: [{ evaluator: { type: gt, params: [2] } }]
+
+  # Bathys's stage (chipi/infra deploy-bathys-stage: deploy, redeploy, rollback and the validate action, whose post-deploy
+  # smoke test turns the run red and rolls nothing back). The ci-ops-poller writes every completed chipi/infra run as an
+  # event_type:ci_run line with repo, workflow (the run title), status and run_id, about every 15 min, with _time the
+  # run's end. The window is an hour, so a failure is still firing past the 30-minute warning wait after a late poll.
+  # One alert per run. No environment="stage" label: the stage route mutes those, and the operator wants this one sent
+  # (2027-01-01). A cancelled run is not a failure. Replayed by rules-drift/bathys_stage_deploy_replay.py.
+  - orgId: 1
+    name: stage-deploys
+    folder: "Alerts"
+    interval: 5m
+    rules:
+      - uid: bathys-stage-deploy-failed
+        title: "Bathys stage deploy or validate failed"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: deploy, app: bathys, instance: stage-bathys, service: deploy-bathys-stage, environment: ci }
+        annotations:
+          summary: "chipi/infra run {{ $labels.run_id }} ({{ $labels.workflow }}) ended failure. The stage was not rolled back: read the run's VALIDATE FAIL annotation and job summary, the artifact bathys-validate-<run id>, or data/logs/validate-*.json on svc-1."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'event_type:ci_run repo:"chipi/infra" workflow:~"^deploy-bathys-stage " status:failure | stats by (run_id, workflow) count() as n'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
