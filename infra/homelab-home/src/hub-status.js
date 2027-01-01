@@ -31,8 +31,11 @@
     };
   }
 
+  const APP_BOXES = ['prod-apps-1', 'prod-apps-2', 'prod-apps-3'];
   // Boxes: a collector is fresh under 3 minutes, lagging after, gone when no sample comes back.
-  const BOX_SIGNAL = { mini: 'mini_cpu_used_percent', dgx: 'DCGM_FI_DEV_GPU_TEMP', x3: 'node_load1{instance="x3"}', 'ci-1': 'node_load1{instance="ci-1"}', 'svc-1': 'node_load1{instance="svc-1"}', prod: 'node_load1{instance="prod-podcast"}' };
+  const BOX_SIGNAL = { mini: 'mini_cpu_used_percent', dgx: 'DCGM_FI_DEV_GPU_TEMP', x3: 'node_load1{instance="x3"}', 'ci-1': 'node_load1{instance="ci-1"}', 'svc-1': 'node_load1{instance="svc-1"}', prod: 'node_load1{instance="prod-podcast"}',
+    // the prod app boxes (chipi/infra IADR-012): Bathys, the websites, fintel; each runs its own Alloy
+    ...Object.fromEntries(APP_BOXES.map(b => [b, 'node_load1{instance="' + b + '"}'])) };
   async function boxes(src) {
     const out = {};
     for (const [box, e] of Object.entries(BOX_SIGNAL)) {
@@ -203,6 +206,10 @@
         diskFreePct: await pct('100*node_filesystem_avail_bytes{instance="svc-1",mountpoint="/"}/node_filesystem_size_bytes{instance="svc-1",mountpoint="/"}'),
         memUsedPct: await pct('100-node_memory_MemAvailable_bytes{instance="svc-1"}/node_memory_MemTotal_bytes{instance="svc-1"}*100'),
       },
+      ...Object.fromEntries(await Promise.all(APP_BOXES.map(async b => [b, {
+        diskFreePct: await pct('100*node_filesystem_avail_bytes{instance="' + b + '",mountpoint="/"}/node_filesystem_size_bytes{instance="' + b + '",mountpoint="/"}'),
+        memUsedPct: await pct('100-node_memory_MemAvailable_bytes{instance="' + b + '"}/node_memory_MemTotal_bytes{instance="' + b + '"}*100'),
+      }]))),
     };
   }
 
@@ -502,7 +509,7 @@
     return out;
   }
 
-  const api = { sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, planUsage, planPurpose, PLAN_PURPOSES, anthropicUsage, anthropicAccount, ANTHROPIC_ACCOUNTS, reminders, all, AREAS, MUTED, alertNoise, noiseLine };
+  const api = { APP_BOXES, sites, boxes, podcast, alerts, needsYou, delivery, credit, vendorBalances, spend, capacity, errors, newIssues, isOpen, alertChanges, timeline, analytics, fleetQueue, assistantSpend, planUsage, planPurpose, PLAN_PURPOSES, anthropicUsage, anthropicAccount, ANTHROPIC_ACCOUNTS, reminders, all, AREAS, MUTED, alertNoise, noiseLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HubStatus = api;
 })(typeof window !== 'undefined' ? window : globalThis);

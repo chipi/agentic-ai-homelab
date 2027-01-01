@@ -51,6 +51,11 @@ serves the name, to `svc-1`'s port 18076.
   `.env` files (`observability/backend`, `glitchtip`, `langfuse`, `umami`) at
   generation time; **contains no secrets itself**. Run it to refresh the static
   shell (the live numbers are fetched client-side).
+  - The Hosts tab's **Prod apps** sub-tab (2027-01-01) lists the three prod app boxes (`prod-apps-1` Bathys, `-2` orrery and
+    the websites, `-3` fintel; chipi/infra IADR-012), one row each: collector age, load, CPU, memory, root disk, swap,
+    containers and uptime, from the box's own node and cAdvisor metrics. The boxes are `HubStatus.APP_BOXES`, so
+    `status.json`'s `boxes` and `capacity` carry them too, and the briefing names one that goes silent. The sub-tab's lamp
+    is the worst of the three.
   - The Hosts tab's prod service cards add a Database card and freshness on Background jobs.
     - **Database:** connections against max_connections, cache hit over 1 h, size, the longest
       open transaction and deadlocks in 24 h. Red on `pg_up` 0. Amber over 80% of max_connections,

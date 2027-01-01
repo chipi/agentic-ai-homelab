@@ -37,6 +37,11 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   const b = await HS.boxes(src([['mini_cpu_used_percent', [vec(5, {}, NOW - 30)]], ['DCGM_FI_DEV_GPU_TEMP', [vec(40, {}, NOW - 400)]], ['node_load1{instance="x3"}', [vec(1, {}, NOW - 60)]], ['node_load1{instance="ci-1"}', [vec(1, {}, NOW - 90)]]]));
   check('boxes: 30 s old is up, 400 s old is stale, none is down', b.mini.state === 'up' && b.dgx.state === 'stale' && b.prod.state === 'down', b);
   check('boxes: the X3 reads its own collector', b.x3.state === 'up' && b.x3.ageSeconds === 60, b.x3);
+  {
+    const bx = await HS.boxes(src([['node_load1{instance="prod-apps-2"}', [vec(1, {}, NOW - 45)]]]));
+    check('boxes: the three prod app boxes each read their own node_load1; one sending is up, the silent ones down',
+      HS.APP_BOXES.join() === 'prod-apps-1,prod-apps-2,prod-apps-3' && bx['prod-apps-2'].state === 'up' && bx['prod-apps-2'].ageSeconds === 45 && bx['prod-apps-1'].state === 'down' && bx['prod-apps-3'].state === 'down', bx);
+  }
   check('boxes: ci-1 reads its own node_load1, and is down when it sends none', b['ci-1'].state === 'up' && b['ci-1'].ageSeconds === 90 && (await HS.boxes(src([])))['ci-1'].state === 'down', b['ci-1']);
 
   // podcast
@@ -276,6 +281,8 @@ const check = (name, cond, got) => { if (cond) console.log('ok   ' + name); else
   check('capacity: mini, dgx, prod, x3, ci-1 and svc-1, each with disk free and memory used', ['mini', 'dgx', 'prod', 'x3', 'ci-1', 'svc-1'].every(b => cap[b] && cap[b].diskFreePct === 42 && cap[b].memUsedPct === 42), cap);
   check('capacity: the X3 reads its own instance', capAsked.some(e => /instance="x3",mountpoint="\/"/.test(e)) && capAsked.some(e => /MemAvailable_bytes\{instance="x3"\}/.test(e)), capAsked.filter(e => /x3/.test(e)));
   check('capacity: ci-1 reads its own instance', capAsked.some(e => /instance="ci-1",mountpoint="\/"/.test(e)) && capAsked.some(e => /MemAvailable_bytes\{instance="ci-1"\}/.test(e)), capAsked.filter(e => /ci-1/.test(e)));
+  check('capacity: each prod app box, with disk free and memory used from its own instance',
+    HS.APP_BOXES.every(b => cap[b] && cap[b].diskFreePct === 42 && cap[b].memUsedPct === 42 && capAsked.some(e => e.includes('instance="' + b + '",mountpoint="/"')) && capAsked.some(e => e.includes('MemAvailable_bytes{instance="' + b + '"}'))), capAsked.filter(e => /prod-apps/.test(e)));
   check('capacity: svc-1 reads its own instance', capAsked.some(e => /instance="svc-1",mountpoint="\/"/.test(e)) && capAsked.some(e => /MemAvailable_bytes\{instance="svc-1"\}/.test(e)), capAsked.filter(e => /svc-1/.test(e)));
 
   // assistantSpend: the Spend tab's windows (completed UTC days), the chat route split by api_base

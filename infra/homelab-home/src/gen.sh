@@ -36,6 +36,7 @@ DASH_DGXHOST="$G/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-
 DASH_X3="$G/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node=x3"
 DASH_CI1="$G/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node=ci-1"
 DASH_SVC1="$G/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node=svc-1"
+DASH_APPS="$G/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node=prod-apps-1"
 DASH_CAD=$G/d/containers-cadvisor/containers-e28094-cadvisor
 DASH_PROD=$G/d/prod-infra-host-overview/host-overview
 DASH_PCON=$G/d/prod-infra-containers/containers
@@ -195,6 +196,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
   <a href="#sites" target=_self><span class="dot stale" data-dot=up_agg></span>Sites</a>
   <a href="#overview" target=_self><span class="dot stale" data-dot=ph_agg></span>Podcast prod</a>
   <a href="#hosts/prod" target=_self><span class="dot stale" data-dot=st_prod></span>Prod box</a>
+  <a href="#hosts/apps" target=_self><span class="dot stale" data-dot=st_apps></span>Prod apps</a>
   <a href="#hosts/mini" target=_self><span class="dot stale" data-dot=st_mini></span>Mac mini</a>
   <a href="#hosts/dgx" target=_self><span class="dot stale" data-dot=st_dgx></span>DGX</a>
   <a href="#hosts/x3" target=_self><span class="dot stale" data-dot=st_x3></span>X3</a>
@@ -358,7 +360,7 @@ pre.ci-log .ln{display:block;padding:0 10px;min-width:max-content}pre.ci-log .er
 </section>
 <section class=tab id=t-hosts>
 <nav class=subtabs>
-  <a href="#hosts/prod" target=_self><span class="dot stale" data-dot=st_prod></span>Prod box</a><a href="#hosts/mini" target=_self><span class="dot stale" data-dot=st_mini></span>Mac mini</a><a href="#hosts/dgx" target=_self><span class="dot stale" data-dot=st_dgx></span>DGX</a><a href="#hosts/x3" target=_self><span class="dot stale" data-dot=st_x3></span>X3</a><a href="#hosts/ci-1" target=_self><span class="dot stale" data-dot=st_ci-1></span>ci-1</a><a href="#hosts/svc-1" target=_self><span class="dot stale" data-dot=st_svc-1></span>svc-1</a><a href="#hosts/delivery" target=_self><span class="dot stale" data-dot=st_delivery></span>Delivery</a>
+  <a href="#hosts/prod" target=_self><span class="dot stale" data-dot=st_prod></span>Prod box</a><a href="#hosts/apps" target=_self><span class="dot stale" data-dot=st_apps></span>Prod apps</a><a href="#hosts/mini" target=_self><span class="dot stale" data-dot=st_mini></span>Mac mini</a><a href="#hosts/dgx" target=_self><span class="dot stale" data-dot=st_dgx></span>DGX</a><a href="#hosts/x3" target=_self><span class="dot stale" data-dot=st_x3></span>X3</a><a href="#hosts/ci-1" target=_self><span class="dot stale" data-dot=st_ci-1></span>ci-1</a><a href="#hosts/svc-1" target=_self><span class="dot stale" data-dot=st_svc-1></span>svc-1</a><a href="#hosts/delivery" target=_self><span class="dot stale" data-dot=st_delivery></span>Delivery</a>
 </nav>
 <div class=sub data-sub=delivery style="margin:0 0 22px">
   <h2><span class="dot stale" id=st_delivery></span><a href="$DASH_DELIVERY">Delivery &rarr;</a></h2>
@@ -522,6 +524,11 @@ $(ssvc "web app"         "https://stage-fintel.$TS"     "fintel V1 on the stage,
 $(ssvc "website"         "https://stage-bathys.$TS"     "Bathys v1 on the stage (tailnet only)")
   </tbody></table>
   <p class=sec>The services box (ADR-0016): the homelab's services, moved here off the Mac mini, and Outpost's apps from the X3. No GPU and no models. Unit health comes from the box's own pusher (<code>service_up{box="svc-1"}</code>).</p>
+</div>
+<div class="col sub" data-sub=apps>
+  <h2><span class="dot stale" id=st_apps></span><a href="$DASH_APPS">Production &middot; the app boxes &rarr;</a></h2>
+  <table><thead><tr><th>Box</th><th>For</th><th>Collector</th><th>Load</th><th>CPU</th><th>Memory</th><th>Disk free</th><th>Swap used</th><th>Containers</th><th>Up</th></tr></thead><tbody id=apps_rows></tbody></table>
+  <p class=sec>Three Hetzner ARM boxes beside prod-podcast (chipi/infra IADR-012): prod-apps-1 Bathys (nbg1), prod-apps-2 orrery and the websites (fsn1), prod-apps-3 fintel (hel1). No app runs on them yet; each box's Alloy and cAdvisor (compose project apps-observability) push host metrics, container metrics and the journal with <code>instance=prod-apps-N</code>, <code>environment=prod</code>. A box's name opens its host board. The lamp is the worst of the three collectors.</p>
 </div>
 <div class="col sub" data-sub=prod>
   <h2><span class="dot stale" id=st_prod></span><a href="$DASH_PROD">Production &middot; prod-podcast &rarr;</a></h2>
@@ -732,6 +739,27 @@ async function svc1(){
   for(const [el,inst] of [['stage_jobs_fintel','stage-fintel'],['stage_jobs_bathys','stage-bathys']]){const sf=document.getElementById(el);if(sf){const rs=await q('max by (job) (last_over_time(up{instance="'+inst+'"}[3m]))');
    sf.innerHTML=rs.length?rs.map(r=>'<span class="dot '+(+r.value[1]===1?'up':'down')+'"></span>'+r.metric.job).join(' &nbsp; '):'<span class="dot stale"></span>no scrape targets yet';}}
   const r=document.getElementById('svc1row');if(r)r.innerHTML='Load <b>'+L(l1)+' / '+L(l5)+' / '+L(l15)+'</b> &middot; Swap used <b>'+(sw?GB(+sw[1]):'&mdash;')+'</b> &middot; Memory pressure <b>'+(ps?(+ps[1]).toFixed(1)+'%':'&mdash;')+'</b> &middot; Up <b>'+(up?fmtUp(up[1]):'&mdash;')+'</b>';
+}
+async function apps(){
+  // the prod app boxes: one row each from its node and cAdvisor metrics; the collector lamp comes from HubStatus.boxes in fresh()
+  const GB=v=>(v/1073741824).toFixed(1)+' GB',FOR={'prod-apps-1':'Bathys','prod-apps-2':'orrery, websites','prod-apps-3':'fintel'};
+  const B=await HubStatus.boxes(HS),rows=[];
+  for(const b of HubStatus.APP_BOXES){
+    const X='{instance="'+b+'"}',v=async e=>{const r=await g1(e);return r?+r[1]:null;};
+    const l1=await v('node_load1'+X),ncpu=await v('count(node_cpu_seconds_total{instance="'+b+'",mode="idle"})');
+    const cpu=await v('100-avg(rate(node_cpu_seconds_total{instance="'+b+'",mode="idle"}[5m]))*100');
+    const mt=await v('node_memory_MemTotal_bytes'+X),ma=await v('node_memory_MemAvailable_bytes'+X);
+    const df=await v('node_filesystem_avail_bytes{instance="'+b+'",mountpoint="/"}'),ds=await v('node_filesystem_size_bytes{instance="'+b+'",mountpoint="/"}');
+    const sw=await v('node_memory_SwapTotal_bytes'+X+'-node_memory_SwapFree_bytes'+X),up=await v('node_time_seconds'+X+'-node_boot_time_seconds'+X);
+    const ctr=await v('count(container_last_seen{instance="'+b+'",name!=""})'),bx=B[b]||{};
+    const dash=G+'/d/rYdddlPWk/node-exporter-full?var-job=integrations%2Funix&var-node='+b,d='&mdash;';
+    rows.push('<tr><td><a href="'+dash+'">'+b+'</a></td><td>'+FOR[b]+'</td><td><span class="dot '+(bx.state||'stale')+'"></span>'+(bx.ageSeconds==null?'no data':bx.ageSeconds+'s ago')+'</td>'
+      +'<td class=u>'+(l1==null?d:l1.toFixed(2)+(ncpu?' <span class=muted>/ '+ncpu+' CPU</span>':''))+'</td><td class=u>'+(cpu==null?d:cpu.toFixed(0)+'%')+'</td>'
+      +'<td class=u>'+(mt&&ma!=null?(100-100*ma/mt).toFixed(0)+'% <span class=muted>/ '+GB(mt)+'</span>':d)+'</td>'
+      +'<td class=u>'+(df!=null&&ds?GB(df)+' <span class=muted>'+(100*df/ds).toFixed(0)+'%</span>':d)+'</td><td class=u>'+(sw==null?d:GB(sw))+'</td>'
+      +'<td class=u>'+(ctr==null?d:ctr)+'</td><td class=u>'+(up==null?d:fmtUp(up))+'</td></tr>');
+  }
+  const el=document.getElementById('apps_rows');if(el)el.innerHTML=rows.join('');
 }
 async function prod(){
   const P='{instance="prod-podcast"}';
@@ -957,11 +985,13 @@ async function alerts(){
   if(plumb.length)html+='<a class="abar plumb" href="'+G+'/alerting/list">'+plumb.length+' plumbing alert(s) (NoData/Error) — observability wiring, not incidents</a>';
   el.innerHTML=html;el.dataset.warn=warn.length;el.dataset.info=info.length;el.dataset.plumb=plumb.length;
 }
+// several boxes behind one lamp: down if any is down, stale if any lags, the oldest sample's age
+function worstBox(bs){const st=bs.some(b=>b.state==='down')?'down':(bs.some(b=>b.state!=='up')?'stale':'up'),ages=bs.map(b=>b.ageSeconds).filter(a=>a!=null);return {state:st,ageSeconds:ages.length===bs.length?Math.max(...ages):null};}
 async function fresh(){
   // box lamps from HubStatus.boxes: green under 3 minutes since the last sample, grey lagging, red gone
   const B=await HubStatus.boxes(HS),age=b=>b.ageSeconds==null?'no data':b.ageSeconds+'s ago';
-  const el=document.getElementById('fresh');if(el)el.innerHTML='collectors &middot; mini '+age(B.mini)+' &middot; dgx '+age(B.dgx)+' &middot; x3 '+age(B.x3)+' &middot; ci-1 '+age(B['ci-1'])+' &middot; svc-1 '+age(B['svc-1'])+' &middot; prod '+age(B.prod);
-  for(const [id,b] of [['st_mini',B.mini],['st_dgx',B.dgx],['st_x3',B.x3],['st_ci-1',B['ci-1']],['st_svc-1',B['svc-1']],['st_prod',B.prod]]){const e=document.getElementById(id);if(!e)continue;
+  const el=document.getElementById('fresh');if(el)el.innerHTML='collectors &middot; mini '+age(B.mini)+' &middot; dgx '+age(B.dgx)+' &middot; x3 '+age(B.x3)+' &middot; ci-1 '+age(B['ci-1'])+' &middot; svc-1 '+age(B['svc-1'])+' &middot; prod '+age(B.prod)+HubStatus.APP_BOXES.map(b=>' &middot; '+b+' '+age(B[b])).join('');
+  for(const [id,b] of [['st_mini',B.mini],['st_dgx',B.dgx],['st_x3',B.x3],['st_ci-1',B['ci-1']],['st_svc-1',B['svc-1']],['st_prod',B.prod],['st_apps',worstBox(HubStatus.APP_BOXES.map(b=>B[b]))]]){const e=document.getElementById(id);if(!e)continue;
     e.className='dot '+b.state;e.title=b.ageSeconds!=null?b.ageSeconds+'s since last sample':'no samples >5m — box dark?';}}
 async function podcastHealth(){
   // prod-ops-health traffic lights, decided in HubStatus.podcast (staleness overrides green).
@@ -1943,8 +1973,8 @@ document.getElementById('sp_msrc')?.addEventListener('click',e=>{const a=e.targe
 document.getElementById('sp_mven')?.addEventListener('change',modelFilter);
 document.getElementById('sp_mq')?.addEventListener('input',modelFilter);
 // Tabs: the hash picks one (#overview default), so links and the back button work.
-// Hosts has sub-tabs (#hosts/prod default, #hosts/mini, #hosts/dgx, #hosts/x3, #hosts/ci-1, #hosts/delivery).
-const TABS=['overview','projects','sites','levels','ci','hosts','automation','spend'],SUBS=['prod','mini','dgx','x3','ci-1','svc-1','delivery'];
+// Hosts has sub-tabs (#hosts/prod default, #hosts/apps, #hosts/mini, #hosts/dgx, #hosts/x3, #hosts/ci-1, #hosts/delivery).
+const TABS=['overview','projects','sites','levels','ci','hosts','automation','spend'],SUBS=['prod','apps','mini','dgx','x3','ci-1','svc-1','delivery'];
 // Projects: #projects/<app>/<period>/<compare>, rendered by hub-project.js from the page's proxies.
 const PJ_SRC={now:()=>Date.now()/1000,
   async vmRange(e,s,en,st){const j=await(await fetch('/vm/api/v1/query_range?query='+encodeURIComponent(e)+'&start='+s+'&end='+en+'&step='+st)).json();return((j.data.result[0]||{}).values||[]).map(p=>[+p[0],+p[1]]);},
@@ -2281,7 +2311,7 @@ async function alertNoise(){
       +(rest.length?'<details><summary class=muted>'+rest.length+' other rule'+(rest.length>1?'s':'')+' fired</summary><table>'+head+rest.map(row).join('')+'</table></details>':'');}
   if(el.innerHTML!==h)el.innerHTML=h;
 }
-function refresh(){sloLevels();ciTab();alertNoise();overview();services().then(projects);spendModels();siteGroups();fleetCards();automation();fleetDetail();hetzner();reminders();cloudflare();providers();uptime();alerts();podcastHealth();mini();dgx();x3();ci1();svc1();prod();fleet();delivery();fresh();if(document.getElementById('t-projects')?.classList.contains('on'))projectsPage();}
+function refresh(){sloLevels();ciTab();alertNoise();overview();services().then(projects);spendModels();siteGroups();fleetCards();automation();fleetDetail();hetzner();reminders();cloudflare();providers();uptime();alerts();podcastHealth();mini();dgx();x3();ci1();svc1();apps();prod();fleet();delivery();fresh();if(document.getElementById('t-projects')?.classList.contains('on'))projectsPage();}
 refresh();setInterval(refresh,30000);
 </script>
 SCRIPT
