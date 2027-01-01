@@ -344,6 +344,8 @@ only `/script.js` and `/api/send` to this Umami):
 | Eval Harness (`evals.humancopilot.eu`; was `chipi.github.io` until 2026-10-19, same id, history kept) | `76169139-07c1-4806-bde6-f9014e803e7f` | `analytics.closelistening.app` |
 | markodragoljevic.com (`www.markodragoljevic.com`; Format photo site, snippet in Format's custom code next to GA4 `G-DSYP1XW6RM`, since 2026-10-19) | `f4dde7dd-d482-4c75-8942-e2a9ba7f62c5` | `analytics.markodragoljevic.com` |
 | airandspacehistory.com (Adobe Portfolio, which allows no custom scripts: the snippet is injected by a **Cloudflare Zaraz** Custom HTML tool on the proxied zone; GA4 `G-81DWL81X9N` stays in Adobe's field; since 2026-10-20) | `8e0e4da6-46f2-40ac-b453-5ec80f7a6719` | `analytics.airandspacehistory.com` |
+| Bathys stage (`stage-bathys.tail6d0ed4.ts.net`; since 2027-01-01) | `2dc6c794-1a02-45d1-ac13-dc3b6d438dc5` | none: the site's Caddy forwards `/stats` to `https://umami.tail6d0ed4.ts.net` without cookies, Referer or client IP (chipi/bathys ADR-021, ADR-023) |
+| Bathys prod (`bathys.org`, www too; since 2027-01-01) | `f84d3f03-2692-4cf4-a173-65e4777c387a` | the same, from prod-apps-1 (tailnet policy: tag:prod-bathys to tag:homelab-svc:443) |
 
 airandspacehistory.com sits behind Cloudflare with SSL **Full (not strict)** in front of Adobe's Fastly
 origin `151.101.0.119`. Adobe renews its own Let's Encrypt certificate (expires 2026-12-08, renewal
