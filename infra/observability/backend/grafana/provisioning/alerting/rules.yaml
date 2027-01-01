@@ -5319,3 +5319,144 @@ groups:
               type: threshold
               expression: reduced
               conditions: [{ evaluator: { type: lt, params: [1] } }]
+
+  # Bathys prod on prod-apps-1 (bathys.org; operator, 2027-01-01): the stage's deploy and feed rules for prod, and the
+  # backup's. Deploys: chipi/infra deploy-bathys-prod runs from the ci-ops-poller (event_type:ci_run), as the stage's.
+  # Feeds: the worker logs only when a job runs, so the silent rule waits for its first feed_status (items, 18:00Z on
+  # 2027-01-02) before it can fire. Backup: chipi/infra's backup-bathys-prod and verify-bathys-prod-backup workflows push
+  # bathys_prod_backup_last_success_timestamp_seconds and bathys_prod_restore_check_last_success_timestamp_seconds
+  # (instance prod-apps-1) to VictoriaMetrics, as Close Listening's postgres backup does; no data means no backup has
+  # ever reported, so it alerts. Disk: infra-disk-low/-crit (all instances). Replayed by rules-drift/bathys_prod_replay.py.
+  - orgId: 1
+    name: bathys-prod
+    folder: "Alerts"
+    interval: 5m
+    rules:
+      - uid: bathys-prod-deploy-failed
+        title: "Bathys prod deploy failed"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: deploy, app: bathys, instance: prod-apps-1, service: deploy-bathys-prod, environment: prod }
+        annotations:
+          summary: "chipi/infra run {{ $labels.run_id }} ({{ $labels.workflow }}) ended failure on bathys.org (prod-apps-1). Read the run's job summary; a failed validate leaves the previous release serving only if the workflow rolled back, so check bathys.org now."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'event_type:ci_run repo:"chipi/infra" workflow:~"^deploy-bathys-prod " status:failure | stats by (run_id, workflow) count() as n'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+      - uid: bathys-prod-feed-not-ok
+        title: "Bathys prod feed late or quiet"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: app, app: bathys, instance: prod-apps-1, service: bathys-feeds, environment: prod }
+        annotations:
+          summary: "Bathys prod feed {{ $labels.feed }} reported {{ $labels.status }} in its last daily check (20:00Z) on prod-apps-1. The stage runs the same feeds: if it reports the same, the source is late, not prod."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 93600, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:prod-apps-1 service:bathys-feeds (event_type:feed_status OR _msg:feed_status) status:* -status:ok | stats by (feed, status) count() as n'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+      - uid: bathys-prod-feeds-silent
+        title: "Bathys prod feeds worker silent (no feed_status in 26 h)"
+        condition: threshold
+        for: 0s
+        noDataState: OK
+        execErrState: Alerting
+        labels: { severity: warning, kind: app, app: bathys, instance: prod-apps-1, service: bathys-feeds, environment: prod }
+        annotations:
+          summary: "No feed_status event from Bathys prod's feeds worker (prod-apps-1) in 26 h: its daily 20:00Z check did not run. The worker is down or stopped pushing."
+        data:
+          - refId: q
+            # 14 days back so the rule stays quiet until the worker has reported once (the filter drops the row before then)
+            relativeTimeRange: { from: 1209600, to: 0 }
+            datasourceUid: victorialogs
+            model:
+              expr: 'instance:prod-apps-1 service:bathys-feeds (event_type:feed_status OR _msg:feed_status) | stats count() if (_time:26h) as value, count() as total | filter total:>0 | fields value'
+              queryType: stats
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+      - uid: bathys-prod-backup-stale
+        title: "Bathys prod backup older than 26h"
+        condition: threshold
+        for: 30m
+        noDataState: Alerting
+        execErrState: Alerting
+        labels: { severity: warning, kind: infra, app: bathys, instance: prod-apps-1, service: bathys-backup, environment: prod }
+        annotations:
+          summary: "No successful Bathys prod backup (database and data folder to the Storage Box) for over 26 h, or none has ever reported (bathys_prod_backup_last_success_timestamp_seconds). Read chipi/infra's backup-bathys-prod runs."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'time() - max(last_over_time(bathys_prod_backup_last_success_timestamp_seconds{instance="prod-apps-1"}[3d]))'
+              instant: true
+              queryType: instant
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [93600] } }]
+      - uid: bathys-prod-restore-check-stale
+        title: "Bathys prod restore check older than 8 days"
+        condition: threshold
+        for: 30m
+        noDataState: Alerting
+        execErrState: Alerting
+        labels: { severity: warning, kind: infra, app: bathys, instance: prod-apps-1, service: bathys-backup, environment: prod }
+        annotations:
+          summary: "No successful Bathys prod restore check for over 8 days, or none has ever reported (bathys_prod_restore_check_last_success_timestamp_seconds): the weekly verify-bathys-prod-backup run failed or did not run, so no backup is proved to restore."
+        data:
+          - refId: q
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: victoriametrics
+            model:
+              expr: 'time() - max(last_over_time(bathys_prod_restore_check_last_success_timestamp_seconds{instance="prod-apps-1"}[15d]))'
+              instant: true
+              queryType: instant
+          - refId: reduced
+            datasourceUid: __expr__
+            model: { type: reduce, expression: q, reducer: last }
+          - refId: threshold
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: reduced
+              conditions: [{ evaluator: { type: gt, params: [691200] } }]

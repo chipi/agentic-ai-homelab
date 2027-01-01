@@ -534,7 +534,7 @@ $(ssvc "website"         "https://stage-bathys.$TS"     "Bathys v1 on the stage 
   <div id=svc_prod-apps-2 class=svcs></div>
   <h3 class=sectitle>prod-apps-3 &middot; fintel</h3>
   <div id=svc_prod-apps-3 class=svcs></div>
-  <p class=sec>Three Hetzner ARM boxes beside prod-podcast (chipi/infra IADR-012): prod-apps-1 Bathys (nbg1), prod-apps-2 orrery and the websites (fsn1), prod-apps-3 fintel (hel1). The websites run on prod-apps-2 (since 2027-01-01); Bathys and fintel are still to come. Each box's Alloy and cAdvisor (compose project apps-observability) push host metrics, container metrics and the journal with <code>instance=prod-apps-N</code>, <code>environment=prod</code>. A box's name opens its host board. The lamp is the worst of the three collectors.</p>
+  <p class=sec>Three Hetzner ARM boxes beside prod-podcast (chipi/infra IADR-012): prod-apps-1 Bathys (nbg1), prod-apps-2 orrery and the websites (fsn1), prod-apps-3 fintel (hel1). The websites run on prod-apps-2 and Bathys on prod-apps-1 (both since 2027-01-01); fintel is still to come. Each box's Alloy and cAdvisor (compose project apps-observability) push host metrics, container metrics and the journal with <code>instance=prod-apps-N</code>, <code>environment=prod</code>. A box's name opens its host board. The lamp is the worst of the three collectors.</p>
 </div>
 <div class="col sub" data-sub=prod>
   <h2><span class="dot stale" id=st_prod></span><a href="$DASH_PROD">Production &middot; prod-podcast &rarr;</a></h2>
@@ -1040,9 +1040,13 @@ const SVCS={
   ['Evals','Evals',['evals-nginx','evals-inspector','evals-mcp'],['evals.humancopilot.eu']],
   ['Shared','LiteLLM (prod)',['litellm','litellm-postgres','litellm-spend-push'],[]],
   ['Shared','Observability',['alloy','cadvisor'],[]]],
- // the prod app boxes (chipi/infra IADR-012): the websites moved to prod-apps-2 on 2027-01-01; Bathys (prod-apps-1) and
- // fintel (prod-apps-3) join as they deploy. No container inventory runs there: apps() cards read cAdvisor (cadvisorState).
+ // the prod app boxes (chipi/infra IADR-012): the websites moved to prod-apps-2 and Bathys went live on prod-apps-1 on
+ // 2027-01-01; fintel (prod-apps-3) joins as it deploys. No container inventory runs there: apps() cards read cAdvisor (cadvisorState).
  'prod-apps-1':[
+  ['Bathys','Site and API',['bathys-prod-web-1','bathys-prod-api-1'],['bathys.org']],
+  ['Bathys','Database',['bathys-prod-db-1'],[]],
+  ['Bathys','Feeds worker',['bathys-prod-feeds-1'],[]],
+  ['Bathys','Telemetry',['bathys-prod-alloy-1'],[]],
   ['Collectors · prod-apps-1','Alloy and cAdvisor',['alloy','cadvisor'],[]]],
  'prod-apps-2':[
   ['Websites','Static sites',['websites-nginx'],['www.humancopilot.eu','www.markodragoljevic.com','airandspacehistory.com','www.devwhateverops.com']],

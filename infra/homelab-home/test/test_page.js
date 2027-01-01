@@ -384,6 +384,9 @@ const check = (name, cond, detail) => {
     let a = await runApp(20);
     check('prod-apps-2: the Static sites card is green from cAdvisor, with uptime, and links the box\'s host board',
       a.lamp('Static sites') === 'up' && /up 2h/.test(a.card('Static sites')) && /var-node=prod-apps-2/.test(a.card('Static sites')), a.card('Static sites'));
+    check('gen.sh: prod-apps-1 has Bathys\'s cards, the site card with bathys.org\'s probe',
+      /'prod-apps-1':\[\s*\['Bathys','Site and API',\['bathys-prod-web-1','bathys-prod-api-1'\],\['bathys\.org'\]\]/.test(src)
+      && ['Database', 'Feeds worker', 'Telemetry'].every(t => src.includes("['Bathys','" + t + "',")));
     a = await runApp(600);
     check('prod-apps-2: a container cAdvisor has not seen for 10 min reads not running (red)', a.lamp('Static sites') === 'down' && /0\/1 running/.test(a.card('Static sites')), a.card('Static sites'));
     v = await run({ pgUp: 1, conn: 85 });

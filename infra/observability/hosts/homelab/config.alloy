@@ -105,6 +105,15 @@ modules:
       preferred_ip_protocol: ip4
       valid_status_codes: [200]
       fail_if_body_not_matches_regexp: ["<title>[^<]*Orrery"]
+  # Bathys (bathys.org, prod-apps-1): the app's public today endpoint, JSON from the api and its database; the home
+  # page is static and proves nothing about the backend.
+  bathys_api:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ["\"retrieved_at\""]
   cl_api:
     prober: http
     timeout: 10s
@@ -211,6 +220,11 @@ modules:
     name    = "mcp.orrerylearn.com"
     address = "https://mcp.orrerylearn.com/health"
     module  = "json_ok"
+  }
+  target {
+    name    = "bathys.org"
+    address = "https://bathys.org/api/app/ocean/today"
+    module  = "bathys_api"
   }
   // Umami tracker hosts: an empty POST /api/send must be refused by Umami itself (400
   // bad-request, nothing stored). Not GET /script.js: Cloudflare caches it for 24h, so on
