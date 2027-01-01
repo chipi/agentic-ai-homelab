@@ -100,7 +100,8 @@ aggregated failover counts, and why LibreChat and Open WebUI differ.
 - **Home Assist eval:** in the home-automation repo.
 - **eval-harness:** [chipi/eval-harness](https://github.com/chipi/eval-harness), checkout `/work/eval-harness/main`.
   - The bake-off uses `main` (0.9, work in progress; operator, 2026-12-04), pinned to the commit of each
-    run. 0.9.0 is in the CHANGELOG but is not tagged or released yet; the latest tag is v0.8.3.
+    run. v0.9.0 is released (2027-01-01, tag on f379587f); the earlier 0.9 builds cannot read records with `content` or
+    `readers`, so a project moves its pin and its data in one commit (the harness's UPGRADING, "From 0.8.3 to 0.9.0").
   - The plug-in flow is `dataset-create` → a `systems/<id>.yaml` with an `adapter.py`
     (`call_system`, `score`) → `evh run --repeat N` → `run-compare`, plus a round per goal.
   - 0.9 adds `chart progression`, guards on another dataset, and `served:` models in a run record.
