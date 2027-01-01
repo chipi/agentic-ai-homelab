@@ -5323,7 +5323,8 @@ groups:
   # Bathys prod on prod-apps-1 (bathys.org; operator, 2027-01-01): the stage's deploy and feed rules for prod, and the
   # backup's. Deploys: chipi/infra deploy-bathys-prod runs from the ci-ops-poller (event_type:ci_run), as the stage's.
   # Feeds: the worker logs only when a job runs, so the silent rule waits for its first feed_status (items, 18:00Z on
-  # 2027-01-02) before it can fire. Backup: chipi/infra's backup-bathys-prod and verify-bathys-prod-backup workflows push
+  # 2027-01-02) before it can fire. Backup: chipi/infra's backup-bathys-prod (weekly, after Bathys's weekly data update;
+  # operator, 2027-01-01) and verify-bathys-prod-backup (hours after it) workflows push
   # bathys_prod_backup_last_success_timestamp_seconds and bathys_prod_restore_check_last_success_timestamp_seconds
   # (instance prod-apps-1) to VictoriaMetrics, as Close Listening's postgres backup does; no data means no backup has
   # ever reported, so it alerts. Disk: infra-disk-low/-crit (all instances). Replayed by rules-drift/bathys_prod_replay.py.
@@ -5409,20 +5410,20 @@ groups:
               expression: reduced
               conditions: [{ evaluator: { type: lt, params: [1] } }]
       - uid: bathys-prod-backup-stale
-        title: "Bathys prod backup older than 26h"
+        title: "Bathys prod backup older than 8 days"
         condition: threshold
         for: 30m
         noDataState: Alerting
         execErrState: Alerting
         labels: { severity: warning, kind: infra, app: bathys, instance: prod-apps-1, service: bathys-backup, environment: prod }
         annotations:
-          summary: "No successful Bathys prod backup (database and data folder to the Storage Box) for over 26 h, or none has ever reported (bathys_prod_backup_last_success_timestamp_seconds). Read chipi/infra's backup-bathys-prod runs."
+          summary: "No successful Bathys prod backup (database and data folder to the Storage Box) for over 8 days (it runs weekly, after Bathys's weekly data update), or none has ever reported (bathys_prod_backup_last_success_timestamp_seconds). Read chipi/infra's backup-bathys-prod runs."
         data:
           - refId: q
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: victoriametrics
             model:
-              expr: 'time() - max(last_over_time(bathys_prod_backup_last_success_timestamp_seconds{instance="prod-apps-1"}[3d]))'
+              expr: 'time() - max(last_over_time(bathys_prod_backup_last_success_timestamp_seconds{instance="prod-apps-1"}[15d]))'
               instant: true
               queryType: instant
           - refId: reduced
@@ -5433,7 +5434,7 @@ groups:
             model:
               type: threshold
               expression: reduced
-              conditions: [{ evaluator: { type: gt, params: [93600] } }]
+              conditions: [{ evaluator: { type: gt, params: [691200] } }]
       - uid: bathys-prod-restore-check-stale
         title: "Bathys prod restore check older than 8 days"
         condition: threshold
