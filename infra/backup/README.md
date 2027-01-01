@@ -25,5 +25,8 @@ sub-account per host on the Hetzner Storage Box); the X3 and DGX steps are still
 
 - restic: the same env file (`~/.config/homelab-backup/restic.env`, mode 600), then
   `restic -o sftp.command="$RESTIC_SFTP_COMMAND" restore latest --host mini --target <dir>`.
+  Without loading the env by hand (the way an agent restores): `bash infra/backup/restic-backup.sh --restore <host>
+  <target-dir> <path>...` restores the latest snapshot's named paths under `<target-dir>`, with their full path. First
+  used 2027-01-01 on svc-1: a Bathys raw file from snapshot d35b13b3 matched the live one by sha256.
 - Off-site copy: `gh release download <tag> --repo chipi/homelab-backup`, then
   `age -d -i <key> f.age > f` with the operator's key.

@@ -9,9 +9,13 @@
 # The repository, its password file and the sftp command come from RESTIC_ENV_FILE (default
 # ~/.config/homelab-backup/restic.env, mode 600). Restore: the same env, then
 #   restic -o sftp.command="$RESTIC_SFTP_COMMAND" restore latest --host <host> --target <dir>
+# or, for a restore check without loading the env by hand (an agent may not; operator's rules, 2026-12-26):
+#   restic-backup.sh --restore <host> <target-dir> <path>...   (the latest snapshot's <path>s into <target-dir>)
 # (no mapfile or other bash 4: launchd runs this under macOS /bin/bash 3.2)
 set -uo pipefail
-HOST="${1:?usage: restic-backup.sh <host> <path>...}"; shift
+MODE=backup
+[ "${1:-}" = --restore ] && { MODE=restore; shift; }
+HOST="${1:?usage: restic-backup.sh [--restore] <host> <path>... (--restore: <host> <target-dir> <path>...)}"; shift
 PATH=/usr/local/bin:/usr/bin:/bin:$PATH
 ENVF="${RESTIC_ENV_FILE:-$HOME/.config/homelab-backup/restic.env}"
 RESTIC="${RESTIC_BIN:-$(command -v restic || echo "$HOME/bin/restic")}"
@@ -28,6 +32,14 @@ set +a
 # has no pinned known_hosts for the box ("Host key verification failed"). Passed as the option it uses the
 # pinned file and the host's key.
 R=("$RESTIC" -o "sftp.command=${RESTIC_SFTP_COMMAND:?no RESTIC_SFTP_COMMAND in $ENVF}")
+
+if [ "$MODE" = restore ]; then
+  TARGET="${1:?usage: restic-backup.sh --restore <host> <target-dir> <path>...}"; shift
+  [ "$#" -gt 0 ] || { echo "RESTIC FAIL: --restore needs at least one path"; exit 2; }
+  inc=(); for p in "$@"; do inc+=(--include "$p"); done
+  if "${R[@]}" restore latest --host "$HOST" --target "$TARGET" "${inc[@]}" --quiet; then echo "RESTIC RESTORE OK $HOST latest -> $TARGET ($# path(s))"; exit 0
+  else echo "RESTIC FAIL restore"; exit 1; fi
+fi
 
 paths=()
 for p in "$@"; do if [ -e "$p" ]; then paths+=("$p"); else echo "RESTIC skip (missing): $p"; fi; done
