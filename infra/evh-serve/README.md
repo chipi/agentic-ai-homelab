@@ -97,7 +97,10 @@ at `<name>-catalog:8080` and `<name>-mcp:8081`.
   `--force` to rebuild the catalog at the same commit:
   `EVH_EXTRA_COMPOSE=docker-compose.front.yml FRONT_BIND=100.108.94.75 update.sh <instance> [--force]`. Without the
   two variables the front is left as it is.
-- A harness upgrade is the project's own pin change; the next run builds the image for it.
+- A harness upgrade is the project's own pin change; the next run builds the image for it. The pin may be a commit or a
+  tag (`@v0.9.0`, how the eval-data repos pin since 2027-01-01): sync.sh resolves a tag to its commit with `git ls-remote`,
+  so the image is still `local/evh-serve:<commit>`, and a tag that does not exist fails the sync with its name.
+  `./test_sync_pin.sh` checks the three shapes (commit, tag, none).
 - Check: `journalctl -u evh-serve -n 10` on `svc-1`, or from the mini
   `docker exec caddy wget -qO- --header "Host: fleet-evals.tail6d0ed4.ts.net" http://100.108.94.75:18012/ | head -1`.
 
