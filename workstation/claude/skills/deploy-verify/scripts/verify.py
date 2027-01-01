@@ -187,10 +187,21 @@ def gt_project_ids():
     return {p["slug"]: p["id"] for p in gt("/organizations/homelab/projects/")}
 
 
+# Umami moved to svc-1 (ADR-0016 wave 2, 2026-12-23): its database is published on svc-1's tailnet address for the
+# Grafana datasource, and read here as that datasource's role, grafana_ro (SELECT on website_event, event_data,
+# session, session_data; not website, hence sites by id). Its password is read here from the backend .env by path.
+UMAMI_DB = ("100.108.94.75", "18063")
+UMAMI_RO_ENV = "~/agentic-ai-homelab/infra/observability/backend/.env"
+UMAMI_SITES = {"Player": "cd384a3e-fd25-476e-affa-08985b73d4da", "Orrery": "4a25d8da-63a1-4ef7-b9d3-1b6b8c8a6bce",
+               "Eval Harness": "76169139-07c1-4806-bde6-f9014e803e7f"}
+
+
 def umami_sql(sql):
-    p = subprocess.run([DOCKER, "exec", "-i", "-e", "PGOPTIONS=-c timezone=UTC", "umami-db", "psql",
-                        "-U", "umami", "-d", "umami", "-At", "-F", "|", "-v", "ON_ERROR_STOP=1"],
-                       input=sql, capture_output=True, text=True)
+    pw = envfile(UMAMI_RO_ENV)["UMAMI_PG_RO_PASSWORD"]
+    p = subprocess.run([DOCKER, "run", "--rm", "-i", "-e", "PGPASSWORD", "-e", "PGOPTIONS=-c timezone=UTC", "postgres:16-alpine",
+                        "psql", "-h", UMAMI_DB[0], "-p", UMAMI_DB[1], "-U", "grafana_ro", "-d", "umami",
+                        "-At", "-F", "|", "-v", "ON_ERROR_STOP=1"],
+                       input=sql, capture_output=True, text=True, env={**os.environ, "PGPASSWORD": pw})
     # A failed query used to come back as "" and read as "0 events" — a silent WARN.
     if p.returncode != 0:
         raise RuntimeError(f"umami query failed (exit {p.returncode}): {p.stderr.strip()[:200]}")
@@ -298,8 +309,7 @@ def compare(prof, base, release, since):
                 f"SELECT count(*) FILTER (WHERE e.created_at > '{since}'), "
                 f"to_char(max(e.created_at) FILTER (WHERE e.created_at <= '{since}'), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), "
                 f"to_char(max(e.created_at), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') "
-                f"FROM website_event e JOIN website w USING (website_id) "
-                f"WHERE w.name = '{site}' AND w.deleted_at IS NULL;")
+                f"FROM website_event e WHERE e.website_id = '{UMAMI_SITES[site]}';")
         except RuntimeError as e:
             check(False, f"{site}: {e}"); continue
         n_s, before, last = (row.split("|") + ["", "", ""])[:3]
